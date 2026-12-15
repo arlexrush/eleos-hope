@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [develop, master]
+  pull_request:
+    branches: [develop, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET (from global.json)
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore EleosHope.McpServer.slnx
+
+      - name: Build
+        run: dotnet build EleosHope.McpServer.slnx --configuration Release --no-restore
+
+      - name: Test
+        run: dotnet test EleosHope.McpServer.slnx --configuration Release --no-build --verbosity normal

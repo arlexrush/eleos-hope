@@ -1,0 +1,79 @@
+using EleosHope.Application.Abstractions;
+using EleosHope.Application.Common;
+using EleosHope.Domain.Cases.Enums;
+using EleosHope.Domain.Coordination.Aggregates;
+using EleosHope.Domain.Coordination.Enums;
+using EleosHope.Domain.Identity.Enums;
+using EleosHope.Domain.SharedKernel.Results;
+
+namespace EleosHope.Application.Features.Coordination;
+
+public sealed record CommitmentLegInput(Guid OwnerActorId, string Description, DateTimeOffset DueAt);
+
+public sealed record ReserveResourceCommand(
+    Guid CaseId,
+    Guid ProviderId,
+    Guid OfferId,
+    int Quantity,
+    IReadOnlyList<CommitmentLegInput> Legs,
+    DateTimeOffset ExpiresAt);
+
+public sealed record ReserveResourceResponse(Guid CommitmentId, CommitmentStatus Status, DateTimeOffset ExpiresAt);
+
+/// <summary>
+/// Coordinator reserves provider capacity for a case and proposes the
+/// commitment with its logistics legs. The provider still has to accept.
+/// </summary>
+public sealed class ReserveResourceHandler(
+    ICareCaseRepository cases,
+    IProviderRepository providers,
+    ICommitmentRepository commitments,
+    IUnitOfWork unitOfWork,
+    IClock clock,
+    ICurrentActor current)
+{
+    public async Task<Result<ReserveResourceResponse>> HandleAsync(
+        ReserveResourceCommand command, CancellationToken cancellationToken = default)
+    {
+        var authorized = Authorization.Require(current, Scopes.CoordinationManage, ActorRole.Coordinator);
+        if (authorized.IsFailure)
+            return Result.Failure<ReserveResourceResponse>(authorized.Error);
+
+        if (command.Legs.Count == 0 || command.Legs.Any(l => string.IsNullOrWhiteSpace(l.Description)))
+            return Result.Failure<ReserveResourceResponse>(
+                ApplicationErrors.Validation("A commitment needs at least one leg with a description."));
+        if (command.ExpiresAt <= clock.UtcNow)
+            return Result.Failure<ReserveResourceResponse>(
+                ApplicationErrors.Validation("Commitment expiry must be in the future."));
+
+        var careCase = await cases.GetByIdAsync(command.CaseId, cancellationToken);
+        if (careCase is null)
+            return Result.Failure<ReserveResourceResponse>(ApplicationErrors.NotFound("Case"));
+        if (careCase.Status == CaseStatus.Closed)
+            return Result.Failure<ReserveResourceResponse>(
+                new Error("case.closed", "Cannot reserve resources for a closed case."));
+
+        var provider = await providers.GetByIdAsync(command.ProviderId, cancellationToken);
+        if (provider is null)
+            return Result.Failure<ReserveResourceResponse>(ApplicationErrors.NotFound("Provider"));
+
+        var reserved = provider.ReserveCapacity(command.OfferId, command.Quantity);
+        if (reserved.IsFailure)
+            return Result.Failure<ReserveResourceResponse>(reserved.Error);
+
+        var commitment = Commitment.Propose(command.CaseId, command.ProviderId, command.OfferId, command.Quantity, command.ExpiresAt);
+        foreach (var leg in command.Legs)
+        {
+            var added = commitment.AddLeg(leg.OwnerActorId, leg.Description, leg.DueAt);
+            if (added.IsFailure)
+            {
+                provider.ReleaseCapacity(command.OfferId, command.Quantity);
+                return Result.Failure<ReserveResourceResponse>(added.Error);
+            }
+        }
+
+        await commitments.AddAsync(commitment, cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return Result.Success(new ReserveResourceResponse(commitment.Id, commitment.Status, commitment.ExpiresAt));
+    }
+}
