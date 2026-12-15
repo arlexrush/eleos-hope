@@ -87,13 +87,15 @@ builder.Services.AddOpenIddict()
         options.RequireProofKeyForCodeExchange();
 
         options.RegisterScopes(
-            Scopes.OpenId, Scopes.Profile, Scopes.OfflineAccess,
-            EleosHope.Application.Abstractions.Scopes.CasesReport,
-            EleosHope.Application.Abstractions.Scopes.CasesReadOwn,
-            EleosHope.Application.Abstractions.Scopes.CapacityPublish,
-            EleosHope.Application.Abstractions.Scopes.CommitmentsRespond,
-            EleosHope.Application.Abstractions.Scopes.CoordinationManage,
-            EleosHope.Application.Abstractions.Scopes.SituationReadAggregate);
+            global::OpenIddict.Abstractions.OpenIddictConstants.Scopes.OpenId,
+            global::OpenIddict.Abstractions.OpenIddictConstants.Scopes.Profile,
+            global::OpenIddict.Abstractions.OpenIddictConstants.Scopes.OfflineAccess,
+            global::EleosHope.Application.Abstractions.Scopes.CasesReport,
+            global::EleosHope.Application.Abstractions.Scopes.CasesReadOwn,
+            global::EleosHope.Application.Abstractions.Scopes.CapacityPublish,
+            global::EleosHope.Application.Abstractions.Scopes.CommitmentsRespond,
+            global::EleosHope.Application.Abstractions.Scopes.CoordinationManage,
+            global::EleosHope.Application.Abstractions.Scopes.SituationReadAggregate);
 
         options.SetAccessTokenLifetime(TimeSpan.FromMinutes(15));
         options.SetRefreshTokenLifetime(TimeSpan.FromDays(14));

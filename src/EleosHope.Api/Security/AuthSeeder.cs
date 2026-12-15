@@ -65,9 +65,9 @@ public sealed class AuthSeeder(
                 Requirements = { Requirements.Features.ProofKeyForCodeExchange }
             };
             foreach (var scopeName in RoleScopes.All
-                         .Append(OpenIddict.Abstractions.OpenIddictConstants.Scopes.OpenId)
-                         .Append(OpenIddict.Abstractions.OpenIddictConstants.Scopes.Profile)
-                         .Append(OpenIddict.Abstractions.OpenIddictConstants.Scopes.OfflineAccess))
+                         .Append(global::OpenIddict.Abstractions.OpenIddictConstants.Scopes.OpenId)
+                         .Append(global::OpenIddict.Abstractions.OpenIddictConstants.Scopes.Profile)
+                         .Append(global::OpenIddict.Abstractions.OpenIddictConstants.Scopes.OfflineAccess))
                 descriptor.Permissions.Add(Permissions.Prefixes.Scope + scopeName);
             foreach (var uri in client.RedirectUris)
                 descriptor.RedirectUris.Add(new Uri(uri));

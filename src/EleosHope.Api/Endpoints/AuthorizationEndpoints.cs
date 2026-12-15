@@ -150,9 +150,9 @@ public static class AuthorizationEndpoints
             .SelectMany(m => m.Scopes)
             .ToHashSet(StringComparer.Ordinal);
         var granted = request.GetScopes()
-            .Where(s => s is OpenIddict.Abstractions.OpenIddictConstants.Scopes.OpenId
-                            or OpenIddict.Abstractions.OpenIddictConstants.Scopes.Profile
-                            or OpenIddict.Abstractions.OpenIddictConstants.Scopes.OfflineAccess
+            .Where(s => s is global::OpenIddict.Abstractions.OpenIddictConstants.Scopes.OpenId
+                            or global::OpenIddict.Abstractions.OpenIddictConstants.Scopes.Profile
+                            or global::OpenIddict.Abstractions.OpenIddictConstants.Scopes.OfflineAccess
                         || mandateScopes.Contains(s))
             .ToList();
         if (!granted.Any(s => RoleScopes.All.Contains(s)))
