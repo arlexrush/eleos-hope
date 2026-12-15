@@ -130,6 +130,9 @@ public static class AccountEndpoints
         // failure rolls everything back - no partial account, no consumed
         // invitation, no orphan actor/provider.
         var connection = authDb.Database.GetDbConnection();
+        // Both contexts must use the SAME connection instance, otherwise EF
+        // rejects enlisting the second context in the transaction.
+        domainDb.Database.SetDbConnection(connection);
         if (connection.State != System.Data.ConnectionState.Open)
             await connection.OpenAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
