@@ -8,7 +8,7 @@ namespace EleosHope.Domain.Providers.Entities;
 public sealed class TransportOffer : Entity<Guid>
 {
     // For EF Core materialisation.
-    protected TransportOffer() { }
+    private TransportOffer() { }
 
     internal TransportOffer(
         Guid id, TransportMode mode, int passengerCapacity, int cargoCapacityKg,

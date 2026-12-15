@@ -6,7 +6,7 @@ namespace EleosHope.Domain.Cases.ValueObjects;
 public sealed class Urgency : ValueObject
 {
     // For EF Core materialisation.
-    protected Urgency() { }
+    private Urgency() { }
 
     private Urgency(UrgencyLevel level, string? reason)
     {

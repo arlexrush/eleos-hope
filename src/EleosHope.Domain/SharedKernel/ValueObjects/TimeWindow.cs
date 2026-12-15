@@ -6,7 +6,7 @@ namespace EleosHope.Domain.SharedKernel.ValueObjects;
 public sealed class TimeWindow : ValueObject
 {
     // For EF Core materialisation.
-    protected TimeWindow() { }
+    private TimeWindow() { }
 
     private TimeWindow(DateTimeOffset startsAt, DateTimeOffset endsAt)
     {

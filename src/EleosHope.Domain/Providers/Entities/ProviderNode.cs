@@ -7,7 +7,7 @@ namespace EleosHope.Domain.Providers.Entities;
 public sealed class ProviderNode : Entity<Guid>
 {
     // For EF Core materialisation.
-    protected ProviderNode() { }
+    private ProviderNode() { }
 
     internal ProviderNode(Guid id, string name, ServiceArea area) : base(id)
     {

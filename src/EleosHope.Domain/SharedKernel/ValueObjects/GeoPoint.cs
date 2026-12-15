@@ -7,7 +7,7 @@ namespace EleosHope.Domain.SharedKernel.ValueObjects;
 public sealed class GeoPoint : ValueObject
 {
     // For EF Core materialisation.
-    protected GeoPoint() { }
+    private GeoPoint() { }
 
     private GeoPoint(double latitude, double longitude)
     {

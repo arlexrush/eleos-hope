@@ -12,7 +12,7 @@ public sealed class Commitment : AggregateRoot<Guid>
     private readonly List<CommitmentLeg> _legs = [];
 
     // For EF Core materialisation.
-    protected Commitment() { }
+    private Commitment() { }
 
     private Commitment(Guid id, Guid caseId, Guid providerId, Guid offerId, int reservedQuantity, DateTimeOffset expiresAt) : base(id)
     {

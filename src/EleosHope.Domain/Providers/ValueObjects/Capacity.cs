@@ -6,7 +6,7 @@ namespace EleosHope.Domain.Providers.ValueObjects;
 public sealed class Capacity : ValueObject
 {
     // For EF Core materialisation.
-    protected Capacity() { }
+    private Capacity() { }
 
     private Capacity(int total, int reserved)
     {

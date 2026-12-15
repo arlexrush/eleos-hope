@@ -7,7 +7,7 @@ namespace EleosHope.Domain.Cases.Entities;
 public sealed class ResourceAtScene : Entity<Guid>
 {
     // For EF Core materialisation.
-    protected ResourceAtScene() { }
+    private ResourceAtScene() { }
 
     internal ResourceAtScene(Guid id, Guid providerActorId, NeedType type, int quantity, string? note)
         : base(id)

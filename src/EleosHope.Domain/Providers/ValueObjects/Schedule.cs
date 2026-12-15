@@ -7,7 +7,7 @@ namespace EleosHope.Domain.Providers.ValueObjects;
 public sealed class Schedule : ValueObject
 {
     // For EF Core materialisation.
-    protected Schedule() { }
+    private Schedule() { }
 
     public Schedule(TimeWindow window) => Window = window;
 

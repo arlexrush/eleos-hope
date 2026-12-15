@@ -15,7 +15,7 @@ public sealed class Actor : AggregateRoot<Guid>
     private readonly List<AgentMandate> _mandates = [];
 
     // For EF Core materialisation.
-    protected Actor() { }
+    private Actor() { }
 
     private Actor(Guid id, string subjectId, string displayName, ActorRole role, string? organization, string? zone)
         : base(id)

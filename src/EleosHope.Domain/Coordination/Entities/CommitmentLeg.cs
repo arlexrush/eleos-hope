@@ -7,7 +7,7 @@ namespace EleosHope.Domain.Coordination.Entities;
 public sealed class CommitmentLeg : Entity<Guid>
 {
     // For EF Core materialisation.
-    protected CommitmentLeg() { }
+    private CommitmentLeg() { }
 
     internal CommitmentLeg(Guid id, Guid ownerActorId, string description, DateTimeOffset dueAt) : base(id)
     {
