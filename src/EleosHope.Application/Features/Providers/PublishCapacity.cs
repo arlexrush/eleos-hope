@@ -35,6 +35,10 @@ public sealed class PublishCapacityHandler(
         if (authorized.IsFailure)
             return Result.Failure<PublishCapacityResponse>(authorized.Error);
 
+        if (!Enum.IsDefined(command.Resource))
+            return Result.Failure<PublishCapacityResponse>(
+                ApplicationErrors.Validation($"Unknown resource type '{(int)command.Resource}'."));
+
         var provider = await providers.GetByIdAsync(command.ProviderId, cancellationToken);
         if (provider is null)
             return Result.Failure<PublishCapacityResponse>(ApplicationErrors.NotFound("Provider"));

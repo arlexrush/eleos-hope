@@ -51,6 +51,10 @@ public sealed class FindResourcesHandler(
         if (authorized.IsFailure)
             return Result.Failure<IReadOnlyList<ResourceCandidate>>(authorized.Error);
 
+        if (!Enum.IsDefined(query.Resource))
+            return Result.Failure<IReadOnlyList<ResourceCandidate>>(
+                ApplicationErrors.Validation($"Unknown resource type '{(int)query.Resource}'."));
+
         var point = GeoPoint.Create(query.Latitude, query.Longitude);
         if (point.IsFailure)
             return Result.Failure<IReadOnlyList<ResourceCandidate>>(point.Error);

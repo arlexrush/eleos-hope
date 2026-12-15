@@ -27,9 +27,19 @@ internal static class ToolSupport
             ? JsonSerializer.Serialize(payload, JsonOptions)
             : throw new McpException($"{result.Error.Code}: {result.Error.Message}");
 
-    public static TEnum ParseEnum<TEnum>(string value, string parameter) where TEnum : struct, Enum =>
-        Enum.TryParse<TEnum>(value, ignoreCase: true, out var parsed)
-            ? parsed
-            : throw new McpException(
-                $"app.validation: '{value}' is not a valid {parameter}. Valid values: {string.Join(", ", Enum.GetNames<TEnum>())}.");
+    /// <summary>
+    /// Enum by name only: numeric strings ("999", "1") and comma-combined
+    /// values that Enum.TryParse would accept are rejected, as is any
+    /// undefined value, so an agent cannot smuggle an invalid ResourceType.
+    /// </summary>
+    public static TEnum ParseEnum<TEnum>(string value, string parameter) where TEnum : struct, Enum
+    {
+        var text = value?.Trim() ?? string.Empty;
+        if (text.Length > 0 && !text.Contains(',') && !long.TryParse(text, out _)
+            && Enum.TryParse<TEnum>(text, ignoreCase: true, out var parsed)
+            && Enum.IsDefined(parsed))
+            return parsed;
+        throw new McpException(
+            $"app.validation: '{value}' is not a valid {parameter}. Valid values: {string.Join(", ", Enum.GetNames<TEnum>())}.");
+    }
 }

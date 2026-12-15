@@ -28,8 +28,8 @@ public static class CurrentActorFactory
         var actorId = Guid.TryParse(user.FindFirstValue(EleosClaims.ActorId), out var parsed)
             ? parsed
             : Guid.Empty;
-        var role = Enum.TryParse<ActorRole>(
-            user.FindFirstValue(EleosClaims.Role), ignoreCase: true, out var parsedRole)
+        var role = EnumParsing.TryParseDefined<ActorRole>(
+            user.FindFirstValue(EleosClaims.Role), out var parsedRole)
             ? parsedRole
             : ActorRole.Monitor;
         // The scope claim may arrive as one space-separated value or repeated.

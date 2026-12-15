@@ -70,10 +70,9 @@ dotnet run --project src/EleosHope.Api --urls http://localhost:5080
 3. Token para el agente: flujo authorization code + PKCE. La forma práctica
    en local es MCP Inspector (`npx @modelcontextprotocol/inspector`),
    transporte Streamable HTTP a `http://localhost:5080/mcp`, cliente
-   `eleos-mcp-inspector`; el inspector abre el navegador, se hace login
-   (`POST /account/login` deja la cookie; el formulario web de login queda
-   pendiente, en local se puede iniciar sesión con curl y reutilizar la
-   cookie en el navegador) y se acepta el consentimiento.
+   `eleos-mcp-inspector`; el inspector abre el navegador, se hace login en
+   el formulario web (`GET /account/login`, con token antiforgery) y se
+   acepta el consentimiento.
 
    Metadatos para descubrimiento del cliente:
    `GET /.well-known/oauth-protected-resource` (RFC 9728) y
@@ -97,11 +96,16 @@ Herramientas: `create_case`, `add_observation`, `get_case_status`,
 ## Seguridad (resumen)
 
 - OAuth 2.1: solo authorization code + PKCE S256 y refresh con rotación.
-- Scopes concedidos = pedidos ∩ mandato activo del actor; revocar el
-  mandato corta el refresh.
+- Scopes concedidos = pedidos ∩ mandato activo del actor, revalidados en
+  cada canje de token (código y refresh): un scope retirado del mandato no
+  sobrevive en el nuevo access token; revocar el mandato corta el refresh.
 - Access token 15 min con `sub`, `actor_id`, `role`, `scope`; audiencia =
   recurso MCP (RFC 8707: si el cliente pide otro recurso, se rechaza).
-- Registro solo por invitación de un solo uso (hash almacenado).
+- Registro solo por invitación de un solo uso (hash almacenado), atómico:
+  claim condicional de la invitación + usuario + actor (+ perfil Provider
+  para roles Provider/Coordinator) en una sola transacción sobre la misma
+  base PostgreSQL; si algo falla, la invitación queda reutilizable.
 - MCP solo bearer, sin cookies ni CORS abierto; cookie de login
   HttpOnly/Secure/SameSite solo para el flujo de autorización.
-- `X-Forwarded-*` solo de `Security:KnownProxies` (Gateway/proxy).
+- `X-Forwarded-*` solo de `Security:KnownProxies` (Gateway/proxy); sin
+  proxies conocidos configurados, el middleware ni se activa.

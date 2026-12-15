@@ -4,7 +4,11 @@ using EleosHope.Api.Security;
 using EleosHope.Application.Abstractions;
 using EleosHope.Domain.Identity.Aggregates;
 using EleosHope.Domain.Identity.Enums;
+using EleosHope.Domain.Providers.Aggregates;
+using EleosHope.Domain.Providers.Enums;
+using EleosHope.Infrastructure.Persistence;
 using EleosHope.Infrastructure.Persistence.Auth;
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using OpenIddict.Validation.AspNetCore;
@@ -56,7 +60,7 @@ public static class AccountEndpoints
     {
         if (current.Role is not (ActorRole.Coordinator or ActorRole.Administrator))
             return Results.Forbid();
-        if (!Enum.TryParse<ActorRole>(request.Role, ignoreCase: true, out var role))
+        if (!EnumParsing.TryParseDefined<ActorRole>(request.Role, out var role))
             return Results.BadRequest(new { error = "app.validation", message = $"Unknown role '{request.Role}'." });
 
         var token = Base64Url(RandomNumberGenerator.GetBytes(32));
@@ -89,8 +93,10 @@ public static class AccountEndpoints
     private static async Task<IResult> RegisterAsync(
         RegisterRequest request,
         AuthDbContext authDb,
+        EleosHopeDbContext domainDb,
         UserManager<ApplicationUser> users,
         IActorRepository actors,
+        IProviderRepository providers,
         IUnitOfWork unitOfWork,
         IClock clock,
         CancellationToken cancellationToken)
@@ -98,8 +104,10 @@ public static class AccountEndpoints
         var now = clock.UtcNow;
         var hash = Hash(request.InvitationToken);
         var invitation = await authDb.Invitations
+            .AsNoTracking()
             .FirstOrDefaultAsync(i => i.TokenHash == hash, cancellationToken);
-        if (invitation is null || !invitation.IsUsable(now))
+        if (invitation is null || !invitation.IsUsable(now)
+            || !Enum.IsDefined(invitation.Role))
             return Results.BadRequest(new { error = "invitation.invalid", message = "Invitation is invalid, used or expired." });
         if (invitation.Email is not null
             && !string.Equals(invitation.Email, request.Email.Trim(), StringComparison.OrdinalIgnoreCase))
@@ -113,59 +121,117 @@ public static class AccountEndpoints
             DisplayName = request.DisplayName.Trim(),
             EmailConfirmed = true // invitation proves the channel; no open registration
         };
-        var created = await users.CreateAsync(user, request.Password);
-        if (!created.Succeeded)
+
+        // Atomic registration: both DbContexts share one PostgreSQL database,
+        // so they also share one connection and one transaction. The
+        // invitation is claimed with a conditional update (still unused and
+        // unexpired) inside that transaction: a concurrent registration with
+        // the same token updates zero rows and is rejected, and any later
+        // failure rolls everything back - no partial account, no consumed
+        // invitation, no orphan actor/provider.
+        var connection = authDb.Database.GetDbConnection();
+        if (connection.State != System.Data.ConnectionState.Open)
+            await connection.OpenAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        await authDb.Database.UseTransactionAsync(transaction, cancellationToken);
+        await domainDb.Database.UseTransactionAsync(transaction, cancellationToken);
+        try
+        {
+            var claimed = await authDb.Invitations
+                .Where(i => i.TokenHash == hash && i.UsedAt == null && i.ExpiresAt > now)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(i => i.UsedAt, now)
+                    .SetProperty(i => i.UsedByUserId, user.Id), cancellationToken);
+            if (claimed != 1)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return Results.BadRequest(new { error = "invitation.invalid", message = "Invitation is invalid, used or expired." });
+            }
+
+            var created = await users.CreateAsync(user, request.Password);
+            if (!created.Succeeded)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return Results.BadRequest(new
+                {
+                    error = "identity.create",
+                    message = string.Join("; ", created.Errors.Select(e => e.Description))
+                });
+            }
+
+            // Domain actor linked by SubjectId, with a mandate for the personal agent.
+            var actorResult = Actor.Register(
+                user.Id.ToString(), user.DisplayName, invitation.Role,
+                invitation.Organization, invitation.Zone);
+            if (actorResult.IsFailure)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return Results.BadRequest(new { error = actorResult.Error.Code, message = actorResult.Error.Message });
+            }
+            var actor = actorResult.Value;
+            var mandate = actor.GrantMandate("personal-agent", RoleScopes.For(invitation.Role), now);
+            if (mandate.IsFailure)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return Results.BadRequest(new { error = mandate.Error.Code, message = mandate.Error.Message });
+            }
+            await actors.AddAsync(actor, cancellationToken);
+
+            // Provider profile at onboarding for roles that publish capacity,
+            // so publish_capacity/publish_transport work from day one.
+            Guid? providerId = null;
+            if (invitation.Role is ActorRole.Provider or ActorRole.Coordinator)
+            {
+                var providerResult = Provider.Register(
+                    actor.Id, ProviderKind.Person,
+                    string.IsNullOrWhiteSpace(invitation.Organization)
+                        ? user.DisplayName
+                        : invitation.Organization);
+                if (providerResult.IsFailure)
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                    return Results.BadRequest(new { error = providerResult.Error.Code, message = providerResult.Error.Message });
+                }
+                providerId = providerResult.Value.Id;
+                await providers.AddAsync(providerResult.Value, cancellationToken);
+            }
+
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+
+            return Results.Created($"/account/{user.Id}", new
+            {
+                userId = user.Id,
+                actorId = actor.Id,
+                providerId,
+                role = invitation.Role.ToString(),
+                scopes = RoleScopes.For(invitation.Role)
+            });
+        }
+        catch (DbUpdateException)
+        {
+            // E.g. a concurrent registration with the same email hitting the
+            // unique index: roll back so the invitation stays usable.
+            await transaction.RollbackAsync(cancellationToken);
             return Results.BadRequest(new
             {
                 error = "identity.create",
-                message = string.Join("; ", created.Errors.Select(e => e.Description))
+                message = "The account could not be created (email may already be registered)."
             });
-
-        // Domain actor linked by SubjectId, with a mandate for the personal agent.
-        // Two DbContexts share one database but not one transaction: on failure
-        // the Identity user is removed again (documented, acceptable for pilot).
-        var actorResult = Actor.Register(
-            user.Id.ToString(), user.DisplayName, invitation.Role,
-            invitation.Organization, invitation.Zone);
-        if (actorResult.IsFailure)
-        {
-            await users.DeleteAsync(user);
-            return Results.BadRequest(new { error = actorResult.Error.Code, message = actorResult.Error.Message });
         }
-        var actor = actorResult.Value;
-        var mandate = actor.GrantMandate("personal-agent", RoleScopes.For(invitation.Role), now);
-        if (mandate.IsFailure)
-        {
-            await users.DeleteAsync(user);
-            return Results.BadRequest(new { error = mandate.Error.Code, message = mandate.Error.Message });
-        }
-
-        await actors.AddAsync(actor, cancellationToken);
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-
-        invitation.UsedAt = now;
-        invitation.UsedByUserId = user.Id;
-        await authDb.SaveChangesAsync(cancellationToken);
-
-        return Results.Created($"/account/{user.Id}", new
-        {
-            userId = user.Id,
-            actorId = actor.Id,
-            role = invitation.Role.ToString(),
-            scopes = RoleScopes.For(invitation.Role)
-        });
     }
 
-    private static IResult LoginForm(string? returnUrl)
+    private static IResult LoginForm(HttpContext context, IAntiforgery antiforgery, string? returnUrl)
     {
-        var safeReturn = System.Net.WebUtility.HtmlEncode(
-            returnUrl is not null && returnUrl.StartsWith('/') ? returnUrl : "/");
+        var safeReturn = System.Net.WebUtility.HtmlEncode(ReturnUrlPolicy.Sanitize(returnUrl));
+        var tokens = antiforgery.GetAndStoreTokens(context);
         var html = $"""
             <!DOCTYPE html>
             <html lang="es"><head><meta charset="utf-8"><title>Eleos Hope</title></head>
             <body>
               <h1>Entrar en Eleos Hope</h1>
               <form method="post" action="/account/login">
+                <input type="hidden" name="__RequestVerificationToken" value="{tokens.RequestToken}" />
                 <input type="hidden" name="returnUrl" value="{safeReturn}" />
                 <label>Correo <input type="email" name="email" required /></label>
                 <label>Contraseña <input type="password" name="password" required /></label>
@@ -178,6 +244,7 @@ public static class AccountEndpoints
 
     private static async Task<IResult> LoginAsync(
         HttpContext context,
+        IAntiforgery antiforgery,
         SignInManager<ApplicationUser> signIn,
         CancellationToken cancellationToken)
     {
@@ -186,6 +253,10 @@ public static class AccountEndpoints
         var isForm = context.Request.HasFormContentType;
         if (isForm)
         {
+            // Browser form login is cookie-setting: require the antiforgery
+            // token issued with the form (login CSRF protection).
+            if (!await antiforgery.IsRequestValidAsync(context))
+                return Results.BadRequest(new { error = "antiforgery", message = "Invalid antiforgery token." });
             var form = await context.Request.ReadFormAsync(cancellationToken);
             email = form["email"].ToString();
             password = form["password"].ToString();
@@ -205,9 +276,10 @@ public static class AccountEndpoints
             email.Trim(), password, isPersistent: false, lockoutOnFailure: true);
         if (!result.Succeeded)
             return Results.Unauthorized();
-        if (isForm && returnUrl is not null && returnUrl.StartsWith('/'))
-            return Results.Redirect(returnUrl);
-        return Results.Ok(new { signedIn = true, returnUrl });
+        var safeReturn = ReturnUrlPolicy.Sanitize(returnUrl);
+        if (isForm)
+            return Results.Redirect(safeReturn);
+        return Results.Ok(new { signedIn = true, returnUrl = safeReturn });
     }
 
     internal static string Hash(string token) =>

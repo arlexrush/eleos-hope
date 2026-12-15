@@ -23,19 +23,26 @@ var connectionString = builder.Configuration.GetConnectionString("EleosHope")
         "ConnectionStrings:EleosHope is not configured (use user-secrets or environment).");
 
 // Behind the Gateway (and the VM proxy + WireGuard tunnel in development):
-// only trust X-Forwarded-* from known proxies, like the Gateway does.
-builder.Services.Configure<ForwardedHeadersOptions>(options =>
+// only trust X-Forwarded-* from explicitly configured known proxies, like
+// the Gateway does. With no valid proxy configured the forwarded-headers
+// middleware is not enabled at all, so spoofed X-Forwarded-* headers from
+// direct clients are never honoured.
+var knownProxies = (builder.Configuration.GetSection("Security:KnownProxies").Get<string[]>() ?? [])
+    .Select(proxy => IPAddress.TryParse(proxy, out var address) ? address : null)
+    .OfType<IPAddress>()
+    .ToList();
+if (knownProxies.Count > 0)
 {
-    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-    options.ForwardLimit = 1;
-    options.KnownIPNetworks.Clear();
-    options.KnownProxies.Clear();
-    foreach (var proxy in builder.Configuration.GetSection("Security:KnownProxies").Get<string[]>() ?? [])
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
     {
-        if (IPAddress.TryParse(proxy, out var address))
-            options.KnownProxies.Add(address);
-    }
-});
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        options.ForwardLimit = 1;
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
+        foreach (var proxy in knownProxies)
+            options.KnownProxies.Add(proxy);
+    });
+}
 
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(connectionString);
@@ -151,7 +158,8 @@ builder.Services.AddHostedService<AuthSeeder>();
 
 var app = builder.Build();
 
-app.UseForwardedHeaders();
+if (knownProxies.Count > 0)
+    app.UseForwardedHeaders();
 app.UseAuthentication();
 app.UseAuthorization();
 

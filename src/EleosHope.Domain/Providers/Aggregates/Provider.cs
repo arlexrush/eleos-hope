@@ -32,10 +32,14 @@ public sealed class Provider : AggregateRoot<Guid>
     public IReadOnlyCollection<CapacityOffer> CapacityOffers => _capacityOffers.AsReadOnly();
     public IReadOnlyCollection<TransportOffer> TransportOffers => _transportOffers.AsReadOnly();
 
-    public static Result<Provider> Register(Guid actorId, ProviderKind kind, string displayName) =>
-        string.IsNullOrWhiteSpace(displayName)
-            ? Result.Failure<Provider>(new Error("provider.name", "Display name is required."))
-            : Result.Success(new Provider(Guid.NewGuid(), actorId, kind, displayName.Trim()));
+    public static Result<Provider> Register(Guid actorId, ProviderKind kind, string displayName)
+    {
+        if (string.IsNullOrWhiteSpace(displayName))
+            return Result.Failure<Provider>(new Error("provider.name", "Display name is required."));
+        if (!Enum.IsDefined(kind))
+            return Result.Failure<Provider>(new Error("provider.kind", "Unknown provider kind."));
+        return Result.Success(new Provider(Guid.NewGuid(), actorId, kind, displayName.Trim()));
+    }
 
     public ProviderNode AddNode(string name, ServiceArea area)
     {
