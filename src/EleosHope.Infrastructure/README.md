@@ -24,7 +24,7 @@ dotnet tool install --global dotnet-ef
 Create the initial migration and apply it:
 
 ```powershell
-$env:ELEOSHOPE_CONNECTION_STRING = "Host=localhost;Port=5432;Database=eleoshope;Username=eleoshope;Password=change-me"
+$env:ELEOSHOPE_CONNECTION_STRING = "Host=localhost;Port=15432;Database=eleoshope;Username=eleoshope;Password=change-me"
 dotnet ef migrations add InitialCreate --project src/EleosHope.Infrastructure --startup-project src/EleosHope.Infrastructure --output-dir Persistence/Migrations
 dotnet ef database update --project src/EleosHope.Infrastructure --startup-project src/EleosHope.Infrastructure
 ```

@@ -14,7 +14,7 @@ public sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<Ele
     {
         var connectionString =
             Environment.GetEnvironmentVariable("ELEOSHOPE_CONNECTION_STRING")
-            ?? "Host=localhost;Port=5432;Database=eleoshope;Username=eleoshope;Password=change-me";
+            ?? "Host=localhost;Port=15432;Database=eleoshope;Username=eleoshope;Password=change-me";
 
         var options = new DbContextOptionsBuilder<EleosHopeDbContext>()
             .UseNpgsql(connectionString, npgsql => npgsql.UseNetTopologySuite())
