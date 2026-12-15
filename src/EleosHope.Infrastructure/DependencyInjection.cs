@@ -1,6 +1,7 @@
 using EleosHope.Application.Abstractions;
 using EleosHope.Infrastructure.Messaging;
 using EleosHope.Infrastructure.Persistence;
+using EleosHope.Infrastructure.Persistence.Auth;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -18,6 +19,10 @@ public static class DependencyInjection
     {
         services.AddDbContext<EleosHopeDbContext>(options =>
             options.UseNpgsql(connectionString, npgsql => npgsql.UseNetTopologySuite()));
+
+        // Identity + OpenIddict stores: same database, identity/openiddict schemas.
+        services.AddDbContext<AuthDbContext>(options =>
+            options.UseNpgsql(connectionString));
 
         services.AddScoped<ICareCaseRepository, CareCaseRepository>();
         services.AddScoped<IProviderRepository, ProviderRepository>();

@@ -5,5 +5,6 @@
     <ProjectReference Include="..\EleosHope.McpTools\EleosHope.McpTools.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="OpenIddict.AspNetCore" />
   </ItemGroup>
 </Project>

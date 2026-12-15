@@ -3,5 +3,6 @@
     <ProjectReference Include="..\EleosHope.Application\EleosHope.Application.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="ModelContextProtocol.AspNetCore" />
   </ItemGroup>
 </Project>

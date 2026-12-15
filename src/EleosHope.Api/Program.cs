@@ -1,5 +1,176 @@
+using System.Net;
+using System.Security.Claims;
+using System.Security.Cryptography.X509Certificates;
+using EleosHope.Api.Endpoints;
+using EleosHope.Api.Security;
+using EleosHope.Application;
+using EleosHope.Application.Abstractions;
+using EleosHope.Infrastructure;
+using EleosHope.Infrastructure.Persistence.Auth;
+using EleosHope.McpTools;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Identity;
+using OpenIddict.Validation.AspNetCore;
+using static OpenIddict.Abstractions.OpenIddictConstants;
+
 var builder = WebApplication.CreateBuilder(args);
-// TODO: register Application, Infrastructure, Wolverine and MCP server.
+var authSettings = builder.Configuration.GetSection("Auth").Get<AuthSettings>() ?? new AuthSettings();
+builder.Services.Configure<AuthSettings>(builder.Configuration.GetSection("Auth"));
+
+var connectionString = builder.Configuration.GetConnectionString("EleosHope")
+    ?? throw new InvalidOperationException(
+        "ConnectionStrings:EleosHope is not configured (use user-secrets or environment).");
+
+// Behind the Gateway (and the VM proxy + WireGuard tunnel in development):
+// only trust X-Forwarded-* from known proxies, like the Gateway does.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = 1;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+    foreach (var proxy in builder.Configuration.GetSection("Security:KnownProxies").Get<string[]>() ?? [])
+    {
+        if (IPAddress.TryParse(proxy, out var address))
+            options.KnownProxies.Add(address);
+    }
+});
+
+builder.Services.AddApplication();
+builder.Services.AddInfrastructure(connectionString);
+builder.Services.AddEleosMcpTools();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentActor, ClaimsCurrentActor>();
+builder.Services.AddAntiforgery();
+
+// Identity: accounts only. Roles/mandates live in the domain Actor.
+builder.Services
+    .AddIdentity<ApplicationUser, IdentityRole<Guid>>(options =>
+    {
+        options.User.RequireUniqueEmail = true;
+        options.Password.RequiredLength = 10;
+        options.Lockout.MaxFailedAccessAttempts = 5;
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+    })
+    .AddEntityFrameworkStores<AuthDbContext>()
+    .AddDefaultTokenProviders();
+
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.Cookie.Name = "eleoshope.auth";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+        ? CookieSecurePolicy.SameAsRequest
+        : CookieSecurePolicy.Always;
+    options.LoginPath = "/account/login";
+    options.ExpireTimeSpan = TimeSpan.FromHours(8);
+});
+
+// OpenIddict: authorization server (auth.eleoshope.org) + local validation.
+builder.Services.AddOpenIddict()
+    .AddCore(options =>
+    {
+        options.UseEntityFrameworkCore()
+            .UseDbContext<AuthDbContext>();
+    })
+    .AddServer(options =>
+    {
+        options.SetIssuer(new Uri(authSettings.Issuer));
+        options.SetAuthorizationEndpointUris("/connect/authorize");
+        options.SetTokenEndpointUris("/connect/token");
+
+        // OAuth 2.1: authorization code + PKCE only, refresh with rotation.
+        options.AllowAuthorizationCodeFlow();
+        options.AllowRefreshTokenFlow();
+        options.RequireProofKeyForCodeExchange();
+
+        options.RegisterScopes(
+            global::OpenIddict.Abstractions.OpenIddictConstants.Scopes.OpenId,
+            global::OpenIddict.Abstractions.OpenIddictConstants.Scopes.Profile,
+            global::OpenIddict.Abstractions.OpenIddictConstants.Scopes.OfflineAccess,
+            global::EleosHope.Application.Abstractions.Scopes.CasesReport,
+            global::EleosHope.Application.Abstractions.Scopes.CasesReadOwn,
+            global::EleosHope.Application.Abstractions.Scopes.CapacityPublish,
+            global::EleosHope.Application.Abstractions.Scopes.CommitmentsRespond,
+            global::EleosHope.Application.Abstractions.Scopes.CoordinationManage,
+            global::EleosHope.Application.Abstractions.Scopes.SituationReadAggregate);
+
+        options.SetAccessTokenLifetime(TimeSpan.FromMinutes(15));
+        options.SetRefreshTokenLifetime(TimeSpan.FromDays(14));
+        options.SetAuthorizationCodeLifetime(TimeSpan.FromMinutes(5));
+
+        if (builder.Environment.IsDevelopment())
+        {
+            // Ephemeral development certificates: tokens die on restart, by design.
+            options.AddDevelopmentEncryptionCertificate();
+            options.AddDevelopmentSigningCertificate();
+        }
+        else
+        {
+            // Production certificates come from configuration (mounted files /
+            // secrets), never from the repository. Rotate by adding the new
+            // certificate before removing the old one.
+            options.AddSigningCertificate(LoadCertificate(
+                authSettings.SigningCertificatePath, authSettings.SigningCertificatePassword, "signing"));
+            options.AddEncryptionCertificate(LoadCertificate(
+                authSettings.EncryptionCertificatePath, authSettings.EncryptionCertificatePassword, "encryption"));
+        }
+
+        var aspNetCore = options.UseAspNetCore()
+            .EnableAuthorizationEndpointPassthrough()
+            .EnableTokenEndpointPassthrough();
+        if (builder.Environment.IsDevelopment())
+            aspNetCore.DisableTransportSecurityRequirement();
+    })
+    .AddValidation(options =>
+    {
+        // Same host issues and validates; audience is the MCP resource.
+        options.UseLocalServer();
+        options.AddAudiences(authSettings.Resource);
+        options.UseAspNetCore();
+    });
+
+// One policy per scope; handlers still enforce role + ownership.
+builder.Services.AddAuthorization(options =>
+{
+    foreach (var scope in RoleScopes.All)
+    {
+        options.AddPolicy("scope:" + scope, policy => policy
+            .AddAuthenticationSchemes(OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme)
+            .RequireAuthenticatedUser()
+            .RequireAssertion(context => context.User
+                .FindAll(EleosClaims.Scope)
+                .SelectMany(c => c.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                .Contains(scope)));
+    }
+});
+
+builder.Services.AddHostedService<AuthSeeder>();
+
 var app = builder.Build();
-app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "EleosHope" }));
+
+app.UseForwardedHeaders();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "EleosHope.Api" }));
+app.MapAccountEndpoints();
+app.MapAuthorizationEndpoints();
+
+// MCP over stateless Streamable HTTP, bearer token only (no cookies).
+app.MapMcp("/mcp").RequireAuthorization(new AuthorizeAttribute
+{
+    AuthenticationSchemes = OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme
+});
+
 app.Run();
+
+static X509Certificate2 LoadCertificate(string? path, string? password, string purpose)
+{
+    if (string.IsNullOrWhiteSpace(path))
+        throw new InvalidOperationException(
+            $"Auth:{purpose} certificate path is not configured for production.");
+    return X509CertificateLoader.LoadPkcs12FromFile(path, password);
+}
