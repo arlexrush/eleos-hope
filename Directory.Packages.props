@@ -13,6 +13,9 @@
     <PackageVersion Include="OpenIddict.AspNetCore" Version="7.10.1" />
     <PackageVersion Include="OpenIddict.EntityFrameworkCore" Version="7.10.1" />
     <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.15" />
+    <PackageVersion Include="WolverineFx" Version="7.1.1" />
+    <PackageVersion Include="WolverineFx.RabbitMQ" Version="7.1.1" />
     <!-- Versions from the .NET 10 SDK xunit template -->
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageVersion Include="xunit" Version="2.9.3" />

@@ -24,6 +24,9 @@ public interface ICommitmentRepository
 {
     Task<Commitment?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task AddAsync(Commitment commitment, CancellationToken cancellationToken = default);
+    /// <summary>Proposed commitments whose deadline passed before <paramref name="now"/> (deadline watcher).</summary>
+    Task<IReadOnlyList<Commitment>> ListExpiredProposedAsync(
+        DateTimeOffset now, int limit, CancellationToken cancellationToken = default);
 }
 
 public interface IActorRepository

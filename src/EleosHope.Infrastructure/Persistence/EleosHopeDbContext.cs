@@ -20,6 +20,7 @@ public sealed class EleosHopeDbContext(DbContextOptions<EleosHopeDbContext> opti
     public DbSet<Commitment> Commitments => Set<Commitment>();
     public DbSet<Actor> Actors => Set<Actor>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+    public DbSet<ProcessedMessage> ProcessedMessages => Set<ProcessedMessage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -61,6 +61,18 @@ public sealed class Commitment : AggregateRoot<Guid>
         return Result.Success();
     }
 
+    /// <summary>Expires a still-proposed commitment whose deadline has passed (deadline watcher).</summary>
+    public Result Expire(DateTimeOffset now)
+    {
+        if (Status != CommitmentStatus.Proposed)
+            return Result.Failure(new Error("commitment.state", "Only a proposed commitment can expire."));
+        if (now <= ExpiresAt)
+            return Result.Failure(new Error("commitment.not_due", "Commitment deadline has not passed yet."));
+        Status = CommitmentStatus.Expired;
+        Raise(new CommitmentExpired(Id, CaseId, ProviderId));
+        return Result.Success();
+    }
+
     public Result Decline()
     {
         if (Status != CommitmentStatus.Proposed)

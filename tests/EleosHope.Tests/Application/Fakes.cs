@@ -2,6 +2,7 @@ using EleosHope.Application.Abstractions;
 using EleosHope.Application.IntegrationEvents;
 using EleosHope.Domain.Cases.Aggregates;
 using EleosHope.Domain.Coordination.Aggregates;
+using EleosHope.Domain.Coordination.Enums;
 using EleosHope.Domain.Identity.Aggregates;
 using EleosHope.Domain.Identity.Enums;
 using EleosHope.Domain.Providers.Aggregates;
@@ -46,6 +47,11 @@ internal sealed class FakeCommitmentRepository : ICommitmentRepository
         Store[commitment.Id] = commitment;
         return Task.CompletedTask;
     }
+    public Task<IReadOnlyList<Commitment>> ListExpiredProposedAsync(
+        DateTimeOffset now, int limit, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<Commitment>>(Store.Values
+            .Where(c => c.Status == CommitmentStatus.Proposed && c.ExpiresAt < now)
+            .OrderBy(c => c.ExpiresAt).Take(limit).ToList());
 }
 
 internal sealed class FakeActorRepository : IActorRepository

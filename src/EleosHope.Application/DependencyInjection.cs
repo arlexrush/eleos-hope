@@ -20,6 +20,7 @@ public static class DependencyInjection
         services.AddScoped<ReserveResourceHandler>();
         services.AddScoped<AcceptCommitmentHandler>();
         services.AddScoped<DeclineInvitationHandler>();
+        services.AddScoped<ExpireCommitmentsHandler>();
         return services;
     }
 }
