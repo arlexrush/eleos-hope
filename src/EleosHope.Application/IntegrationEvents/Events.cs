@@ -43,3 +43,10 @@ public sealed record OutcomeRecorded(
     DateTimeOffset OccurredAt,
     Guid CaseId,
     string Outcome) : IIntegrationEvent;
+
+public sealed record CommitmentExpired(
+    Guid EventId,
+    DateTimeOffset OccurredAt,
+    Guid CommitmentId,
+    Guid CaseId,
+    Guid ProviderId) : IIntegrationEvent;

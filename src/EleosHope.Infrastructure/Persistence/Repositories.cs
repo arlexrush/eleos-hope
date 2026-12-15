@@ -1,6 +1,7 @@
 using EleosHope.Application.Abstractions;
 using EleosHope.Domain.Cases.Aggregates;
 using EleosHope.Domain.Coordination.Aggregates;
+using EleosHope.Domain.Coordination.Enums;
 using EleosHope.Domain.Identity.Aggregates;
 using EleosHope.Domain.Providers.Aggregates;
 using Microsoft.EntityFrameworkCore;
@@ -53,6 +54,15 @@ public sealed class CommitmentRepository(EleosHopeDbContext db) : ICommitmentRep
 
     public async Task AddAsync(Commitment commitment, CancellationToken cancellationToken = default) =>
         await db.Commitments.AddAsync(commitment, cancellationToken);
+
+    public async Task<IReadOnlyList<Commitment>> ListExpiredProposedAsync(
+        DateTimeOffset now, int limit, CancellationToken cancellationToken = default) =>
+        await db.Commitments
+            .Include(c => c.Legs)
+            .Where(c => c.Status == CommitmentStatus.Proposed && c.ExpiresAt < now)
+            .OrderBy(c => c.ExpiresAt)
+            .Take(limit)
+            .ToListAsync(cancellationToken);
 }
 
 public sealed class ActorRepository(EleosHopeDbContext db) : IActorRepository
