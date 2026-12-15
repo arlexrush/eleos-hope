@@ -6,6 +6,9 @@ namespace EleosHope.Domain.Cases.Entities;
 /// <summary>Resource already present when the case is reported (often the monitor).</summary>
 public sealed class ResourceAtScene : Entity<Guid>
 {
+    // For EF Core materialisation.
+    protected ResourceAtScene() { }
+
     internal ResourceAtScene(Guid id, Guid providerActorId, NeedType type, int quantity, string? note)
         : base(id)
     {
@@ -15,8 +18,8 @@ public sealed class ResourceAtScene : Entity<Guid>
         Note = note;
     }
 
-    public Guid ProviderActorId { get; }
-    public NeedType Type { get; }
-    public int Quantity { get; }
-    public string? Note { get; }
+    public Guid ProviderActorId { get; private set; }
+    public NeedType Type { get; private set; }
+    public int Quantity { get; private set; }
+    public string? Note { get; private set; }
 }

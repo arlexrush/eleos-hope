@@ -1,0 +1,25 @@
+using EleosHope.Application.Features.Cases;
+using EleosHope.Application.Features.Coordination;
+using EleosHope.Application.Features.Providers;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace EleosHope.Application;
+
+public static class DependencyInjection
+{
+    /// <summary>Registers the vertical-slice handlers explicitly (no MediatR, no scanning).</summary>
+    public static IServiceCollection AddApplication(this IServiceCollection services)
+    {
+        services.AddScoped<CreateCaseHandler>();
+        services.AddScoped<AddObservationHandler>();
+        services.AddScoped<GetCaseStatusHandler>();
+        services.AddScoped<RecordOutcomeHandler>();
+        services.AddScoped<PublishCapacityHandler>();
+        services.AddScoped<PublishTransportHandler>();
+        services.AddScoped<FindResourcesHandler>();
+        services.AddScoped<ReserveResourceHandler>();
+        services.AddScoped<AcceptCommitmentHandler>();
+        services.AddScoped<DeclineInvitationHandler>();
+        return services;
+    }
+}

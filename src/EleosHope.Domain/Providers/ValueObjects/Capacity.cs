@@ -5,14 +5,17 @@ namespace EleosHope.Domain.Providers.ValueObjects;
 
 public sealed class Capacity : ValueObject
 {
+    // For EF Core materialisation.
+    protected Capacity() { }
+
     private Capacity(int total, int reserved)
     {
         Total = total;
         Reserved = reserved;
     }
 
-    public int Total { get; }
-    public int Reserved { get; }
+    public int Total { get; private set; }
+    public int Reserved { get; private set; }
     public int Available => Total - Reserved;
 
     public static Result<Capacity> Create(int total, int reserved = 0)

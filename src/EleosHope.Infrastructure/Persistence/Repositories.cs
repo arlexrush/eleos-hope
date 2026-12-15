@@ -1,0 +1,72 @@
+using EleosHope.Application.Abstractions;
+using EleosHope.Domain.Cases.Aggregates;
+using EleosHope.Domain.Coordination.Aggregates;
+using EleosHope.Domain.Identity.Aggregates;
+using EleosHope.Domain.Providers.Aggregates;
+using Microsoft.EntityFrameworkCore;
+
+namespace EleosHope.Infrastructure.Persistence;
+
+/// <summary>EF Core repositories: one per aggregate root, always loading the whole aggregate.</summary>
+public sealed class CareCaseRepository(EleosHopeDbContext db) : ICareCaseRepository
+{
+    public Task<CareCase?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
+        db.CareCases
+            .Include(c => c.Observations)
+            .Include(c => c.Needs)
+            .Include(c => c.ResourcesAtScene)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
+
+    public async Task AddAsync(CareCase careCase, CancellationToken cancellationToken = default) =>
+        await db.CareCases.AddAsync(careCase, cancellationToken);
+}
+
+public sealed class ProviderRepository(EleosHopeDbContext db) : IProviderRepository
+{
+    private IQueryable<Provider> WithAggregate() =>
+        db.Providers
+            .Include(p => p.Nodes)
+            .Include(p => p.CapacityOffers)
+            .Include(p => p.TransportOffers)
+            .AsSplitQuery();
+
+    public Task<Provider?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
+        WithAggregate().FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
+
+    public Task<Provider?> GetByActorIdAsync(Guid actorId, CancellationToken cancellationToken = default) =>
+        WithAggregate().FirstOrDefaultAsync(p => p.ActorId == actorId, cancellationToken);
+
+    public async Task<IReadOnlyList<Provider>> ListAsync(CancellationToken cancellationToken = default) =>
+        await WithAggregate().ToListAsync(cancellationToken);
+
+    public async Task AddAsync(Provider provider, CancellationToken cancellationToken = default) =>
+        await db.Providers.AddAsync(provider, cancellationToken);
+}
+
+public sealed class CommitmentRepository(EleosHopeDbContext db) : ICommitmentRepository
+{
+    public Task<Commitment?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
+        db.Commitments
+            .Include(c => c.Legs)
+            .FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
+
+    public async Task AddAsync(Commitment commitment, CancellationToken cancellationToken = default) =>
+        await db.Commitments.AddAsync(commitment, cancellationToken);
+}
+
+public sealed class ActorRepository(EleosHopeDbContext db) : IActorRepository
+{
+    public Task<Actor?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
+        db.Actors
+            .Include(a => a.Mandates)
+            .FirstOrDefaultAsync(a => a.Id == id, cancellationToken);
+
+    public Task<Actor?> GetBySubjectIdAsync(string subjectId, CancellationToken cancellationToken = default) =>
+        db.Actors
+            .Include(a => a.Mandates)
+            .FirstOrDefaultAsync(a => a.SubjectId == subjectId, cancellationToken);
+
+    public async Task AddAsync(Actor actor, CancellationToken cancellationToken = default) =>
+        await db.Actors.AddAsync(actor, cancellationToken);
+}

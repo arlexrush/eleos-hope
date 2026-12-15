@@ -40,10 +40,11 @@ public sealed class RecordOutcomeHandler(
         if (closed.IsFailure)
             return Result.Failure<RecordOutcomeResponse>(closed.Error);
 
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+        // Outbox: publish before saving so the event row shares the transaction.
         if (careCase.Outcome is not null)
             await events.PublishAsync(new OutcomeRecorded(
                 Guid.NewGuid(), clock.UtcNow, careCase.Id, careCase.Outcome), cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success(new RecordOutcomeResponse(careCase.Id, careCase.Status));
     }

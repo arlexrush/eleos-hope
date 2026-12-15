@@ -11,6 +11,9 @@ public sealed class Commitment : AggregateRoot<Guid>
 {
     private readonly List<CommitmentLeg> _legs = [];
 
+    // For EF Core materialisation.
+    protected Commitment() { }
+
     private Commitment(Guid id, Guid caseId, Guid providerId, Guid offerId, int reservedQuantity, DateTimeOffset expiresAt) : base(id)
     {
         CaseId = caseId;
@@ -21,11 +24,11 @@ public sealed class Commitment : AggregateRoot<Guid>
         Status = CommitmentStatus.Proposed;
     }
 
-    public Guid CaseId { get; }
-    public Guid ProviderId { get; }
-    public Guid OfferId { get; }
-    public int ReservedQuantity { get; }
-    public DateTimeOffset ExpiresAt { get; }
+    public Guid CaseId { get; private set; }
+    public Guid ProviderId { get; private set; }
+    public Guid OfferId { get; private set; }
+    public int ReservedQuantity { get; private set; }
+    public DateTimeOffset ExpiresAt { get; private set; }
     public CommitmentStatus Status { get; private set; }
     public IReadOnlyCollection<CommitmentLeg> Legs => _legs.AsReadOnly();
 

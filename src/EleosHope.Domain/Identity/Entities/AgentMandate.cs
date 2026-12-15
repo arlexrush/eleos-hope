@@ -5,7 +5,11 @@ namespace EleosHope.Domain.Identity.Entities;
 /// <summary>What an actor authorises their personal agent to do in Eleos, and until when.</summary>
 public sealed class AgentMandate : Entity<Guid>
 {
-    private readonly HashSet<string> _scopes;
+    // Non-readonly so EF Core can assign the materialised primitive collection.
+    private HashSet<string> _scopes = [];
+
+    // For EF Core materialisation.
+    protected AgentMandate() { }
 
     internal AgentMandate(Guid id, string agentName, IEnumerable<string> scopes, DateTimeOffset grantedAt)
         : base(id)
@@ -15,9 +19,9 @@ public sealed class AgentMandate : Entity<Guid>
         GrantedAt = grantedAt;
     }
 
-    public string AgentName { get; }
+    public string AgentName { get; private set; } = null!;
     public IReadOnlyCollection<string> Scopes => _scopes;
-    public DateTimeOffset GrantedAt { get; }
+    public DateTimeOffset GrantedAt { get; private set; }
     public DateTimeOffset? RevokedAt { get; private set; }
 
     public bool IsActive => RevokedAt is null;

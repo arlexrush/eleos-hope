@@ -59,10 +59,11 @@ public sealed class PublishCapacityHandler(
             command.NodeId, command.Resource, capacity.Value,
             new Schedule(window.Value), now, command.ExpiresAt);
 
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+        // Outbox: publish before saving so the event row shares the transaction.
         await events.PublishAsync(new CapacityPublished(
             Guid.NewGuid(), now, provider.Id, offer.Id, command.Resource,
             offer.Capacity.Available, offer.ExpiresAt), cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
 
         return Result.Success(new PublishCapacityResponse(offer.Id, offer.Capacity.Available, offer.ExpiresAt));
     }

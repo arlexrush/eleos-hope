@@ -9,9 +9,12 @@ namespace EleosHope.Domain.Cases.ValueObjects;
 /// </summary>
 public sealed class PublicLocation : ValueObject
 {
+    // For EF Core materialisation.
+    protected PublicLocation() { }
+
     private PublicLocation(string area) => Area = area;
 
-    public string Area { get; }
+    public string Area { get; private set; } = null!;
 
     public static Result<PublicLocation> Create(string area) =>
         string.IsNullOrWhiteSpace(area)

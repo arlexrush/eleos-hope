@@ -23,6 +23,9 @@ public sealed class CareCase : AggregateRoot<Guid>
     private readonly List<CaseNeed> _needs = [];
     private readonly List<ResourceAtScene> _resourcesAtScene = [];
 
+    // For EF Core materialisation.
+    protected CareCase() { }
+
     private CareCase(
         Guid id,
         Guid reportedByActorId,
@@ -43,15 +46,15 @@ public sealed class CareCase : AggregateRoot<Guid>
         Status = CaseStatus.Reported;
     }
 
-    public Guid ReportedByActorId { get; }
+    public Guid ReportedByActorId { get; private set; }
     /// <summary>Sensitive. Only coordinator / assigned provider may read it (enforced in Api).</summary>
-    public GeoPoint ExactLocation { get; }
-    public PublicLocation PublicLocation { get; }
-    public int PeopleCount { get; }
-    public Urgency Urgency { get; private set; }
-    public Consent Consent { get; private set; }
+    public GeoPoint ExactLocation { get; private set; } = null!;
+    public PublicLocation PublicLocation { get; private set; } = null!;
+    public int PeopleCount { get; private set; }
+    public Urgency Urgency { get; private set; } = null!;
+    public Consent Consent { get; private set; } = null!;
     public CaseStatus Status { get; private set; }
-    public DateTimeOffset ReportedAt { get; }
+    public DateTimeOffset ReportedAt { get; private set; }
     public string? Outcome { get; private set; }
     public string? ClosureReason { get; private set; }
 

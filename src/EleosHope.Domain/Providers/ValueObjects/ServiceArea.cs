@@ -6,14 +6,17 @@ namespace EleosHope.Domain.Providers.ValueObjects;
 
 public sealed class ServiceArea : ValueObject
 {
+    // For EF Core materialisation.
+    protected ServiceArea() { }
+
     private ServiceArea(GeoPoint center, double radiusKm)
     {
         Center = center;
         RadiusKm = radiusKm;
     }
 
-    public GeoPoint Center { get; }
-    public double RadiusKm { get; }
+    public GeoPoint Center { get; private set; } = null!;
+    public double RadiusKm { get; private set; }
 
     public static Result<ServiceArea> Create(GeoPoint center, double radiusKm) =>
         radiusKm > 0

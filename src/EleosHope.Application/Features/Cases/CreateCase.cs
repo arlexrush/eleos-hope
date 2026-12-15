@@ -91,10 +91,11 @@ public sealed class CreateCaseHandler(
         }
 
         await cases.AddAsync(careCase, cancellationToken);
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+        // Outbox: publish before saving so the event row shares the transaction.
         await events.PublishAsync(new CaseReported(
             Guid.NewGuid(), now, careCase.Id, current.ActorId,
             careCase.PublicLocation.Area, command.Urgency, command.PeopleCount), cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
 
         var remaining = careCase.RemainingNeeds()
             .Select(n => new NeedInput(n.Type, n.Quantity, n.Note))

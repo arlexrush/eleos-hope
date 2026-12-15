@@ -7,6 +7,9 @@ namespace EleosHope.Domain.Providers.Entities;
 
 public sealed class CapacityOffer : Entity<Guid>
 {
+    // For EF Core materialisation.
+    protected CapacityOffer() { }
+
     internal CapacityOffer(
         Guid id, Guid? nodeId, ResourceType resource, Capacity capacity,
         Schedule schedule, DateTimeOffset lastConfirmedAt, DateTimeOffset expiresAt) : base(id)
@@ -19,12 +22,12 @@ public sealed class CapacityOffer : Entity<Guid>
         ExpiresAt = expiresAt;
     }
 
-    public Guid? NodeId { get; }
-    public ResourceType Resource { get; }
-    public Capacity Capacity { get; private set; }
-    public Schedule Schedule { get; }
+    public Guid? NodeId { get; private set; }
+    public ResourceType Resource { get; private set; }
+    public Capacity Capacity { get; private set; } = null!;
+    public Schedule Schedule { get; private set; } = null!;
     public DateTimeOffset LastConfirmedAt { get; private set; }
-    public DateTimeOffset ExpiresAt { get; }
+    public DateTimeOffset ExpiresAt { get; private set; }
 
     public bool IsFresh(DateTimeOffset now) => now <= ExpiresAt;
 
