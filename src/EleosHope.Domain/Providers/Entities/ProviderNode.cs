@@ -1,0 +1,17 @@
+using EleosHope.Domain.Providers.ValueObjects;
+using EleosHope.Domain.SharedKernel.Base;
+
+namespace EleosHope.Domain.Providers.Entities;
+
+/// <summary>Physical point from which a provider operates (church, centre, home base).</summary>
+public sealed class ProviderNode : Entity<Guid>
+{
+    internal ProviderNode(Guid id, string name, ServiceArea area) : base(id)
+    {
+        Name = name;
+        Area = area;
+    }
+
+    public string Name { get; }
+    public ServiceArea Area { get; }
+}
