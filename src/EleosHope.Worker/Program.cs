@@ -1,5 +1,6 @@
 using System.Text.Json;
 using EleosHope.Application;
+using Microsoft.Extensions.Configuration;
 using EleosHope.Application.IntegrationEvents;
 using EleosHope.Infrastructure;
 using EleosHope.Worker;
@@ -41,11 +42,11 @@ builder.UseWolverine(opts =>
     opts.ListenToRabbitQueue(queue);
 
     // Permanent failures: straight to the dead-letter queue, no retries.
-    opts.OnException<JsonException>().MoveToErrorQueue();
-    opts.OnException<FormatException>().MoveToErrorQueue();
+    opts.Policies.OnException<JsonException>().MoveToErrorQueue();
+    opts.Policies.OnException<FormatException>().MoveToErrorQueue();
     // Transient failures: exponential-ish cooldown retries; a message that
     // exhausts them is dead-lettered by Wolverine instead of looping forever.
-    opts.OnException<Exception>().RetryWithCooldown(
+    opts.Policies.OnException<Exception>().RetryWithCooldown(
         TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5),
         TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(30));
 });
