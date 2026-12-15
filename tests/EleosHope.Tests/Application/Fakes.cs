@@ -40,6 +40,8 @@ internal sealed class FakeProviderRepository : IProviderRepository
 internal sealed class FakeCommitmentRepository : ICommitmentRepository
 {
     public Dictionary<Guid, Commitment> Store { get; } = [];
+    /// <summary>When set, ListExpiredProposedAsync returns this snapshot (simulates two watchers listing the same row before either claims it).</summary>
+    public IReadOnlyList<Commitment>? ListSnapshot { get; set; }
     public Task<Commitment?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
         Task.FromResult(Store.GetValueOrDefault(id));
     public Task AddAsync(Commitment commitment, CancellationToken cancellationToken = default)
@@ -49,9 +51,20 @@ internal sealed class FakeCommitmentRepository : ICommitmentRepository
     }
     public Task<IReadOnlyList<Commitment>> ListExpiredProposedAsync(
         DateTimeOffset now, int limit, CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<Commitment>>(Store.Values
+        Task.FromResult(ListSnapshot ?? (IReadOnlyList<Commitment>)Store.Values
             .Where(c => c.Status == CommitmentStatus.Proposed && c.ExpiresAt < now)
             .OrderBy(c => c.ExpiresAt).Take(limit).ToList());
+    public Task<bool> TryExpireAsync(
+        Commitment commitment, DateTimeOffset now, CancellationToken cancellationToken = default)
+    {
+        // Mirrors the atomic conditional update: only a still-proposed,
+        // past-deadline commitment transitions, and only once.
+        if (!Store.TryGetValue(commitment.Id, out var stored)
+            || stored.Status != CommitmentStatus.Proposed
+            || stored.ExpiresAt >= now)
+            return Task.FromResult(false);
+        return Task.FromResult(stored.Expire(now).IsSuccess);
+    }
 }
 
 internal sealed class FakeActorRepository : IActorRepository
@@ -76,6 +89,8 @@ internal sealed class FakeUnitOfWork : IUnitOfWork
         Saves++;
         return Task.CompletedTask;
     }
+    public Task<T> ExecuteInTransactionAsync<T>(
+        Func<Task<T>> work, CancellationToken cancellationToken = default) => work();
 }
 
 internal sealed class FakeClock(DateTimeOffset now) : IClock

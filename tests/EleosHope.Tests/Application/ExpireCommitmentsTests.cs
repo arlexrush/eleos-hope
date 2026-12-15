@@ -50,6 +50,37 @@ public class ExpireCommitmentsTests
     }
 
     [Fact]
+    public async Task SecondWatcher_LosesClaim_DoesNotReleaseOrPublishAgain()
+    {
+        var now = DateTimeOffset.UtcNow;
+        var provider = Provider.Register(Guid.NewGuid(), ProviderKind.Church, "Iglesia").Value;
+        var offer = provider.PublishCapacity(null, ResourceType.Bed, Capacity.Create(3).Value,
+            new Schedule(TimeWindow.Create(now.AddHours(-2), now.AddHours(6)).Value),
+            now.AddHours(-2), now.AddHours(6));
+        Assert.True(provider.ReserveCapacity(offer.Id, 2).IsSuccess);
+        var due = Commitment.Propose(Guid.NewGuid(), provider.Id, offer.Id, 2, now.AddMinutes(-1));
+
+        var commitments = new FakeCommitmentRepository();
+        commitments.Store[due.Id] = due;
+        // Both watchers listed the same row before either claimed it.
+        commitments.ListSnapshot = [due];
+        var providers = new FakeProviderRepository();
+        providers.Store[provider.Id] = provider;
+        var events = new FakeEventPublisher();
+        ExpireCommitmentsHandler Watcher() => new(
+            commitments, providers, new FakeUnitOfWork(), events, new FakeClock(now));
+
+        var first = await Watcher().HandleAsync(new ExpireCommitmentsCommand());
+        var second = await Watcher().HandleAsync(new ExpireCommitmentsCommand());
+
+        Assert.Equal(1, first.Value.Expired);
+        Assert.Equal(0, second.Value.Expired);
+        // Capacity released exactly once (3 available, not 5) and one event.
+        Assert.Equal(3, provider.CapacityOffers.First().Capacity.Available);
+        Assert.Single(events.Published);
+    }
+
+    [Fact]
     public void Expire_BeforeDeadline_Fails()
     {
         var now = DateTimeOffset.UtcNow;

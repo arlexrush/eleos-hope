@@ -1,5 +1,7 @@
 using System.Text.Json;
 using EleosHope.Application;
+using EleosHope.Application.Abstractions;
+using EleosHope.Application.Common;
 using Microsoft.Extensions.Configuration;
 using EleosHope.Application.IntegrationEvents;
 using EleosHope.Infrastructure;
@@ -25,6 +27,10 @@ if (string.IsNullOrWhiteSpace(rabbitMq))
 builder.Services.Configure<WorkerOptions>(builder.Configuration.GetSection("Worker"));
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(postgres);
+// AddApplication registers slices that require an ICurrentActor; the Worker
+// has no access tokens, so it acts as the coordinator itself. Without this
+// registration DI validation fails at startup in Development.
+builder.Services.AddSingleton<ICurrentActor, SystemCurrentActor>();
 builder.Services.AddSingleton<INotificationChannel, LogNotificationChannel>();
 builder.Services.AddHostedService<OutboxRelay>();
 builder.Services.AddHostedService<DeadlineWatcher>();
@@ -47,9 +53,14 @@ builder.UseWolverine(opts =>
     opts.OnException<FormatException>().MoveToErrorQueue();
     // Transient failures: exponential-ish cooldown retries; a message that
     // exhausts them is dead-lettered by Wolverine instead of looping forever.
+    // The window (~4 min cumulative) deliberately exceeds the inbox claim
+    // lease (Worker:InboxLeaseSeconds, default 120s) so a redelivery that
+    // found a crashed owner's claim retries after the lease expires and
+    // takes it over instead of dead-lettering.
     opts.OnException<Exception>().RetryWithCooldown(
         TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5),
-        TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(30));
+        TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(30),
+        TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(120));
 });
 
 await builder.Build().RunAsync();

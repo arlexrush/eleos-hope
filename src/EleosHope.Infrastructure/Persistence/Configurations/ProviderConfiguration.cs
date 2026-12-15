@@ -11,6 +11,10 @@ public sealed class ProviderConfiguration : IEntityTypeConfiguration<Provider>
     {
         builder.ToTable("providers");
         builder.HasKey(p => p.Id);
+        // Optimistic concurrency via PostgreSQL's xmin system column (no DDL):
+        // concurrent reserve/release of the same provider's capacity cannot
+        // silently lost-update each other; the loser fails and retries.
+        builder.Property<uint>("xmin").HasColumnType("xid").ValueGeneratedOnAddOrUpdate().IsConcurrencyToken();
         builder.Property(p => p.Id).ValueGeneratedNever();
         builder.Ignore(p => p.DomainEvents);
 
