@@ -15,7 +15,7 @@ public sealed class Provider : AggregateRoot<Guid>
     private readonly List<TransportOffer> _transportOffers = [];
 
     // For EF Core materialisation.
-    protected Provider() { }
+    private Provider() { }
 
     private Provider(Guid id, Guid actorId, ProviderKind kind, string displayName) : base(id)
     {

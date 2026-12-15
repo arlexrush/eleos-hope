@@ -9,7 +9,7 @@ public sealed class AgentMandate : Entity<Guid>
     private HashSet<string> _scopes = [];
 
     // For EF Core materialisation.
-    protected AgentMandate() { }
+    private AgentMandate() { }
 
     internal AgentMandate(Guid id, string agentName, IEnumerable<string> scopes, DateTimeOffset grantedAt)
         : base(id)

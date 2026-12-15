@@ -24,7 +24,7 @@ public sealed class CareCase : AggregateRoot<Guid>
     private readonly List<ResourceAtScene> _resourcesAtScene = [];
 
     // For EF Core materialisation.
-    protected CareCase() { }
+    private CareCase() { }
 
     private CareCase(
         Guid id,

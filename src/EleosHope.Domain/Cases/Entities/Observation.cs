@@ -5,7 +5,7 @@ namespace EleosHope.Domain.Cases.Entities;
 public sealed class Observation : Entity<Guid>
 {
     // For EF Core materialisation.
-    protected Observation() { }
+    private Observation() { }
 
     internal Observation(Guid id, Guid reportedByActorId, DateTimeOffset observedAt, string description)
         : base(id)

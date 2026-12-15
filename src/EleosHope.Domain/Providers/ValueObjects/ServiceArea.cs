@@ -7,7 +7,7 @@ namespace EleosHope.Domain.Providers.ValueObjects;
 public sealed class ServiceArea : ValueObject
 {
     // For EF Core materialisation.
-    protected ServiceArea() { }
+    private ServiceArea() { }
 
     private ServiceArea(GeoPoint center, double radiusKm)
     {

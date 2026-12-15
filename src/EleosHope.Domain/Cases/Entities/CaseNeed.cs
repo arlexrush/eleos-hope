@@ -6,7 +6,7 @@ namespace EleosHope.Domain.Cases.Entities;
 public sealed class CaseNeed : Entity<Guid>
 {
     // For EF Core materialisation.
-    protected CaseNeed() { }
+    private CaseNeed() { }
 
     internal CaseNeed(Guid id, NeedType type, int quantity, string? note) : base(id)
     {

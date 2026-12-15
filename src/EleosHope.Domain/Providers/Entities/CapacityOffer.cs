@@ -8,7 +8,7 @@ namespace EleosHope.Domain.Providers.Entities;
 public sealed class CapacityOffer : Entity<Guid>
 {
     // For EF Core materialisation.
-    protected CapacityOffer() { }
+    private CapacityOffer() { }
 
     internal CapacityOffer(
         Guid id, Guid? nodeId, ResourceType resource, Capacity capacity,
