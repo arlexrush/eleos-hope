@@ -11,6 +11,10 @@ public sealed class CommitmentConfiguration : IEntityTypeConfiguration<Commitmen
     {
         builder.ToTable("commitments");
         builder.HasKey(c => c.Id);
+        // Optimistic concurrency via PostgreSQL's xmin system column (no DDL):
+        // a stale accept/decline racing the deadline watcher's expiry claim
+        // fails on save instead of overwriting the Expired transition.
+        builder.UseXminAsConcurrencyToken();
         builder.Property(c => c.Id).ValueGeneratedNever();
         builder.Ignore(c => c.DomainEvents);
 

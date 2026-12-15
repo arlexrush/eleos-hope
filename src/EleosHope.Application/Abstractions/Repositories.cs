@@ -27,6 +27,17 @@ public interface ICommitmentRepository
     /// <summary>Proposed commitments whose deadline passed before <paramref name="now"/> (deadline watcher).</summary>
     Task<IReadOnlyList<Commitment>> ListExpiredProposedAsync(
         DateTimeOffset now, int limit, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Atomically transitions a still-proposed, past-deadline commitment to
+    /// Expired (conditional update). Returns true only for the caller that
+    /// won the transition; concurrent watchers/accepts that lose get false
+    /// and must not release capacity or publish events. Call inside
+    /// <see cref="IUnitOfWork.ExecuteInTransactionAsync{T}"/> so the claim
+    /// commits or rolls back with its side effects.
+    /// </summary>
+    Task<bool> TryExpireAsync(
+        Commitment commitment, DateTimeOffset now, CancellationToken cancellationToken = default);
 }
 
 public interface IActorRepository

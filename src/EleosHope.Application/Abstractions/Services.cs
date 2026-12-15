@@ -6,6 +6,15 @@ namespace EleosHope.Application.Abstractions;
 public interface IUnitOfWork
 {
     Task SaveChangesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Runs <paramref name="work"/> inside one database transaction: every
+    /// SaveChanges and conditional update inside commits or rolls back
+    /// together. Used where a claim (e.g. expiring a commitment) must be
+    /// atomic with its side effects (capacity release, outbox event).
+    /// </summary>
+    Task<T> ExecuteInTransactionAsync<T>(
+        Func<Task<T>> work, CancellationToken cancellationToken = default);
 }
 
 public interface IClock

@@ -16,15 +16,32 @@ integration-event consumers and the commitment deadline watcher.
 - **Consumers** (`Handlers/IntegrationEventHandlers.cs`): `CaseReported`,
   `CapacityPublished`, `CommitmentAccepted`, `CommitmentExpired`,
   `OutcomeRecorded`. Idempotent via the inbox table `eleos.processed_messages`
-  (unique message id); redeliveries are ignored. Today they log and call
+  with a claim lease (`ClaimedAt`/`CompletedAt`, `Worker:InboxLeaseSeconds`,
+  default 120): only a completed claim suppresses a redelivery; a fresh claim
+  makes the redelivery retry later, and an expired lease (owner crashed after
+  claiming, before completing) is taken over atomically so work is never
+  suppressed forever. If the owner was merely slow past the lease the work
+  can run twice, so handlers stay idempotent. Only a genuine PostgreSQL
+  unique-violation (23505) counts as "claim already exists"; other database
+  failures propagate for retry. Today they log and call
   `INotificationChannel` (log implementation); real notification channels
   plug in there. Wolverine retries transient failures with cooldown
-  (1s/5s/15s/30s) and then dead-letters; permanent failures
-  (`JsonException`, `FormatException`) go straight to the error queue.
+  (1s/5s/15s/30s/60s/120s, a window deliberately longer than the inbox lease)
+  and then dead-letters; permanent failures (`JsonException`,
+  `FormatException`) go straight to the error queue.
 - **Deadline watcher** (`Services/DeadlineWatcher.cs`): every
   `Worker:DeadlineCheckSeconds` (default 60) expires proposed commitments
   past their deadline, releasing reserved capacity and publishing
-  `CommitmentExpired` through the outbox.
+  `CommitmentExpired` through the outbox. Each expiry is claimed with an
+  atomic conditional update inside its own transaction (claim + release +
+  event commit or roll back together), so concurrent watchers cannot
+  double-release capacity or publish duplicate events; `commitments` and
+  `providers` also carry an `xmin` optimistic-concurrency token so a stale
+  accept/decline or reserve/release fails instead of overwriting.
+- **System actor**: slices registered by `AddApplication()` require an
+  `ICurrentActor`; the Worker registers `SystemCurrentActor` (Administrator,
+  all scopes, fixed well-known id) since it has no access tokens. The Api
+  never uses it — there the actor comes from the validated token/mandate.
 
 ## Configuration
 
@@ -42,7 +59,10 @@ $env:ConnectionStrings__RabbitMq  = "amqp://user:pass@host:5672"
 
 ## Migration needed (run by Arlex)
 
-The inbox adds table `eleos.processed_messages`. Generate and apply:
+The inbox adds table `eleos.processed_messages` (`MessageId` PK, `Type`,
+`ClaimedAt`, nullable `CompletedAt`, index on `CompletedAt, ClaimedAt`). The
+`xmin` concurrency tokens on `commitments`/`providers` use PostgreSQL's
+system column and need no DDL. Generate and apply:
 
 ```powershell
 dotnet ef migrations add AddProcessedMessages --project src/EleosHope.Infrastructure --startup-project src/EleosHope.Infrastructure --output-dir Persistence/Migrations

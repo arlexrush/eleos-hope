@@ -63,6 +63,30 @@ public sealed class CommitmentRepository(EleosHopeDbContext db) : ICommitmentRep
             .OrderBy(c => c.ExpiresAt)
             .Take(limit)
             .ToListAsync(cancellationToken);
+
+    public async Task<bool> TryExpireAsync(
+        Commitment commitment, DateTimeOffset now, CancellationToken cancellationToken = default)
+    {
+        // Atomic claim: the UPDATE only matches while the row is still
+        // Proposed and past deadline. A concurrent watcher blocks on the row
+        // lock, then re-evaluates the predicate against the committed row and
+        // matches 0 rows, so exactly one caller wins the transition (and the
+        // capacity release + event that follow in the same transaction).
+        var rows = await db.Commitments
+            .Where(c => c.Id == commitment.Id
+                        && c.Status == CommitmentStatus.Proposed
+                        && c.ExpiresAt < now)
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(c => c.Status, CommitmentStatus.Expired),
+                cancellationToken);
+        if (rows != 1)
+            return false;
+        // ExecuteUpdate bypassed the change tracker; detach so a later
+        // SaveChanges in this scope does not write the stale in-memory state
+        // (or trip the xmin concurrency token) over the claimed row.
+        db.Entry(commitment).State = EntityState.Detached;
+        return true;
+    }
 }
 
 public sealed class ActorRepository(EleosHopeDbContext db) : IActorRepository
