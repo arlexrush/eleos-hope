@@ -41,6 +41,8 @@ public sealed class Actor : AggregateRoot<Guid>
             return Result.Failure<Actor>(new Error("actor.subject", "Subject id is required."));
         if (string.IsNullOrWhiteSpace(displayName))
             return Result.Failure<Actor>(new Error("actor.name", "Display name is required."));
+        if (!Enum.IsDefined(role))
+            return Result.Failure<Actor>(new Error("actor.role", "Unknown actor role."));
         return Result.Success(new Actor(
             Guid.NewGuid(), subjectId.Trim(), displayName.Trim(), role, organization, zone));
     }

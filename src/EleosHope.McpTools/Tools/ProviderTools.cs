@@ -15,7 +15,8 @@ public sealed class ProviderTools(
     PublishTransportHandler publishTransport,
     FindResourcesHandler findResources,
     IProviderRepository providers,
-    ICurrentActor current)
+    ICurrentActor current,
+    IClock clock)
 {
     [McpServerTool(Name = "publish_capacity"), Description(
         "Publish available capacity (beds, showers, food, blankets...) for your provider " +
@@ -89,11 +90,16 @@ public sealed class ProviderTools(
         if (authorized.IsFailure)
             throw new McpException($"{authorized.Error.Code}: {authorized.Error.Message}");
 
-        var now = DateTimeOffset.UtcNow;
+        var now = clock.UtcNow;
         var all = await providers.ListAsync(cancellationToken);
         var byResource = all
             .SelectMany(p => p.CapacityOffers)
-            .Where(o => o.IsFresh(now) && o.Capacity.Available > 0)
+            // Only capacity usable right now: availability window covering
+            // this instant and offer not expired (future/past windows and
+            // stale offers do not count as current public capacity).
+            .Where(o => o.ExpiresAt > now
+                        && o.Schedule.IsAvailableAt(now)
+                        && o.Capacity.Available > 0)
             .GroupBy(o => o.Resource.ToString())
             .Select(g => new
             {

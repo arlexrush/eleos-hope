@@ -145,16 +145,9 @@ public static class AuthorizationEndpoints
         }
 
         // Granted = requested ∩ mandate. openid/profile/offline_access always pass.
-        var mandateScopes = actor.Mandates
-            .Where(m => m.IsActive)
-            .SelectMany(m => m.Scopes)
-            .ToHashSet(StringComparer.Ordinal);
-        var granted = request.GetScopes()
-            .Where(s => s is global::OpenIddict.Abstractions.OpenIddictConstants.Scopes.OpenId
-                            or global::OpenIddict.Abstractions.OpenIddictConstants.Scopes.Profile
-                            or global::OpenIddict.Abstractions.OpenIddictConstants.Scopes.OfflineAccess
-                        || mandateScopes.Contains(s))
-            .ToList();
+        var granted = ScopePolicy.IntersectWithMandate(
+            request.GetScopes(),
+            actor.Mandates.Where(m => m.IsActive).SelectMany(m => m.Scopes));
         if (!granted.Any(s => RoleScopes.All.Contains(s)))
         {
             return Results.Forbid(
@@ -236,8 +229,37 @@ public static class AuthorizationEndpoints
                 [OpenIddictServerAspNetCoreDefaults.AuthenticationScheme]);
         }
 
+        // Revalidate scopes against the CURRENT active mandate on every
+        // redemption (authorization code and refresh alike): scopes removed
+        // from the mandate since the grant must not survive into the new
+        // access token. The role claim is refreshed from the actor too.
+        var principal = authenticate.Principal;
+        var granted = ScopePolicy.IntersectWithMandate(
+            principal.GetScopes(),
+            actor.Mandates.Where(m => m.IsActive).SelectMany(m => m.Scopes));
+        if (!granted.Any(s => RoleScopes.All.Contains(s)))
+        {
+            return Results.Forbid(
+                new AuthenticationProperties(new Dictionary<string, string?>
+                {
+                    [OpenIddictServerAspNetCoreConstants.Properties.Error] = Errors.InvalidScope,
+                    [OpenIddictServerAspNetCoreConstants.Properties.ErrorDescription] =
+                        "None of the granted scopes is allowed by the actor's current mandate."
+                }),
+                [OpenIddictServerAspNetCoreDefaults.AuthenticationScheme]);
+        }
+        principal.SetScopes(granted);
+        if (principal.Identity is ClaimsIdentity identity)
+        {
+            foreach (var stale in identity.FindAll(EleosClaims.Role).ToList())
+                identity.RemoveClaim(stale);
+            var roleClaim = new Claim(EleosClaims.Role, actor.Role.ToString());
+            roleClaim.SetDestinations(Destinations.AccessToken);
+            identity.AddClaim(roleClaim);
+        }
+
         // OpenIddict rotates the refresh token on every redemption.
         return Results.SignIn(
-            authenticate.Principal, null, OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
+            principal, null, OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
     }
 }

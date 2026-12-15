@@ -35,6 +35,9 @@ public sealed class PublishTransportHandler(
         if (authorized.IsFailure)
             return Result.Failure<PublishTransportResponse>(authorized.Error);
 
+        if (!Enum.IsDefined(command.Mode))
+            return Result.Failure<PublishTransportResponse>(
+                ApplicationErrors.Validation($"Unknown transport mode '{(int)command.Mode}'."));
         if (command.PassengerCapacity < 0 || command.CargoCapacityKg < 0
             || (command.PassengerCapacity == 0 && command.CargoCapacityKg == 0))
             return Result.Failure<PublishTransportResponse>(
