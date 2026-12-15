@@ -14,6 +14,9 @@ public sealed class Provider : AggregateRoot<Guid>
     private readonly List<CapacityOffer> _capacityOffers = [];
     private readonly List<TransportOffer> _transportOffers = [];
 
+    // For EF Core materialisation.
+    protected Provider() { }
+
     private Provider(Guid id, Guid actorId, ProviderKind kind, string displayName) : base(id)
     {
         ActorId = actorId;
@@ -21,9 +24,9 @@ public sealed class Provider : AggregateRoot<Guid>
         DisplayName = displayName;
     }
 
-    public Guid ActorId { get; }
-    public ProviderKind Kind { get; }
-    public string DisplayName { get; }
+    public Guid ActorId { get; private set; }
+    public ProviderKind Kind { get; private set; }
+    public string DisplayName { get; private set; } = null!;
 
     public IReadOnlyCollection<ProviderNode> Nodes => _nodes.AsReadOnly();
     public IReadOnlyCollection<CapacityOffer> CapacityOffers => _capacityOffers.AsReadOnly();

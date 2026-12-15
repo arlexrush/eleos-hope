@@ -1,0 +1,31 @@
+using EleosHope.Application.Abstractions;
+using EleosHope.Infrastructure.Messaging;
+using EleosHope.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace EleosHope.Infrastructure;
+
+public static class DependencyInjection
+{
+    /// <summary>
+    /// Registers EF Core (PostgreSQL + PostGIS), repositories, unit of work,
+    /// clock and the outbox publisher. ICurrentActor is registered by the Api
+    /// host, where the access token is available.
+    /// </summary>
+    public static IServiceCollection AddInfrastructure(
+        this IServiceCollection services, string connectionString)
+    {
+        services.AddDbContext<EleosHopeDbContext>(options =>
+            options.UseNpgsql(connectionString, npgsql => npgsql.UseNetTopologySuite()));
+
+        services.AddScoped<ICareCaseRepository, CareCaseRepository>();
+        services.AddScoped<IProviderRepository, ProviderRepository>();
+        services.AddScoped<ICommitmentRepository, CommitmentRepository>();
+        services.AddScoped<IActorRepository, ActorRepository>();
+        services.AddScoped<IUnitOfWork, EfUnitOfWork>();
+        services.AddScoped<IEventPublisher, OutboxEventPublisher>();
+        services.AddSingleton<IClock, SystemClock>();
+        return services;
+    }
+}

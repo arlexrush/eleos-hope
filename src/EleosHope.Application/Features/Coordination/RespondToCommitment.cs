@@ -65,13 +65,14 @@ public sealed class AcceptCommitmentHandler(
         var accepted = commitment.Accept(now);
         if (commitment.Status == CommitmentStatus.Expired)
             await CommitmentCapacity.ReleaseReservedAsync(commitment, providers, cancellationToken);
+        // Outbox: publish before saving so the event row shares the transaction.
+        if (accepted.IsSuccess)
+            await events.PublishAsync(new CommitmentAccepted(
+                Guid.NewGuid(), now, commitment.Id, commitment.CaseId, commitment.ProviderId), cancellationToken);
         // Save even on expiry: the aggregate moved to Expired and that must persist.
         await unitOfWork.SaveChangesAsync(cancellationToken);
         if (accepted.IsFailure)
             return Result.Failure<CommitmentResponse>(accepted.Error);
-
-        await events.PublishAsync(new CommitmentAccepted(
-            Guid.NewGuid(), now, commitment.Id, commitment.CaseId, commitment.ProviderId), cancellationToken);
         return Result.Success(new CommitmentResponse(commitment.Id, commitment.Status));
     }
 }

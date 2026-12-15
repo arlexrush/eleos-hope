@@ -5,14 +5,17 @@ namespace EleosHope.Domain.Cases.ValueObjects;
 
 public sealed class Consent : ValueObject
 {
+    // For EF Core materialisation.
+    protected Consent() { }
+
     private Consent(ConsentStatus status, string? note)
     {
         Status = status;
         Note = note;
     }
 
-    public ConsentStatus Status { get; }
-    public string? Note { get; }
+    public ConsentStatus Status { get; private set; }
+    public string? Note { get; private set; }
 
     public static Consent Unknown() => new(ConsentStatus.Unknown, null);
     public static Consent Granted(string? note = null) => new(ConsentStatus.Granted, note);

@@ -6,14 +6,17 @@ namespace EleosHope.Domain.SharedKernel.ValueObjects;
 /// <summary>Exact geographic point. Sensitive for cases: never expose in public views.</summary>
 public sealed class GeoPoint : ValueObject
 {
+    // For EF Core materialisation.
+    protected GeoPoint() { }
+
     private GeoPoint(double latitude, double longitude)
     {
         Latitude = latitude;
         Longitude = longitude;
     }
 
-    public double Latitude { get; }
-    public double Longitude { get; }
+    public double Latitude { get; private set; }
+    public double Longitude { get; private set; }
 
     public static Result<GeoPoint> Create(double latitude, double longitude)
     {

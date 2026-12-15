@@ -14,6 +14,9 @@ public sealed class Actor : AggregateRoot<Guid>
 {
     private readonly List<AgentMandate> _mandates = [];
 
+    // For EF Core materialisation.
+    protected Actor() { }
+
     private Actor(Guid id, string subjectId, string displayName, ActorRole role, string? organization, string? zone)
         : base(id)
     {
@@ -24,11 +27,11 @@ public sealed class Actor : AggregateRoot<Guid>
         Zone = zone;
     }
 
-    public string SubjectId { get; }
-    public string DisplayName { get; }
-    public ActorRole Role { get; }
-    public string? Organization { get; }
-    public string? Zone { get; }
+    public string SubjectId { get; private set; } = null!;
+    public string DisplayName { get; private set; } = null!;
+    public ActorRole Role { get; private set; }
+    public string? Organization { get; private set; }
+    public string? Zone { get; private set; }
     public IReadOnlyCollection<AgentMandate> Mandates => _mandates.AsReadOnly();
 
     public static Result<Actor> Register(

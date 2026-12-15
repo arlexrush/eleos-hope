@@ -5,14 +5,17 @@ namespace EleosHope.Domain.SharedKernel.ValueObjects;
 
 public sealed class TimeWindow : ValueObject
 {
+    // For EF Core materialisation.
+    protected TimeWindow() { }
+
     private TimeWindow(DateTimeOffset startsAt, DateTimeOffset endsAt)
     {
         StartsAt = startsAt;
         EndsAt = endsAt;
     }
 
-    public DateTimeOffset StartsAt { get; }
-    public DateTimeOffset EndsAt { get; }
+    public DateTimeOffset StartsAt { get; private set; }
+    public DateTimeOffset EndsAt { get; private set; }
 
     public static Result<TimeWindow> Create(DateTimeOffset startsAt, DateTimeOffset endsAt) =>
         endsAt > startsAt

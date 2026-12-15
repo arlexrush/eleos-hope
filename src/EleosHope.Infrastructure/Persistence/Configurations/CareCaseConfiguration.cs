@@ -1,0 +1,101 @@
+using EleosHope.Domain.Cases.Aggregates;
+using EleosHope.Domain.Cases.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace EleosHope.Infrastructure.Persistence.Configurations;
+
+public sealed class CareCaseConfiguration : IEntityTypeConfiguration<CareCase>
+{
+    public void Configure(EntityTypeBuilder<CareCase> builder)
+    {
+        builder.ToTable("care_cases");
+        builder.HasKey(c => c.Id);
+        builder.Property(c => c.Id).ValueGeneratedNever();
+        builder.Ignore(c => c.DomainEvents);
+
+        builder.Property(c => c.ReportedByActorId).IsRequired();
+        builder.HasIndex(c => c.ReportedByActorId);
+        builder.Property(c => c.PeopleCount).IsRequired();
+        builder.Property(c => c.ReportedAt).IsRequired();
+        builder.Property(c => c.Status).HasConversion<string>().HasMaxLength(32).IsRequired();
+        builder.Property(c => c.Outcome).HasMaxLength(2000);
+        builder.Property(c => c.ClosureReason).HasMaxLength(2000);
+
+        // Sensitive: exact location, geography point, never in public views.
+        builder.Property(c => c.ExactLocation)
+            .HasConversion(GeoPointConversion.Converter)
+            .HasColumnType(GeoPointConversion.GeographyPointColumnType)
+            .IsRequired();
+
+        builder.OwnsOne(c => c.PublicLocation, publicLocation =>
+        {
+            publicLocation.Property(p => p.Area)
+                .HasColumnName("public_area").HasMaxLength(200).IsRequired();
+        });
+        builder.Navigation(c => c.PublicLocation).IsRequired();
+
+        builder.OwnsOne(c => c.Urgency, urgency =>
+        {
+            urgency.Property(u => u.Level)
+                .HasColumnName("urgency_level").HasConversion<string>().HasMaxLength(32).IsRequired();
+            urgency.Property(u => u.Reason).HasColumnName("urgency_reason").HasMaxLength(1000);
+        });
+        builder.Navigation(c => c.Urgency).IsRequired();
+
+        builder.OwnsOne(c => c.Consent, consent =>
+        {
+            consent.Property(x => x.Status)
+                .HasColumnName("consent_status").HasConversion<string>().HasMaxLength(32).IsRequired();
+            consent.Property(x => x.Note).HasColumnName("consent_note").HasMaxLength(1000);
+        });
+        builder.Navigation(c => c.Consent).IsRequired();
+
+        builder.HasMany(c => c.Observations).WithOne()
+            .HasForeignKey("CareCaseId").OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(c => c.Observations).UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        builder.HasMany(c => c.Needs).WithOne()
+            .HasForeignKey("CareCaseId").OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(c => c.Needs).UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        builder.HasMany(c => c.ResourcesAtScene).WithOne()
+            .HasForeignKey("CareCaseId").OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(c => c.ResourcesAtScene).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+public sealed class ObservationConfiguration : IEntityTypeConfiguration<Observation>
+{
+    public void Configure(EntityTypeBuilder<Observation> builder)
+    {
+        builder.ToTable("case_observations");
+        builder.HasKey(o => o.Id);
+        builder.Property(o => o.Id).ValueGeneratedNever();
+        builder.Property(o => o.Description).HasMaxLength(4000).IsRequired();
+    }
+}
+
+public sealed class CaseNeedConfiguration : IEntityTypeConfiguration<CaseNeed>
+{
+    public void Configure(EntityTypeBuilder<CaseNeed> builder)
+    {
+        builder.ToTable("case_needs");
+        builder.HasKey(n => n.Id);
+        builder.Property(n => n.Id).ValueGeneratedNever();
+        builder.Property(n => n.Type).HasConversion<string>().HasMaxLength(32).IsRequired();
+        builder.Property(n => n.Note).HasMaxLength(1000);
+    }
+}
+
+public sealed class ResourceAtSceneConfiguration : IEntityTypeConfiguration<ResourceAtScene>
+{
+    public void Configure(EntityTypeBuilder<ResourceAtScene> builder)
+    {
+        builder.ToTable("case_resources_at_scene");
+        builder.HasKey(r => r.Id);
+        builder.Property(r => r.Id).ValueGeneratedNever();
+        builder.Property(r => r.Type).HasConversion<string>().HasMaxLength(32).IsRequired();
+        builder.Property(r => r.Note).HasMaxLength(1000);
+    }
+}

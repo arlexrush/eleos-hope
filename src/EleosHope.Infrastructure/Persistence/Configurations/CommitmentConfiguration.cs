@@ -1,0 +1,40 @@
+using EleosHope.Domain.Coordination.Aggregates;
+using EleosHope.Domain.Coordination.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace EleosHope.Infrastructure.Persistence.Configurations;
+
+public sealed class CommitmentConfiguration : IEntityTypeConfiguration<Commitment>
+{
+    public void Configure(EntityTypeBuilder<Commitment> builder)
+    {
+        builder.ToTable("commitments");
+        builder.HasKey(c => c.Id);
+        builder.Property(c => c.Id).ValueGeneratedNever();
+        builder.Ignore(c => c.DomainEvents);
+
+        // References to other aggregates are by id only (no FK across aggregates).
+        builder.HasIndex(c => c.CaseId);
+        builder.HasIndex(c => c.ProviderId);
+        builder.HasIndex(c => c.OfferId);
+        builder.Property(c => c.Status).HasConversion<string>().HasMaxLength(32).IsRequired();
+        builder.Property(c => c.ExpiresAt).IsRequired();
+
+        builder.HasMany(c => c.Legs).WithOne()
+            .HasForeignKey("CommitmentId").OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(c => c.Legs).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+public sealed class CommitmentLegConfiguration : IEntityTypeConfiguration<CommitmentLeg>
+{
+    public void Configure(EntityTypeBuilder<CommitmentLeg> builder)
+    {
+        builder.ToTable("commitment_legs");
+        builder.HasKey(l => l.Id);
+        builder.Property(l => l.Id).ValueGeneratedNever();
+        builder.Property(l => l.Description).HasMaxLength(1000).IsRequired();
+        builder.Property(l => l.Status).HasConversion<string>().HasMaxLength(32).IsRequired();
+    }
+}
