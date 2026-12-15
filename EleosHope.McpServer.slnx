@@ -1,0 +1,9 @@
+<Solution>
+  <Project Path="src/EleosHope.Domain/EleosHope.Domain.csproj" />
+  <Project Path="src/EleosHope.Application/EleosHope.Application.csproj" />
+  <Project Path="src/EleosHope.Infrastructure/EleosHope.Infrastructure.csproj" />
+  <Project Path="src/EleosHope.McpTools/EleosHope.McpTools.csproj" />
+  <Project Path="src/EleosHope.Api/EleosHope.Api.csproj" />
+  <Project Path="src/EleosHope.Worker/EleosHope.Worker.csproj" />
+  <Project Path="tests/EleosHope.Tests/EleosHope.Tests.csproj" />
+</Solution>
