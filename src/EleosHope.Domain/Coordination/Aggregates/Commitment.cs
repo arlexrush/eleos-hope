@@ -1,0 +1,75 @@
+using EleosHope.Domain.Coordination.Entities;
+using EleosHope.Domain.Coordination.Enums;
+using EleosHope.Domain.Coordination.Events;
+using EleosHope.Domain.SharedKernel.Base;
+using EleosHope.Domain.SharedKernel.Results;
+
+namespace EleosHope.Domain.Coordination.Aggregates;
+
+/// <summary>A provider's promise to apply a resource to a case, possibly in several legs.</summary>
+public sealed class Commitment : AggregateRoot<Guid>
+{
+    private readonly List<CommitmentLeg> _legs = [];
+
+    private Commitment(Guid id, Guid caseId, Guid providerId, DateTimeOffset expiresAt) : base(id)
+    {
+        CaseId = caseId;
+        ProviderId = providerId;
+        ExpiresAt = expiresAt;
+        Status = CommitmentStatus.Proposed;
+    }
+
+    public Guid CaseId { get; }
+    public Guid ProviderId { get; }
+    public DateTimeOffset ExpiresAt { get; }
+    public CommitmentStatus Status { get; private set; }
+    public IReadOnlyCollection<CommitmentLeg> Legs => _legs.AsReadOnly();
+
+    public static Commitment Propose(Guid caseId, Guid providerId, DateTimeOffset expiresAt) =>
+        new(Guid.NewGuid(), caseId, providerId, expiresAt);
+
+    public Result AddLeg(Guid ownerActorId, string description, DateTimeOffset dueAt)
+    {
+        if (Status is CommitmentStatus.Declined or CommitmentStatus.Expired or CommitmentStatus.Completed)
+            return Result.Failure(new Error("commitment.closed", "Cannot add legs to a closed commitment."));
+        if (string.IsNullOrWhiteSpace(description))
+            return Result.Failure(new Error("commitment.leg", "Leg description is required."));
+        _legs.Add(new CommitmentLeg(Guid.NewGuid(), ownerActorId, description.Trim(), dueAt));
+        return Result.Success();
+    }
+
+    /// <summary>Invariant: an expired commitment can never be accepted.</summary>
+    public Result Accept(DateTimeOffset now)
+    {
+        if (Status != CommitmentStatus.Proposed)
+            return Result.Failure(new Error("commitment.state", "Only a proposed commitment can be accepted."));
+        if (now > ExpiresAt)
+        {
+            Status = CommitmentStatus.Expired;
+            Raise(new CommitmentExpired(Id, CaseId, ProviderId));
+            return Result.Failure(new Error("commitment.expired", "Commitment has expired."));
+        }
+        Status = CommitmentStatus.Accepted;
+        Raise(new CommitmentAccepted(Id, CaseId, ProviderId));
+        return Result.Success();
+    }
+
+    public Result Decline()
+    {
+        if (Status != CommitmentStatus.Proposed)
+            return Result.Failure(new Error("commitment.state", "Only a proposed commitment can be declined."));
+        Status = CommitmentStatus.Declined;
+        return Result.Success();
+    }
+
+    public Result CompleteLeg(Guid legId)
+    {
+        var leg = _legs.FirstOrDefault(l => l.Id == legId);
+        if (leg is null)
+            return Result.Failure(new Error("commitment.leg_not_found", "Leg not found."));
+        leg.MarkDone();
+        if (_legs.All(l => l.Status == LegStatus.Done))
+            Status = CommitmentStatus.Completed;
+        return Result.Success();
+    }
+}
