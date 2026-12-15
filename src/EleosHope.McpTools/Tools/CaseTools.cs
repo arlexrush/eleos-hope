@@ -1,0 +1,83 @@
+using System.ComponentModel;
+using EleosHope.Application.Features.Cases;
+using EleosHope.Domain.Cases.Enums;
+using ModelContextProtocol.Server;
+
+namespace EleosHope.McpTools.Tools;
+
+/// <summary>Monitor-facing tools. Thin wrappers over Application handlers.</summary>
+[McpServerToolType]
+public sealed class CaseTools(
+    CreateCaseHandler createCase,
+    AddObservationHandler addObservation,
+    GetCaseStatusHandler getCaseStatus,
+    RecordOutcomeHandler recordOutcome)
+{
+    [McpServerTool(Name = "create_case"), Description(
+        "Report a person in a street situation or another situation needing social care. " +
+        "Geolocate and characterise the situation as well as possible before calling. " +
+        "The exact location is only visible to the coordinator and the assigned provider; " +
+        "the public area is a neighbourhood-level name. Include resources already at the " +
+        "scene (your presence, water, food, phone...) so Eleos only mobilises what is missing. " +
+        "Never include photos, names or identifying data of the person affected.")]
+    public async Task<string> CreateCase(
+        [Description("Exact latitude of the situation.")] double latitude,
+        [Description("Exact longitude of the situation.")] double longitude,
+        [Description("Public area name at neighbourhood level, e.g. 'Benimàmet'. Never a street address.")]
+        string publicArea,
+        [Description("How many people are affected.")] int peopleCount,
+        [Description("Urgency: Low, Medium, High or Critical.")] string urgency,
+        [Description("Consent to receive help: Granted, Refused or Unknown.")] string consent,
+        [Description("Needs observed.")] NeedDto[] needs,
+        [Description("Resources already at the scene, including your own time/presence.")]
+        ResourceAtSceneDto[] resourcesAtScene,
+        [Description("Optional factual description of the situation, without identifying data.")]
+        string? description = null,
+        [Description("Optional reason for the urgency level.")] string? urgencyReason = null,
+        [Description("Optional note about consent.")] string? consentNote = null,
+        CancellationToken cancellationToken = default)
+    {
+        var command = new CreateCaseCommand(
+            latitude, longitude, publicArea, peopleCount,
+            ToolSupport.ParseEnum<UrgencyLevel>(urgency, "urgency"),
+            ToolSupport.ParseEnum<ConsentStatus>(consent, "consent"),
+            needs.Select(n => new NeedInput(
+                ToolSupport.ParseEnum<NeedType>(n.Type, "need type"), n.Quantity, n.Note)).ToList(),
+            resourcesAtScene.Select(r => new ResourceAtSceneInput(
+                ToolSupport.ParseEnum<NeedType>(r.Type, "resource type"), r.Quantity, r.Note)).ToList(),
+            description, urgencyReason, consentNote);
+        return ToolSupport.Ok(await createCase.HandleAsync(command, cancellationToken));
+    }
+
+    [McpServerTool(Name = "add_observation"), Description(
+        "Add a follow-up observation to a case you reported or coordinate.")]
+    public async Task<string> AddObservation(
+        [Description("Case id.")] Guid caseId,
+        [Description("Factual observation, without identifying data.")] string description,
+        [Description("When it was observed (ISO 8601); defaults to now.")] DateTimeOffset? observedAt = null,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await addObservation.HandleAsync(
+            new AddObservationCommand(caseId, description, observedAt), cancellationToken);
+        return ToolSupport.Ok(result, new { caseId, recorded = true });
+    }
+
+    [McpServerTool(Name = "get_case_status"), Description(
+        "Read the status of a case you reported (or any case if you coordinate). " +
+        "Returns the public view and remaining needs; never the exact location.")]
+    public async Task<string> GetCaseStatus(
+        [Description("Case id.")] Guid caseId,
+        CancellationToken cancellationToken = default) =>
+        ToolSupport.Ok(await getCaseStatus.HandleAsync(new GetCaseStatusQuery(caseId), cancellationToken));
+
+    [McpServerTool(Name = "record_outcome"), Description(
+        "Close a case with its outcome, or with a closure reason when there is no outcome. " +
+        "A case cannot close without one of the two.")]
+    public async Task<string> RecordOutcome(
+        [Description("Case id.")] Guid caseId,
+        [Description("What happened, e.g. 'accepted shelter place at CAST'.")] string? outcome = null,
+        [Description("Why the case closes without an outcome.")] string? closureReason = null,
+        CancellationToken cancellationToken = default) =>
+        ToolSupport.Ok(await recordOutcome.HandleAsync(
+            new RecordOutcomeCommand(caseId, outcome, closureReason), cancellationToken));
+}

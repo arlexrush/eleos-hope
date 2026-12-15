@@ -1,0 +1,241 @@
+using System.Net;
+using System.Security.Claims;
+using EleosHope.Api.Security;
+using EleosHope.Application.Abstractions;
+using EleosHope.Infrastructure.Persistence.Auth;
+using Microsoft.AspNetCore;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Options;
+using OpenIddict.Abstractions;
+using OpenIddict.Server.AspNetCore;
+using static OpenIddict.Abstractions.OpenIddictConstants;
+
+namespace EleosHope.Api.Endpoints;
+
+/// <summary>
+/// OAuth 2.1 authorization + token endpoints (OpenIddict passthrough).
+/// Explicit consent on every authorization; granted scopes are the
+/// intersection of what the client asks and what the actor's active
+/// mandate allows, so a token can never exceed the mandate.
+/// </summary>
+public static class AuthorizationEndpoints
+{
+    public static void MapAuthorizationEndpoints(this WebApplication app)
+    {
+        app.MapGet("/connect/authorize", AuthorizeGetAsync);
+        app.MapPost("/connect/authorize", AuthorizePostAsync);
+        app.MapPost("/connect/token", TokenAsync);
+
+        // RFC 9728 protected resource metadata for MCP clients.
+        app.MapGet("/.well-known/oauth-protected-resource", (
+            IOptions<AuthSettings> settings) => Results.Ok(new
+            {
+                resource = settings.Value.Resource,
+                authorization_servers = new[] { settings.Value.Issuer },
+                scopes_supported = RoleScopes.All,
+                bearer_methods_supported = new[] { "header" }
+            }));
+    }
+
+    private static async Task<IResult> AuthorizeGetAsync(
+        HttpContext context,
+        IAntiforgery antiforgery,
+        UserManager<ApplicationUser> users,
+        IActorRepository actors,
+        CancellationToken cancellationToken)
+    {
+        var request = context.GetOpenIddictServerRequest()
+            ?? throw new InvalidOperationException("OpenIddict request not found.");
+
+        var authenticate = await context.AuthenticateAsync(IdentityConstants.ApplicationScheme);
+        if (!authenticate.Succeeded)
+        {
+            var returnUrl = context.Request.Path + context.Request.QueryString;
+            return Results.Redirect($"/account/login?returnUrl={Uri.EscapeDataString(returnUrl)}");
+        }
+
+        var user = await users.GetUserAsync(authenticate.Principal);
+        var actor = user is null
+            ? null
+            : await actors.GetBySubjectIdAsync(user.Id.ToString(), cancellationToken);
+        if (user is null || actor is null)
+            return Results.Forbid();
+
+        var tokens = antiforgery.GetAndStoreTokens(context);
+        var hidden = string.Join("\n", context.Request.Query.Select(q =>
+            $"<input type=\"hidden\" name=\"{WebUtility.HtmlEncode(q.Key)}\" value=\"{WebUtility.HtmlEncode(q.Value.ToString())}\" />"));
+        var scopes = string.Join(", ", request.GetScopes().Select(WebUtility.HtmlEncode));
+
+        var html = $"""
+            <!DOCTYPE html>
+            <html lang="es"><head><meta charset="utf-8"><title>Eleos Hope</title></head>
+            <body>
+              <h1>Autorizar agente en Eleos Hope</h1>
+              <p>{WebUtility.HtmlEncode(user.DisplayName)} ({actor.Role})</p>
+              <p>La aplicación <strong>{WebUtility.HtmlEncode(request.ClientId)}</strong>
+                 solicita acceso con estos permisos: {scopes}</p>
+              <form method="post" action="/connect/authorize">
+                {hidden}
+                <input type="hidden" name="__RequestVerificationToken" value="{tokens.RequestToken}" />
+                <button type="submit" name="decision" value="accept">Autorizar</button>
+                <button type="submit" name="decision" value="deny">Denegar</button>
+              </form>
+            </body></html>
+            """;
+        return Results.Content(html, "text/html; charset=utf-8");
+    }
+
+    private static async Task<IResult> AuthorizePostAsync(
+        HttpContext context,
+        IAntiforgery antiforgery,
+        UserManager<ApplicationUser> users,
+        IActorRepository actors,
+        IOptions<AuthSettings> settings,
+        CancellationToken cancellationToken)
+    {
+        if (!await antiforgery.IsRequestValidAsync(context))
+            return Results.BadRequest(new { error = "antiforgery", message = "Invalid antiforgery token." });
+
+        var request = context.GetOpenIddictServerRequest()
+            ?? throw new InvalidOperationException("OpenIddict request not found.");
+
+        var authenticate = await context.AuthenticateAsync(IdentityConstants.ApplicationScheme);
+        if (!authenticate.Succeeded)
+            return Results.Challenge(
+                new AuthenticationProperties
+                {
+                    RedirectUri = context.Request.Path + context.Request.QueryString
+                },
+                [IdentityConstants.ApplicationScheme]);
+
+        var form = await context.Request.ReadFormAsync(cancellationToken);
+        if (form["decision"] != "accept")
+        {
+            return Results.Forbid(
+                new AuthenticationProperties(new Dictionary<string, string?>
+                {
+                    [OpenIddictServerAspNetCoreConstants.Properties.Error] = Errors.AccessDenied,
+                    [OpenIddictServerAspNetCoreConstants.Properties.ErrorDescription] =
+                        "The user denied the authorization request."
+                }),
+                [OpenIddictServerAspNetCoreDefaults.AuthenticationScheme]);
+        }
+
+        var user = await users.GetUserAsync(authenticate.Principal);
+        var actor = user is null
+            ? null
+            : await actors.GetBySubjectIdAsync(user.Id.ToString(), cancellationToken);
+        if (user is null || actor is null)
+            return Results.Forbid();
+
+        // RFC 8707: when the client names a resource, it must be our MCP endpoint.
+        var resources = request.GetResources();
+        if (resources.Length > 0 && !resources.Contains(settings.Value.Resource))
+        {
+            return Results.Forbid(
+                new AuthenticationProperties(new Dictionary<string, string?>
+                {
+                    [OpenIddictServerAspNetCoreConstants.Properties.Error] = Errors.InvalidTarget,
+                    [OpenIddictServerAspNetCoreConstants.Properties.ErrorDescription] =
+                        "Unknown resource indicator."
+                }),
+                [OpenIddictServerAspNetCoreDefaults.AuthenticationScheme]);
+        }
+
+        // Granted = requested ∩ mandate. openid/profile/offline_access always pass.
+        var mandateScopes = actor.Mandates
+            .Where(m => m.IsActive)
+            .SelectMany(m => m.Scopes)
+            .ToHashSet(StringComparer.Ordinal);
+        var granted = request.GetScopes()
+            .Where(s => s is Scopes.OpenId or Scopes.Profile or Scopes.OfflineAccess
+                        || mandateScopes.Contains(s))
+            .ToList();
+        if (!granted.Any(s => RoleScopes.All.Contains(s)))
+        {
+            return Results.Forbid(
+                new AuthenticationProperties(new Dictionary<string, string?>
+                {
+                    [OpenIddictServerAspNetCoreConstants.Properties.Error] = Errors.InvalidScope,
+                    [OpenIddictServerAspNetCoreConstants.Properties.ErrorDescription] =
+                        "None of the requested scopes is allowed by the actor's mandate."
+                }),
+                [OpenIddictServerAspNetCoreDefaults.AuthenticationScheme]);
+        }
+
+        var identity = new ClaimsIdentity(
+            authenticationType: OpenIddictServerAspNetCoreDefaults.AuthenticationScheme,
+            nameType: Claims.Name,
+            roleType: EleosClaims.Role);
+        identity.AddClaim(new Claim(Claims.Subject, user.Id.ToString()));
+        identity.AddClaim(new Claim(EleosClaims.ActorId, actor.Id.ToString()));
+        identity.AddClaim(new Claim(EleosClaims.Role, actor.Role.ToString()));
+        identity.AddClaim(new Claim(Claims.Name, user.DisplayName));
+        if (user.Email is not null)
+            identity.AddClaim(new Claim(Claims.Email, user.Email));
+
+        var principal = new ClaimsPrincipal(identity);
+        principal.SetScopes(granted);
+        principal.SetResources(settings.Value.Resource);
+        foreach (var claim in identity.Claims)
+        {
+            claim.SetDestinations(claim.Type switch
+            {
+                Claims.Subject or Claims.Name or Claims.Email =>
+                    [Destinations.AccessToken, Destinations.IdentityToken],
+                _ => [Destinations.AccessToken]
+            });
+        }
+
+        return Results.SignIn(principal, null, OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
+    }
+
+    private static async Task<IResult> TokenAsync(
+        HttpContext context,
+        IActorRepository actors,
+        CancellationToken cancellationToken)
+    {
+        var request = context.GetOpenIddictServerRequest()
+            ?? throw new InvalidOperationException("OpenIddict request not found.");
+
+        if (!request.IsAuthorizationCodeGrantType() && !request.IsRefreshTokenGrantType())
+            throw new NotSupportedException("Only authorization_code and refresh_token grants are supported.");
+
+        var authenticate = await context.AuthenticateAsync(
+            OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
+        if (!authenticate.Succeeded || authenticate.Principal is null)
+        {
+            return Results.Forbid(
+                new AuthenticationProperties(new Dictionary<string, string?>
+                {
+                    [OpenIddictServerAspNetCoreConstants.Properties.Error] = Errors.InvalidGrant,
+                    [OpenIddictServerAspNetCoreConstants.Properties.ErrorDescription] =
+                        "The authorization code or refresh token is no longer valid."
+                }),
+                [OpenIddictServerAspNetCoreDefaults.AuthenticationScheme]);
+        }
+
+        // Revocation by actor: a deleted actor or fully revoked mandate stops refresh.
+        var subject = authenticate.Principal.FindFirstValue(Claims.Subject);
+        var actor = subject is null
+            ? null
+            : await actors.GetBySubjectIdAsync(subject, cancellationToken);
+        if (actor is null || !actor.Mandates.Any(m => m.IsActive))
+        {
+            return Results.Forbid(
+                new AuthenticationProperties(new Dictionary<string, string?>
+                {
+                    [OpenIddictServerAspNetCoreConstants.Properties.Error] = Errors.InvalidGrant,
+                    [OpenIddictServerAspNetCoreConstants.Properties.ErrorDescription] =
+                        "The actor or its mandate has been revoked."
+                }),
+                [OpenIddictServerAspNetCoreDefaults.AuthenticationScheme]);
+        }
+
+        // OpenIddict rotates the refresh token on every redemption.
+        return Results.SignIn(
+            authenticate.Principal, null, OpenIddictServerAspNetCoreDefaults.AuthenticationScheme);
+    }
+}
