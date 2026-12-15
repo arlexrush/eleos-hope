@@ -11,22 +11,26 @@ public sealed class Commitment : AggregateRoot<Guid>
 {
     private readonly List<CommitmentLeg> _legs = [];
 
-    private Commitment(Guid id, Guid caseId, Guid providerId, DateTimeOffset expiresAt) : base(id)
+    private Commitment(Guid id, Guid caseId, Guid providerId, Guid offerId, int reservedQuantity, DateTimeOffset expiresAt) : base(id)
     {
         CaseId = caseId;
         ProviderId = providerId;
+        OfferId = offerId;
+        ReservedQuantity = reservedQuantity;
         ExpiresAt = expiresAt;
         Status = CommitmentStatus.Proposed;
     }
 
     public Guid CaseId { get; }
     public Guid ProviderId { get; }
+    public Guid OfferId { get; }
+    public int ReservedQuantity { get; }
     public DateTimeOffset ExpiresAt { get; }
     public CommitmentStatus Status { get; private set; }
     public IReadOnlyCollection<CommitmentLeg> Legs => _legs.AsReadOnly();
 
-    public static Commitment Propose(Guid caseId, Guid providerId, DateTimeOffset expiresAt) =>
-        new(Guid.NewGuid(), caseId, providerId, expiresAt);
+    public static Commitment Propose(Guid caseId, Guid providerId, Guid offerId, int reservedQuantity, DateTimeOffset expiresAt) =>
+        new(Guid.NewGuid(), caseId, providerId, offerId, reservedQuantity, expiresAt);
 
     public Result AddLeg(Guid ownerActorId, string description, DateTimeOffset dueAt)
     {
