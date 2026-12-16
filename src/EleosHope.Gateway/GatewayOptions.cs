@@ -24,6 +24,9 @@ public sealed class GatewayOptions
 
     // Route paths. Centralised in .env so the public surface can change
     // without touching code or appsettings.
+    // Exact root: the Api landing page. Login redirects here by default,
+    // so without this route the browser lands on a Gateway 404.
+    public string RootPath { get; set; } = "/";
     public string ApiPath { get; set; } = "/api/{**catch-all}";
     public string McpPath { get; set; } = "/mcp/{**catch-all}";
     public string OAuthMetadataPath { get; set; } = "/.well-known/{**catch-all}";
@@ -46,6 +49,7 @@ public sealed class GatewayOptions
         string[]? authHosts = string.IsNullOrWhiteSpace(AuthHost) ? null : [AuthHost.Trim()];
         return
         [
+            Route("root", RootPath),
             Route("api", ApiPath),
             Route("mcp", McpPath),
             Route("oauth-metadata", OAuthMetadataPath),
