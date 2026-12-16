@@ -153,3 +153,10 @@ implementaciones EF en Infrastructure**.
   de solicitante reutiliza el patrón atómico conexión+transacción
   compartida. Extraer `IAccountStore` si la gestión de cuentas crece
   (avisos, confirmación de email, artefacto-consola).
+
+- **Enlaces con prompt precargado por plataforma** (2026-12-16): ChatGPT
+  (`chatgpt.com/?q=`) y Claude (`claude.ai/new?q=`) precargan el prompt
+  para revisar/enviar; Gemini ignora `?q=` y Muse no documenta enlace
+  equivalente. Son parámetros observados, no contrato oficial: toda
+  superficie de incorporación debe mantener el botón copiar como respaldo
+  universal.

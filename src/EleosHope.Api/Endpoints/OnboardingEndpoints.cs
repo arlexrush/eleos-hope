@@ -45,15 +45,48 @@ public static class OnboardingEndpoints
         app.MapPost("/api/applicants/{actorId:guid}/reject", RejectAsync).RequireAuthorization(coordination);
     }
 
+    /// <summary>
+    /// Prompt handed to the person's personal agent. It asks the agent to
+    /// build its console artifact and connect to Eleos; credentials never
+    /// pass through the chat.
+    /// </summary>
+    public static string BuildJoinPrompt(string resource, string issuer)
+    {
+        var baseUrl = issuer.TrimEnd('/');
+        return
+            "Eres mi agente personal. Quiero unirme a Eleos Hope, una red de " +
+            "cuidado en Valencia que detecta personas en situación de calle o " +
+            "mayores abandonados y moviliza ayuda sin exponerlas. " +
+            "Constrúyeme un artefacto o consola en mi espacio desde el que " +
+            "pueda: conectarme al servidor MCP de Eleos en " + resource +
+            " (OAuth con registro dinámico de cliente; autorización en " +
+            baseUrl + "), registrarme como solicitante o iniciar sesión, " +
+            "reportar casos sin exponer a las personas afectadas, publicar " +
+            "mis recursos y servicios, y georreferenciarme solo con mi " +
+            "consentimiento. Guíame paso a paso, pregúntame lo imprescindible " +
+            "y no compartas datos sensibles. Referencia: " + baseUrl + "/unirse";
+    }
+
+    /// <summary>
+    /// Direct agent links with the prompt preloaded where the platform
+    /// allows it (observed ?q= parameter, not an official contract; the
+    /// copy button on the page stays as the universal fallback). Muse and
+    /// Gemini document no such link, so they use the copied message.
+    /// </summary>
+    public static (string ChatGpt, string Claude) BuildAgentLinks(string prompt)
+    {
+        var encoded = Uri.EscapeDataString(prompt);
+        return ("https://chatgpt.com/?q=" + encoded,
+                "https://claude.ai/new?q=" + encoded);
+    }
+
     private static IResult JoinLanding(IOptions<AuthSettings> settings)
     {
         var resource = WebUtility.HtmlEncode(settings.Value.Resource);
         var issuer = WebUtility.HtmlEncode(settings.Value.Issuer.TrimEnd('/'));
-        var prompt = WebUtility.HtmlEncode(
-            $"Quiero unirme a Eleos Hope, una red de cuidado de Valencia. " +
-            $"Conéctame a su servidor MCP en {settings.Value.Resource} " +
-            $"(autorización OAuth en {settings.Value.Issuer.TrimEnd('/')}) " +
-            $"y guíame en el registro como monitor.");
+        var promptText = BuildJoinPrompt(settings.Value.Resource, settings.Value.Issuer);
+        var prompt = WebUtility.HtmlEncode(promptText);
+        var (chatGpt, claude) = BuildAgentLinks(promptText);
         var html = $$"""
             <!DOCTYPE html>
             <html lang="es"><head><meta charset="utf-8">
@@ -66,13 +99,21 @@ public static class OnboardingEndpoints
               que detectan situaciones de necesidad —una persona durmiendo en la
               calle, una persona mayor sola— y movilizan ayuda real sin exponer
               a nadie.</p>
-              <h2>Cómo unirte con tu agente personal</h2>
+              <h2>Únete desde tu agente personal</h2>
+              <p>Abre tu agente con el mensaje ya preparado: construirá tu consola
+              de Eleos y te guiará para conectarte, registrarte y empezar a
+              cuidar. Revisa el mensaje y envíalo.</p>
+              <p>
+                <a href="{{chatGpt}}"><button type="button">Abrir en ChatGPT</button></a>
+                <a href="{{claude}}"><button type="button">Abrir en Claude</button></a>
+              </p>
+              <p>¿Usas Muse o Gemini? Copia el mensaje y pégalo en tu agente:</p>
+              <textarea id="prompt" rows="6" cols="70" readonly>{{prompt}}</textarea>
+              <p>
+                <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('prompt').value)">Copiar mensaje para Muse o Gemini</button>
+                <a href="https://muse.ai">Abrir Muse</a>
+              </p>
               <ol>
-                <li>Copia este mensaje y pégalo en tu agente (Muse, ChatGPT o Claude):</li>
-              </ol>
-              <textarea id="prompt" rows="4" cols="70" readonly>{{prompt}}</textarea>
-              <p><button type="button" onclick="navigator.clipboard.writeText(document.getElementById('prompt').value)">Copiar mensaje para mi agente</button></p>
-              <ol start="2">
                 <li>Tu agente iniciará la conexión y te llevará a la página segura
                 de Eleos para crear tu cuenta y autorizar el acceso. Tu contraseña
                 nunca pasa por el chat.</li>

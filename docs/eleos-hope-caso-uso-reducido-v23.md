@@ -384,10 +384,20 @@ Flujo aprobado por Arlex el 2026-12-16, tras el primer end-to-end local:
 1. **QR público** (redes, tarjetas, pancartas, landing) → `eleoshope.org/unirse`.
    El QR solo apunta al dominio propio verificable; nunca ordena a un agente
    conectarse a una URL arbitraria. Junto al QR impreso va la URL escrita.
-2. **Página `/unirse`** (Api, pública): explica la red en lenguaje llano,
-   entrega el mensaje listo para pegar en el agente personal (Muse, ChatGPT,
-   Claude) con botón copiar, la URL del conector MCP y el issuer OAuth desde
-   configuración, y enlace al registro directo.
+2. **Página `/unirse`** (Api, pública): explica la red en lenguaje llano y
+   provee **enlaces directos al agente con el prompt incluido** donde la
+   plataforma lo permite (corrección de Arlex, 2026-12-16): «Abrir en
+   ChatGPT» (`chatgpt.com/?q=…`) y «Abrir en Claude» (`claude.ai/new?q=…`),
+   con el prompt completo URL-encoded generado en servidor desde
+   configuración. El prompt instruye al agente a construir el
+   artefacto-consola de Eleos en el espacio de la persona —conectarse al
+   MCP (OAuth + DCR), registrarse o iniciar sesión, reportar casos sin
+   exponer a nadie, publicar recursos y georreferenciarse con
+   consentimiento—. Muse no documenta enlace con prompt precargado y
+   Gemini ignora `?q=`, así que para ellos (y como respaldo universal, pues
+   `?q=` es parámetro observado, no contrato oficial) la página mantiene el
+   botón «Copiar mensaje», la URL del conector MCP, el issuer OAuth y el
+   enlace al registro directo.
 3. **Conexión del agente**: registro dinámico de clientes OAuth (RFC 7591,
    ya implementado) + autorización con consentimiento explícito. En Muse no
    hay campo para pegar URL MCP ni enlace con prompt precargado documentado:
