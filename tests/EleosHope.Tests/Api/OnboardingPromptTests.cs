@@ -92,7 +92,9 @@ public sealed class OnboardingPromptTests
         Assert.Contains("Estoy de servicio", spec);
         Assert.Contains("Microcopys", spec);
         Assert.Contains("borrador local", spec);
-        Assert.Contains("Movimiento y animación", spec);
+        Assert.Contains("Movimiento, animación y 3D didáctico", spec);
+        Assert.Contains("mini-juego guiado", spec);
+        Assert.Contains("arrastrar para girar", spec);
         Assert.Contains("prefers-reduced-motion", spec);
         Assert.Contains("nunca simula progreso", spec);
         Assert.Contains("Responsabilidad y ubicación", spec);
@@ -117,6 +119,8 @@ public sealed class OnboardingPromptTests
         Assert.Contains("@media (min-width:44rem)", html);
         Assert.Contains("prefers-reduced-motion", html);
         Assert.Contains("@keyframes flowGlow", html);
+        Assert.Contains(".scene{perspective:", html);
+        Assert.Contains("preserve-3d", html);
     }
 }
 

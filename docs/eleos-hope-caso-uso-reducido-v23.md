@@ -477,6 +477,19 @@ Flujo aprobado por Arlex el 2026-12-16, tras el primer end-to-end local:
    (registrarse, reportar, publicar recursos, georreferenciarse): todo
    ocurre dentro de la consola embebida vía MCP; la única salida es la
    página segura de Eleos para login/consentimiento OAuth.
+   **3D didáctico tipo juego** (petición de Arlex, 2026-12-16):
+   `/unirse` incluye una escena tridimensional ligera del barrio
+   (casas, personas, corazón; CSS 3D en línea, sin dependencias) con
+   mini-juego guiado en 5 pasos —escaneas el QR, eliges tu agente, tu
+   agente construye la consola, te registras y te aprueban, reportas/
+   ofreces y el corazón llega—, interacción táctil (tocar para avanzar,
+   arrastrar para girar), progreso visual, textos mínimos y celebración
+   breve que desemboca en los botones de agente. Mobile-first y ligero
+   en teléfono modesto (geometría simple, pausa fuera de pantalla),
+   `prefers-reduced-motion` con versión estática equivalente y la
+   explicación también en texto breve accesible; la página y los
+   botones funcionan siempre sin el 3D. La consola canónica v1.3 lo
+   recoge como principio de movimiento/diseño para agentes y chats.
 3. **Conexión del agente**: registro dinámico de clientes OAuth (RFC 7591,
    ya implementado) + autorización con consentimiento explícito. En Muse no
    hay campo para pegar URL MCP ni enlace con prompt precargado documentado:
