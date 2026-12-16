@@ -5,8 +5,9 @@ namespace EleosHope.Domain.Identity.Entities;
 /// <summary>What an actor authorises their personal agent to do in Eleos, and until when.</summary>
 public sealed class AgentMandate : Entity<Guid>
 {
-    // Non-readonly so EF Core can assign the materialised primitive collection.
-    private HashSet<string> _scopes = [];
+    // List, not HashSet: EF Core primitive collections must be arrays or
+    // ordered lists. Non-readonly so EF can assign the materialised value.
+    private List<string> _scopes = [];
 
     // For EF Core materialisation.
     private AgentMandate() { }
@@ -15,7 +16,7 @@ public sealed class AgentMandate : Entity<Guid>
         : base(id)
     {
         AgentName = agentName;
-        _scopes = [.. scopes];
+        _scopes = [.. scopes.Distinct(StringComparer.Ordinal)];
         GrantedAt = grantedAt;
     }
 
