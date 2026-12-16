@@ -1,5 +1,6 @@
 using System.Text.Json;
 using EleosHope.Api.Security;
+using Microsoft.Extensions.Options;
 using OpenIddict.Abstractions;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
@@ -22,6 +23,7 @@ public static class ClientRegistrationEndpoints
     private static async Task<IResult> RegisterAsync(
         HttpRequest request,
         IOpenIddictApplicationManager applications,
+        IOptions<AuthSettings> settings,
         CancellationToken cancellationToken)
     {
         JsonElement body;
@@ -73,7 +75,8 @@ public static class ClientRegistrationEndpoints
                 Permissions.Endpoints.Token,
                 Permissions.GrantTypes.AuthorizationCode,
                 Permissions.GrantTypes.RefreshToken,
-                Permissions.ResponseTypes.Code
+                Permissions.ResponseTypes.Code,
+                Permissions.Prefixes.Resource + settings.Value.Resource
             },
             Requirements = { Requirements.Features.ProofKeyForCodeExchange }
         };
