@@ -5,7 +5,6 @@ using EleosHope.Application.Common;
 using Microsoft.Extensions.Configuration;
 using EleosHope.Application.IntegrationEvents;
 using EleosHope.Infrastructure;
-using EleosHope.Infrastructure.Persistence;
 using EleosHope.Worker;
 using EleosHope.Worker.Services;
 using Wolverine;
@@ -41,10 +40,10 @@ builder.UseWolverine(opts =>
 {
     opts.Discovery.IncludeAssembly(typeof(Program).Assembly);
 
-    // Handlers take EleosHopeDbContext, whose EF registration is an opaque
-    // factory; Wolverine 7 forbids service location by default and moves
-    // every envelope to the error queue. Allow it explicitly.
-    opts.CodeGeneration.AlwaysUseServiceLocationFor<EleosHopeDbContext>();
+    // Handlers depend only on Application ports (IInboxStore, IClock) with
+    // transparent registrations, so Wolverine's default
+    // ServiceLocationPolicy.NotAllowed holds: no service-location escape
+    // hatch for EF types is needed or allowed here.
 
     opts.UseRabbitMq(rabbitMq).AutoProvision();
     opts.PublishMessage<CaseReported>().ToRabbitQueue(queue);

@@ -5,15 +5,18 @@ integration-event consumers and the commitment deadline watcher.
 
 ## What it does
 
-- **Outbox relay** (`Services/OutboxRelay.cs`): polls `eleos.outbox_messages`
-  for unprocessed rows (`FOR UPDATE SKIP LOCKED`, one transaction per row),
+- **Outbox relay** (`Services/OutboxRelay.cs`): polls the outbox through the
+  Application port `IOutboxStore` (EF implementation in Infrastructure:
+  `FOR UPDATE SKIP LOCKED`, one transaction per row),
   publishes each integration event to the RabbitMQ queue
   `eleos.integration-events` via Wolverine and marks the row processed.
   Publish failures roll back and retry with exponential backoff + jitter
   (at-least-once). Poison rows (unknown type / unparsable payload, or more
   than `Worker:OutboxMaxAttempts` failures) are parked with `Error` recorded
   so they never block the queue.
-- **Consumers** (`Handlers/IntegrationEventHandler.cs`): `CaseReported`,
+- **Consumers** (`Handlers/IntegrationEventHandlers.cs`, class
+  `IntegrationEventHandler` — singular, Wolverine discovery convention):
+  `CaseReported`,
   `CapacityPublished`, `CommitmentAccepted`, `CommitmentExpired`,
   `OutcomeRecorded`. Idempotent via the inbox table `eleos.processed_messages`
   with a claim lease (`ClaimedAt`/`CompletedAt`, `Worker:InboxLeaseSeconds`,
@@ -23,7 +26,9 @@ integration-event consumers and the commitment deadline watcher.
   suppressed forever. If the owner was merely slow past the lease the work
   can run twice, so handlers stay idempotent. Only a genuine PostgreSQL
   unique-violation (23505) counts as "claim already exists"; other database
-  failures propagate for retry. Today they log and call
+  failures propagate for retry. Handlers depend only on Application ports
+  (`IInboxStore`, `IClock`) — no EF/DbContext — so Wolverine's default
+  `ServiceLocationPolicy.NotAllowed` holds with no escape hatch. Today they log and call
   `INotificationChannel` (log implementation); real notification channels
   plug in there. Wolverine retries transient failures with cooldown
   (1s/5s/15s/30s/60s/120s, a window deliberately longer than the inbox lease)
@@ -72,9 +77,9 @@ dotnet ef database update --project src/EleosHope.Infrastructure --startup-proje
 ## Try it locally
 
 ```powershell
-docker compose up -d            # postgres + rabbitmq + redis
-dotnet run --project src/EleosHope.Api      # terminal 1
-dotnet run --project src/EleosHope.Worker   # terminal 2
+docker compose --env-file .env.dev -f docker-compose.dev.yml up -d
+.\arrancar-api-eleos.ps1      # terminal 1 (reads .env.dev)
+.\arrancar-worker-eleos.ps1   # terminal 2 (reads .env.dev)
 ```
 
 Then create a case through the Api/MCP tools (see the Api README). Within a

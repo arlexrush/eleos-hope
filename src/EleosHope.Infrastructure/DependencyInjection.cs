@@ -35,6 +35,8 @@ public static class DependencyInjection
         services.AddScoped<IActorRepository, ActorRepository>();
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
         services.AddScoped<IEventPublisher, OutboxEventPublisher>();
+        services.AddScoped<IInboxStore, EfInboxStore>();
+        services.AddScoped<IOutboxStore, EfOutboxStore>();
         services.AddSingleton<IClock, SystemClock>();
         return services;
     }
