@@ -131,3 +131,8 @@ implementaciones EF en Infrastructure**.
   usan repositorios, `IUnitOfWork`, `IEventPublisher`, `IClock`.
 - **Tests**: los handlers se prueban con un fake de `IInboxStore`, sin BD;
   la política de lease sigue probada como función pura (`InboxLease`).
+- **Service location transitivo**: aunque el handler pida un puerto
+  (`IInboxStore`), Wolverine sigue la cadena de construcción hasta el
+  DbContext y sus opciones scoped opacas. Solución limpia:
+  `AddDbContext(..., optionsLifetime: ServiceLifetime.Singleton)`; las
+  opciones son inmutables y compartibles, el contexto sigue scoped.
