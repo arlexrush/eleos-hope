@@ -430,7 +430,7 @@ Flujo aprobado por Arlex el 2026-12-16, tras el primer end-to-end local:
    escritorio ancho máximo centrado y dos columnas donde encaje—;
    accesible (contraste, foco visible, etiquetas, objetivos táctiles
    grandes). La norma vive en la especificación canónica
-   `GET /unirse/consola` (v1.4) y se aplica igual a las páginas del Api
+   `GET /unirse/consola` (v1.5) y se aplica igual a las páginas del Api
    que ve la persona: `/unirse`, raíz, login, registro de voluntariado y
    consentimiento OAuth, con CSS en línea compartido y sin dependencias
    externas.
@@ -445,7 +445,7 @@ Flujo aprobado por Arlex el 2026-12-16, tras el primer end-to-end local:
    un detalle plegable discreto al final. Acentos alegres cálidos —sol
    `#f2b544`, coral `#e8836b`— solo para ilustración, iconos y
    destacados, con alegría sobria y digna. La consola canónica
-   `GET /unirse/consola` (v1.4) refuerza las especificaciones UI/UX,
+   `GET /unirse/consola` (v1.5) refuerza las especificaciones UI/UX,
    diseño y estilos: principios (gráfico antes que texto, una acción
    principal por pantalla, iconografía consistente, estados visuales
    claros), sistema visual (paleta con acentos, espaciado, radios,
@@ -461,13 +461,13 @@ Flujo aprobado por Arlex el 2026-12-16, tras el primer end-to-end local:
    (sol que respira, corazón que late), las tarjetas aparecen al entrar
    y los botones responden al toque—, solo `transform`/`opacity`, sin
    dependencias externas ni coste en el teléfono, y respetando
-   `prefers-reduced-motion`. La consola canónica v1.4 lo recoge como
+   `prefers-reduced-motion`. La consola canónica v1.5 lo recoge como
    norma de movimiento para agentes y chats: qué animar, duraciones
    suaves, nada que distraiga de la acción principal, reduced-motion
    obligatorio y estados de carga/conexión animados pero honestos, sin
    simular progreso ni conexión.
    **Consola embebida en el agente** (énfasis de Arlex, 2026-12-16):
-   el prompt de `/unirse` y la especificación canónica v1.4 lo dicen
+   el prompt de `/unirse` y la especificación canónica v1.5 lo dicen
    explícito y temprano —el agente o chat se encarga de construir la
    consola y esta debe quedar embebida en su espacio de trabajo
    (artefacto/canvas persistente de la conversación), no una página
@@ -488,7 +488,7 @@ Flujo aprobado por Arlex el 2026-12-16, tras el primer end-to-end local:
    en teléfono modesto (geometría simple, pausa fuera de pantalla),
    `prefers-reduced-motion` con versión estática equivalente y la
    explicación también en texto breve accesible; la página y los
-   botones funcionan siempre sin el 3D. La consola canónica v1.4 lo
+   botones funcionan siempre sin el 3D. La consola canónica v1.5 lo
    recoge como principio de movimiento/diseño para agentes y chats.
 3. **Conexión del agente**: registro dinámico de clientes OAuth (RFC 7591,
    ya implementado) + autorización con consentimiento explícito. En Muse no
@@ -521,3 +521,13 @@ ningún mandato puede concederse a un actor no activo (suspendido).
 
 Pendiente de esta superficie: página `/invitacion/<token>`, aviso por
 correo al suspender/reactivar y confirmación de email del voluntario.
+
+
+- **Mapa botón → endpoint (2026-12-16)**: cada funcionalidad o botón
+  expuesto en la UI/UX de la consola debe estar asociado a su
+  correspondiente endpoint o URL real; la consola canónica v1.5
+  (`GET /unirse/consola`) lleva la tabla obligatoria construida desde
+  la configuración. Sin endpoint no hay botón: se omite o se marca
+  «próximamente» sin simular acción, y el estado solo cambia con la
+  respuesta real del servidor. El prompt de `/unirse` lo exige en una
+  frase. Los endpoints de coordinación no se exponen al voluntario.
