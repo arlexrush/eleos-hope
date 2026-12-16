@@ -93,6 +93,10 @@ builder.Services.AddOpenIddict()
         options.AllowRefreshTokenFlow();
         options.RequireProofKeyForCodeExchange();
 
+        // RFC 8707: MCP clients send resource=<mcp url>; OpenIddict rejects
+        // unknown resources with invalid_target unless registered here.
+        options.RegisterResources(authSettings.Resource);
+
         options.RegisterScopes(
             global::OpenIddict.Abstractions.OpenIddictConstants.Scopes.OpenId,
             global::OpenIddict.Abstractions.OpenIddictConstants.Scopes.Profile,

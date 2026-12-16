@@ -61,7 +61,8 @@ public sealed class AuthSeeder(
                     Permissions.Endpoints.Token,
                     Permissions.GrantTypes.AuthorizationCode,
                     Permissions.GrantTypes.RefreshToken,
-                    Permissions.ResponseTypes.Code
+                    Permissions.ResponseTypes.Code,
+                    Permissions.Prefixes.Resource + auth.Resource
                 },
                 Requirements = { Requirements.Features.ProofKeyForCodeExchange }
             };
