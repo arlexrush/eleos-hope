@@ -58,9 +58,11 @@ public static class ClientRegistrationEndpoints
         var allowedScopes = RoleScopes.All
             .Append(Scopes.OpenId).Append(Scopes.Profile).Append(Scopes.OfflineAccess)
             .ToHashSet(StringComparer.Ordinal);
-        var grantedScopes = requestedScopes.Length == 0
-            ? allowedScopes
-            : requestedScopes.Where(allowedScopes.Contains).ToHashSet(StringComparer.Ordinal);
+        // Always grant the full Eleos scope set as client permissions: the
+        // consent screen and the person's mandate decide what a token
+        // actually carries. Restricting here only breaks clients that
+        // register without listing every scope they later request.
+        var grantedScopes = allowedScopes;
 
         var clientId = "dcr-" + Guid.NewGuid().ToString("N");
         var descriptor = new OpenIddictApplicationDescriptor
