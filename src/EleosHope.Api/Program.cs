@@ -16,11 +16,15 @@ using static OpenIddict.Abstractions.OpenIddictConstants;
 
 var builder = WebApplication.CreateBuilder(args);
 var authSettings = builder.Configuration.GetSection("Auth").Get<AuthSettings>() ?? new AuthSettings();
+if (string.IsNullOrWhiteSpace(authSettings.Issuer) || string.IsNullOrWhiteSpace(authSettings.Resource))
+    throw new InvalidOperationException(
+        "Auth:Issuer and Auth:Resource are not configured. Set AUTH_ISSUER and " +
+        "AUTH_RESOURCE in the environment file (.env.dev / .env.prod).");
 builder.Services.Configure<AuthSettings>(builder.Configuration.GetSection("Auth"));
 
 var connectionString = builder.Configuration.GetConnectionString("EleosHope")
     ?? throw new InvalidOperationException(
-        "ConnectionStrings:EleosHope is not configured (use user-secrets or environment).");
+        "ConnectionStrings:EleosHope is not configured. Set it from the environment file (.env.dev / .env.prod).");
 
 // Behind the Gateway (and the VM proxy + WireGuard tunnel in development):
 // only trust X-Forwarded-* from explicitly configured known proxies, like
@@ -28,6 +32,8 @@ var connectionString = builder.Configuration.GetConnectionString("EleosHope")
 // middleware is not enabled at all, so spoofed X-Forwarded-* headers from
 // direct clients are never honoured.
 var knownProxies = (builder.Configuration.GetSection("Security:KnownProxies").Get<string[]>() ?? [])
+    .Concat((builder.Configuration["Security:KnownProxiesCsv"] ?? string.Empty)
+        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
     .Select(proxy => IPAddress.TryParse(proxy, out var address) ? address : null)
     .OfType<IPAddress>()
     .ToList();
@@ -174,8 +180,11 @@ builder.Services.AddHostedService<AuthSeeder>();
 // no CORS: agents connect server-to-server or through their own backend.
 if (builder.Environment.IsDevelopment())
 {
+    // Origins come from the environment file (Cors__AllowedOriginsCsv).
+    var corsOrigins = (builder.Configuration["Cors:AllowedOriginsCsv"] ?? string.Empty)
+        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
     builder.Services.AddCors(options => options.AddPolicy("mcp-inspector", policy => policy
-        .WithOrigins("http://localhost:6274", "http://127.0.0.1:6274")
+        .WithOrigins(corsOrigins)
         .AllowAnyHeader()
         .AllowAnyMethod()));
 }

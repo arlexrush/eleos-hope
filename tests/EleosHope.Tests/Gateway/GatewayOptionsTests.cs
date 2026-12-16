@@ -1,0 +1,57 @@
+using EleosHope.Gateway;
+using Microsoft.Extensions.Configuration;
+using Xunit;
+
+namespace EleosHope.Tests.Gateway;
+
+/// <summary>
+/// Gateway routes, cluster destination and limits bind from configuration
+/// (the .env file via Gateway__* variables), never from appsettings.
+/// </summary>
+public sealed class GatewayOptionsTests
+{
+    [Fact]
+    public void BindsRoutesClusterAndLimitsFromEnvironmentStyleKeys()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Gateway:ApiAddress"] = "http://api:5080/",
+                ["Gateway:AuthHost"] = "auth.eleoshope.org",
+                ["Gateway:McpPath"] = "/mcp/{**catch-all}",
+                ["Gateway:JoinPath"] = "/unirse/{**catch-all}",
+                ["Gateway:RateLimitPermitLimit"] = "60",
+                ["Gateway:RateLimitWindowSeconds"] = "30",
+                ["Gateway:ClusterActivityTimeoutSeconds"] = "120",
+            })
+            .Build();
+
+        var options = configuration.GetSection("Gateway").Get<GatewayOptions>()!;
+
+        Assert.Equal("http://api:5080/", options.ApiAddress);
+        Assert.Equal(60, options.RateLimitPermitLimit);
+        Assert.Equal(30, options.RateLimitWindowSeconds);
+
+        var routes = options.BuildRoutes();
+        Assert.Equal(7, routes.Count);
+        Assert.All(routes, route => Assert.Equal(GatewayOptions.ClusterId, route.ClusterId));
+        // Auth routes are host-restricted in production...
+        var connect = routes.Single(route => route.RouteId == "auth-connect");
+        Assert.Equal(["auth.eleoshope.org"], connect.Match.Hosts);
+        // ...while the public routes match any host.
+        Assert.Null(routes.Single(route => route.RouteId == "mcp").Match.Hosts);
+
+        var cluster = Assert.Single(options.BuildClusters());
+        Assert.Equal("http://api:5080/", cluster.Destinations!["primary"].Address);
+        Assert.Equal(TimeSpan.FromSeconds(120), cluster.HttpRequest!.ActivityTimeout);
+    }
+
+    [Fact]
+    public void DefaultsAreNeutralLocalShapeWithAnyAuthHost()
+    {
+        var options = new GatewayOptions();
+
+        Assert.Equal(string.Empty, options.AuthHost);
+        Assert.All(options.BuildRoutes(), route => Assert.Null(route.Match.Hosts));
+    }
+}

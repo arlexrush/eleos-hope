@@ -531,3 +531,15 @@ correo al suspender/reactivar y confirmación de email del voluntario.
   «próximamente» sin simular acción, y el estado solo cambia con la
   respuesta real del servidor. El prompt de `/unirse` lo exige en una
   frase. Los endpoints de coordinación no se exponen al voluntario.
+
+- **Configuración centralizada en .env (2026-12-16)**: todas las rutas del
+  Gateway y toda la configuración de cada entorno viven en su archivo
+  `.env` (`.env.dev` / `.env.prod`), única fuente de verdad. Los
+  docker-compose dependen de esos archivos por interpolación `${VAR}`
+  (puertos, imágenes, redes, límites y variables de cada servicio) y los
+  scripts locales leen todo de `.env.dev`. El Gateway construye sus rutas
+  YARP, clúster, host de auth y rate limiting desde variables
+  `GATEWAY_*`; `appsettings.json` no contiene valores de entorno (ni
+  issuer/resource, ni conexiones, ni rutas). `.env.*.example` documentan
+  cada variable por secciones, sin secretos reales; producción sigue
+  exigiendo secretos con `:?` y sin puertos de datos.

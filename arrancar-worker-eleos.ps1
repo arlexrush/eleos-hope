@@ -7,7 +7,9 @@
 #   POSTGRES_DB / POSTGRES_USER / POSTGRES_PASSWORD  (las mismas de Docker)
 #   RABBITMQ_DEFAULT_USER / RABBITMQ_DEFAULT_PASS    (las mismas de Docker)
 #   ASPNETCORE_ENVIRONMENT (opcional, por defecto Development)
-# Puertos locales de docker-compose.dev.yml: PostgreSQL 15432, RabbitMQ 25672.
+# Puertos locales desde .env.dev: POSTGRES_HOST_PORT (15432), RABBITMQ_HOST_PORT (25672).
+# Opciones del Worker: WORKER_OUTBOX_POLL_SECONDS, WORKER_OUTBOX_BATCH_SIZE,
+# WORKER_OUTBOX_MAX_ATTEMPTS, WORKER_DEADLINE_CHECK_SECONDS, WORKER_INBOX_LEASE_SECONDS.
 
 $ErrorActionPreference = "Stop"
 
@@ -34,14 +36,25 @@ $env:ASPNETCORE_ENVIRONMENT = if ($envDev["ASPNETCORE_ENVIRONMENT"]) { $envDev["
 # Generic host (Worker) reads DOTNET_ENVIRONMENT; without it Wolverine
 # assumes Production and demands pre-generated handler code.
 $env:DOTNET_ENVIRONMENT = $env:ASPNETCORE_ENVIRONMENT
-$env:ConnectionStrings__EleosHope = "Host=localhost;Port=15432;Database=$($envDev['POSTGRES_DB']);Username=$($envDev['POSTGRES_USER']);Password=$($envDev['POSTGRES_PASSWORD'])"
+$postgresPort = if ($envDev["POSTGRES_HOST_PORT"]) { $envDev["POSTGRES_HOST_PORT"] } else { "15432" }
+$rabbitPort = if ($envDev["RABBITMQ_HOST_PORT"]) { $envDev["RABBITMQ_HOST_PORT"] } else { "25672" }
+$env:ConnectionStrings__EleosHope = "Host=localhost;Port=$postgresPort;Database=$($envDev['POSTGRES_DB']);Username=$($envDev['POSTGRES_USER']);Password=$($envDev['POSTGRES_PASSWORD'])"
 $rabbitUser = [uri]::EscapeDataString($envDev["RABBITMQ_DEFAULT_USER"])
 $rabbitPass = [uri]::EscapeDataString($envDev["RABBITMQ_DEFAULT_PASS"])
-$env:ConnectionStrings__RabbitMq = "amqp://${rabbitUser}:${rabbitPass}@localhost:25672"
+$env:ConnectionStrings__RabbitMq = "amqp://${rabbitUser}:${rabbitPass}@localhost:$rabbitPort"
+foreach ($pair in @(
+    @("WORKER_OUTBOX_POLL_SECONDS", "Worker__OutboxPollSeconds"),
+    @("WORKER_OUTBOX_BATCH_SIZE", "Worker__OutboxBatchSize"),
+    @("WORKER_OUTBOX_MAX_ATTEMPTS", "Worker__OutboxMaxAttempts"),
+    @("WORKER_DEADLINE_CHECK_SECONDS", "Worker__DeadlineCheckSeconds"),
+    @("WORKER_INBOX_LEASE_SECONDS", "Worker__InboxLeaseSeconds"))) {
+    if ($envDev[$pair[0]]) { Set-Item -Path "Env:$($pair[1])" -Value $envDev[$pair[0]] }
+}
+if ($envDev["LOG_LEVEL"]) { $env:Logging__LogLevel__Default = $envDev["LOG_LEVEL"] }
 
 # 4) Verificacion visible antes de arrancar (sin mostrar claves)
-Write-Host "Base de datos  : $($envDev['POSTGRES_DB']) (usuario $($envDev['POSTGRES_USER']), puerto 15432)"
-Write-Host "RabbitMQ       : usuario $($envDev['RABBITMQ_DEFAULT_USER']), puerto 25672"
+Write-Host "Base de datos  : $($envDev['POSTGRES_DB']) (usuario $($envDev['POSTGRES_USER']), puerto $postgresPort)"
+Write-Host "RabbitMQ       : usuario $($envDev['RABBITMQ_DEFAULT_USER']), puerto $rabbitPort"
 Write-Host "Entorno        : $env:ASPNETCORE_ENVIRONMENT"
 Write-Host "Arrancando Worker (Ctrl+C para parar). Deja esta terminal abierta:"
 Write-Host "aqui debe aparecer 'Relayed CaseReported ...' cuando el Api reciba un caso."

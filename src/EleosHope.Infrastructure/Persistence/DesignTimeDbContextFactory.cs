@@ -5,8 +5,7 @@ namespace EleosHope.Infrastructure.Persistence;
 
 /// <summary>
 /// Lets `dotnet ef` build the context without the Api host. The connection
-/// string comes from ELEOSHOPE_CONNECTION_STRING; the fallback matches the
-/// local docker-compose PostgreSQL/PostGIS for migration generation only.
+/// string comes from ELEOSHOPE_CONNECTION_STRING; there is no fallback: .env.dev is the single source of configuration.
 /// </summary>
 public sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<EleosHopeDbContext>
 {
@@ -14,7 +13,9 @@ public sealed class DesignTimeDbContextFactory : IDesignTimeDbContextFactory<Ele
     {
         var connectionString =
             Environment.GetEnvironmentVariable("ELEOSHOPE_CONNECTION_STRING")
-            ?? "Host=localhost;Port=15432;Database=eleoshope;Username=eleoshope;Password=change-me";
+            ?? throw new InvalidOperationException(
+                "ELEOSHOPE_CONNECTION_STRING is not set. Copy it from .env.dev " +
+                "(the environment file is the single source of configuration).");
 
         var options = new DbContextOptionsBuilder<EleosHopeDbContext>()
             .UseNpgsql(connectionString, npgsql => npgsql.UseNetTopologySuite())
