@@ -89,7 +89,9 @@ public sealed class AuthSeeder(
             await applicationManager.PopulateAsync(descriptor, application, cancellationToken);
             var before = descriptor.Permissions.Count;
             foreach (var scopeName in RoleScopes.All
-                         .Append(Scopes.OpenId).Append(Scopes.Profile).Append(Scopes.OfflineAccess))
+                         .Append(global::OpenIddict.Abstractions.OpenIddictConstants.Scopes.OpenId)
+                         .Append(global::OpenIddict.Abstractions.OpenIddictConstants.Scopes.Profile)
+                         .Append(global::OpenIddict.Abstractions.OpenIddictConstants.Scopes.OfflineAccess))
                 descriptor.Permissions.Add(Permissions.Prefixes.Scope + scopeName);
             descriptor.Permissions.Add(Permissions.Prefixes.Resource + auth.Resource);
             if (descriptor.Permissions.Count != before)
