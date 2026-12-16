@@ -62,6 +62,9 @@ public sealed class OnboardingPromptTests
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
 
         Assert.Equal("1.1", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Contains("consola de referencia es la construida por Gemini", spec);
+        Assert.Contains("no", spec);
+        Assert.Contains("inventar otra", spec);
         Assert.Contains("Diseño (norma obligatoria)", spec);
         Assert.Contains("#0f3542", spec);
         Assert.Contains("#1f6f5c", spec);

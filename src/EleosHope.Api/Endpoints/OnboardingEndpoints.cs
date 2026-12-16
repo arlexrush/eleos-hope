@@ -92,6 +92,15 @@ public static class OnboardingEndpoints
         return $$"""
             # Consola Eleos Hope — especificación del artefacto (v{{ConsoleSpecVersion}})
 
+            **La consola de referencia es la construida por Gemini**
+            (decisión de Arlex, 2026-12-16: «La consola de Gemini debe ser
+            la norma para los agentes y chats»). Todo agente personal o
+            chat que construya esta consola debe reproducirla —su
+            estructura, secciones, guía paso a paso, protocolo de
+            dignidad, colores y UI/UX responsive mobile-first—, no
+            inventar otra. Esta especificación describe esa consola de
+            referencia; síguela tal cual.
+
             Eres el agente personal de una persona que se une a Eleos Hope,
             red de cuidado en Valencia. Construye esta consola una vez en su
             espacio y reutilízala en sesiones futuras; actualízala solo si

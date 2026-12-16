@@ -409,9 +409,12 @@ Flujo aprobado por Arlex el 2026-12-16, tras el primer end-to-end local:
    completados sin respuesta real del servidor Eleos; si no es
    alcanzable, decirlo claramente, quedarse en modo borrador local
    etiquetado como borrador y no inventar client_id, tokens ni avisos.
-   **Norma de diseño** (decisión de Arlex, 2026-12-16: le gustaron los
-   colores y la UI/UX de la consola de Gemini y debe ser la norma para
-   el resto de agentes personales y chats; los monitores usarán
+   **Norma de diseño** (decisión de Arlex, 2026-12-16, reafirmada el
+   mismo día: «La consola de Gemini debe ser la norma para los agentes
+   y chats». La consola de referencia es la construida por Gemini
+   —estructura, secciones, guía paso a paso, protocolo de dignidad,
+   colores y UI/UX responsive mobile-first— y todo agente personal o
+   chat debe reproducirla, no inventar otra; los monitores usarán
    esencialmente un teléfono inteligente): paleta exacta —cabecera azul
    petróleo `#0f3542`, acento verde azulado `#1f6f5c`, fondo crema
    cálido `#f7f3ea`, tarjetas blancas `#ffffff`, texto `#17323c`,
