@@ -164,6 +164,12 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "EleosHope.Api" }));
+// Landing page so a successful browser login does not redirect to a 404.
+app.MapGet("/", () => Results.Content(
+    "<!DOCTYPE html><html lang=\"es\"><head><meta charset=\"utf-8\"><title>Eleos Hope</title></head>" +
+    "<body><h1>Eleos Hope</h1><p>Misericordia que se mueve.</p>" +
+    "<p><a href=\"/account/login\">Entrar</a> · <a href=\"/health\">Estado</a></p></body></html>",
+    "text/html; charset=utf-8"));
 app.MapAccountEndpoints();
 app.MapAuthorizationEndpoints();
 
