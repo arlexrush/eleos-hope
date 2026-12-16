@@ -385,16 +385,18 @@ Flujo aprobado por Arlex el 2026-12-16, tras el primer end-to-end local:
    El QR solo apunta al dominio propio verificable; nunca ordena a un agente
    conectarse a una URL arbitraria. Junto al QR impreso va la URL escrita.
 2. **Página `/unirse`** (Api, pública): explica la red en lenguaje llano.
-   **Agentes recomendados: Muse y Gemini** (decisión de Arlex,
-   2026-12-16, tras probar el flujo: ChatGPT y Claude levantan un flujo
-   engorroso antes del artefacto; Gemini construyó la mejor consola).
-   Botones principales grandes «Unirme con Muse» y «Unirme con Gemini»:
-   un solo toque copia el prompt y abre el agente (muse.ai /
-   gemini.google.com); como ninguno soporta prompt precargado por URL, la
-   página indica «pega el mensaje copiado y envíalo». ChatGPT
-   (`chatgpt.com/?q=…`) y Claude (`claude.ai/new?q=…`) quedan como
-   enlaces secundarios discretos con el prompt precargado (parámetro
-   observado, no contrato oficial). Se mantienen la URL del conector
+   **Cuatro agentes al mismo nivel: Muse, Gemini, ChatGPT y Claude**
+   (decisión de Arlex, 2026-12-16: primero recomendó Muse y Gemini tras
+   probar el flujo —Gemini construyó la mejor consola— y el mismo día
+   subió ChatGPT y Claude a botones principales porque han mejorado la
+   experiencia). Cuatro botones grandes con icono, responsive (2x2 o
+   columna en teléfono): «Unirme con Muse» y «Unirme con Gemini» copian
+   el prompt y abren el agente en un toque (muse.ai /
+   gemini.google.com; ninguno soporta prompt precargado por URL, la
+   página indica «pega el mensaje copiado y envíalo»); «Unirme con
+   ChatGPT» (`chatgpt.com/?q=…`) y «Unirme con Claude»
+   (`claude.ai/new?q=…`) enlazan directo con el prompt precargado
+   (parámetro observado, no contrato oficial). Se mantienen la URL del conector
    MCP, el issuer OAuth y el enlace al registro directo.
    El prompt referencia la **especificación canónica y versionada de la
    consola** en `GET /unirse/consola` (markdown: secciones, guía paso a
@@ -428,7 +430,7 @@ Flujo aprobado por Arlex el 2026-12-16, tras el primer end-to-end local:
    escritorio ancho máximo centrado y dos columnas donde encaje—;
    accesible (contraste, foco visible, etiquetas, objetivos táctiles
    grandes). La norma vive en la especificación canónica
-   `GET /unirse/consola` (v1.2) y se aplica igual a las páginas del Api
+   `GET /unirse/consola` (v1.3) y se aplica igual a las páginas del Api
    que ve la persona: `/unirse`, raíz, login, registro de solicitante y
    consentimiento OAuth, con CSS en línea compartido y sin dependencias
    externas.
@@ -436,14 +438,14 @@ Flujo aprobado por Arlex el 2026-12-16, tras el primer end-to-end local:
    página tenía mucho texto; es un flujo corto —QR a la página, página
    al agente + prompt—): gráfico antes que texto. `/unirse` se abre con
    ilustración SVG en línea y titular corto, el flujo en 3 iconos
-   (escaneas → tu agente te guía → cuidas), botones grandes Muse/Gemini
+   (escaneas → tu agente te guía → cuidas), botones grandes de los cuatro agentes
    y tarjetas-icono de lo que la persona podrá hacer (registrarse,
    entrar, reportar, ofrecer recursos, georreferenciarse), una frase
    corta por tarjeta; lo técnico (conector/issuer, otros agentes) va en
    un detalle plegable discreto al final. Acentos alegres cálidos —sol
    `#f2b544`, coral `#e8836b`— solo para ilustración, iconos y
    destacados, con alegría sobria y digna. La consola canónica
-   `GET /unirse/consola` (v1.2) refuerza las especificaciones UI/UX,
+   `GET /unirse/consola` (v1.3) refuerza las especificaciones UI/UX,
    diseño y estilos: principios (gráfico antes que texto, una acción
    principal por pantalla, iconografía consistente, estados visuales
    claros), sistema visual (paleta con acentos, espaciado, radios,
@@ -459,11 +461,35 @@ Flujo aprobado por Arlex el 2026-12-16, tras el primer end-to-end local:
    (sol que respira, corazón que late), las tarjetas aparecen al entrar
    y los botones responden al toque—, solo `transform`/`opacity`, sin
    dependencias externas ni coste en el teléfono, y respetando
-   `prefers-reduced-motion`. La consola canónica v1.2 lo recoge como
+   `prefers-reduced-motion`. La consola canónica v1.3 lo recoge como
    norma de movimiento para agentes y chats: qué animar, duraciones
    suaves, nada que distraiga de la acción principal, reduced-motion
    obligatorio y estados de carga/conexión animados pero honestos, sin
    simular progreso ni conexión.
+   **Consola embebida en el agente** (énfasis de Arlex, 2026-12-16):
+   el prompt de `/unirse` y la especificación canónica v1.3 lo dicen
+   explícito y temprano —el agente o chat se encarga de construir la
+   consola y esta debe quedar embebida en su espacio de trabajo
+   (artefacto/canvas persistente de la conversación), no una página
+   externa ni código suelto; persistente y reutilizable en sesiones
+   futuras, actualizada solo si cambia la versión de la especificación.
+   Prohibido derivar a la persona a webs externas para operar
+   (registrarse, reportar, publicar recursos, georreferenciarse): todo
+   ocurre dentro de la consola embebida vía MCP; la única salida es la
+   página segura de Eleos para login/consentimiento OAuth.
+   **3D didáctico tipo juego** (petición de Arlex, 2026-12-16):
+   `/unirse` incluye una escena tridimensional ligera del barrio
+   (casas, personas, corazón; CSS 3D en línea, sin dependencias) con
+   mini-juego guiado en 5 pasos —escaneas el QR, eliges tu agente, tu
+   agente construye la consola, te registras y te aprueban, reportas/
+   ofreces y el corazón llega—, interacción táctil (tocar para avanzar,
+   arrastrar para girar), progreso visual, textos mínimos y celebración
+   breve que desemboca en los botones de agente. Mobile-first y ligero
+   en teléfono modesto (geometría simple, pausa fuera de pantalla),
+   `prefers-reduced-motion` con versión estática equivalente y la
+   explicación también en texto breve accesible; la página y los
+   botones funcionan siempre sin el 3D. La consola canónica v1.3 lo
+   recoge como principio de movimiento/diseño para agentes y chats.
 3. **Conexión del agente**: registro dinámico de clientes OAuth (RFC 7591,
    ya implementado) + autorización con consentimiento explícito. En Muse no
    hay campo para pegar URL MCP ni enlace con prompt precargado documentado:

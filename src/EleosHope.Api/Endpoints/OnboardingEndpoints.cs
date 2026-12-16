@@ -47,7 +47,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "1.2";
+    public const string ConsoleSpecVersion = "1.3";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -61,23 +61,26 @@ public static class OnboardingEndpoints
     {
         var baseUrl = issuer.TrimEnd('/');
         return
-            "Eres mi agente personal. Quiero unirme a Eleos Hope, red de " +
-            "cuidado en Valencia que detecta personas en situación de calle " +
-            "o mayores abandonados y moviliza ayuda sin exponerlas. Lee la " +
-            "especificación de la consola en " + baseUrl + "/unirse/consola " +
-            "y constrúyeme ese artefacto-consola reutilizable en mi espacio, " +
-            "con guía paso a paso: conectarme al servidor MCP de Eleos en " +
-            resource + " (OAuth con registro dinámico de cliente; " +
+            "Eres mi agente personal y tú te encargas de construir mi " +
+            "consola de Eleos Hope: debe quedar embebida en tu espacio de " +
+            "trabajo —artefacto/canvas persistente de esta conversación—, " +
+            "no una página externa ni código suelto, y reutilizarla en " +
+            "sesiones futuras. Quiero unirme a Eleos Hope, red de cuidado " +
+            "en Valencia que detecta personas en situación de calle o " +
+            "mayores abandonados y moviliza ayuda sin exponerlas. Lee la " +
+            "especificación en " + baseUrl + "/unirse/consola y construye " +
+            "esa consola con guía paso a paso: conectarme al MCP de Eleos " +
+            "en " + resource + " (OAuth con registro dinámico; " +
             "autorización en " + baseUrl + "), registrarme como solicitante " +
             "o iniciar sesión, georreferenciarme solo con mi consentimiento, " +
             "reportar casos sin exponer a nadie y publicar mis recursos. " +
-            "Reutiliza la consola en sesiones futuras; no la reconstruyas " +
-            "salvo que la especificación cambie. REGLA DURA: nunca marques " +
-            "conexión, registro, aprobación ni reporte como completados sin " +
-            "respuesta real del servidor Eleos; si no es alcanzable, dilo " +
-            "claramente, quédate en modo borrador local y no inventes " +
-            "client_id, tokens ni avisos. Pregúntame lo imprescindible y no " +
-            "compartas datos sensibles. Referencia: " + baseUrl + "/unirse";
+            "Actualízala solo si la especificación cambia. REGLA DURA: " +
+            "nunca marques conexión, registro, aprobación ni reporte como " +
+            "completados sin respuesta real del servidor Eleos; si no es " +
+            "alcanzable, dilo claramente, quédate en modo borrador local y " +
+            "no inventes client_id, tokens ni avisos. Pregúntame lo " +
+            "imprescindible y no compartas datos sensibles. Referencia: " +
+            baseUrl + "/unirse";
     }
 
     /// <summary>
@@ -102,10 +105,29 @@ public static class OnboardingEndpoints
             referencia; síguela tal cual.
 
             Eres el agente personal de una persona que se une a Eleos Hope,
-            red de cuidado en Valencia. Construye esta consola una vez en su
-            espacio y reutilízala en sesiones futuras; actualízala solo si
-            la versión de esta especificación cambia
-            ({{baseUrl}}/unirse/consola).
+            red de cuidado en Valencia.
+
+            ## Responsabilidad y ubicación (norma)
+            - **Tú, el agente o chat, te encargas de construir la
+              consola.** No le pidas a la persona que la construya, la
+              instale ni la descargue: la construyes tú a partir de esta
+              especificación.
+            - **La consola vive embebida en tu espacio de trabajo**: el
+              artefacto/canvas/espacio persistente de esta conversación
+              con la persona. No es una página externa, ni código suelto,
+              ni un archivo que la persona deba abrir por su cuenta.
+            - Es **persistente y reutilizable**: constrúyela una vez,
+              reábrela tal cual en sesiones futuras y actualízala solo si
+              cambia la versión de esta especificación
+              ({{baseUrl}}/unirse/consola).
+            - **No derives a la persona a webs externas para operar**
+              (registrarse, reportar, publicar recursos,
+              georreferenciarse): todo eso ocurre dentro de la consola
+              embebida, hablando con Eleos por MCP. La única salida
+              permitida es la página segura de Eleos para login y
+              consentimiento OAuth, porque la contraseña nunca pasa por
+              el chat ni por la consola; al terminar, la persona vuelve
+              a la consola.
 
             ## Conexión
             - Servidor MCP (Streamable HTTP): {{resource}}
@@ -233,7 +255,7 @@ public static class OnboardingEndpoints
               dependencias externas; el estado guardado se etiqueta como
               borrador hasta sincronizar.
 
-            ### Movimiento y animación (norma)
+            ### Movimiento, animación y 3D didáctico (norma)
             Animaciones suaves y con propósito: mantener la atención en
             el flujo y hacer la experiencia fácil y resumida, nunca
             decorar por decorar ni distraer de la acción principal.
@@ -254,8 +276,25 @@ public static class OnboardingEndpoints
               del servidor, pero nunca simula progreso, porcentaje ni
               conexión; si el servidor no responde, la animación para y
               se muestra el estado real (borrador local, sin conexión).
-            - Sin dependencias externas: CSS en línea, sin librerías de
-              animación ni vídeos.
+            - **3D didáctico interactivo, como un juego**: la consola (y
+              la página /unirse) explica el flujo de operación con una
+              escena tridimensional ligera del barrio —casas, personas,
+              corazón— y un mini-juego guiado por pasos (escanea el QR →
+              elige tu agente → tu agente construye la consola → te
+              registras y te aprueban → reportas/ofreces y el corazón
+              llega), con interacción táctil simple (tocar para avanzar,
+              arrastrar para girar la escena), progreso visual, textos
+              mínimos y celebración breve al completar que desemboca en
+              la acción principal. Así la persona entiende qué debe hacer
+              desde el principio, jugando.
+            - Rendimiento en teléfono modesto: geometría simple, solo
+              `transform`/`opacity`, pausa fuera de pantalla y nada de
+              dependencias pesadas; CSS 3D en línea basta y es la norma
+              (una librería JS 3D solo si rinde igual y con versión
+              fijada). Con `prefers-reduced-motion` o sin soporte 3D, la
+              explicación queda en versión estática equivalente, con el
+              mismo texto breve accesible; la consola y sus botones
+              funcionan siempre sin el 3D.
 
             ## Herramientas MCP
             `create_case`, `add_observation`, `get_case_status`,
@@ -320,17 +359,45 @@ public static class OnboardingEndpoints
                 <div class="step"><div class="icon coral"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C7 16.5 3.5 13.3 3.5 9.6 3.5 7 5.5 5 8 5c1.7 0 3.2.9 4 2.3C12.8 5.9 14.3 5 16 5c2.5 0 4.5 2 4.5 4.6 0 3.7-3.5 6.9-8.5 10.9z"/></svg></div>Cuidas</div>
               </div>
             </section>
-            <section class="card">
+
+            <section class="card game" id="juego" data-step="0"
+                     aria-label="Juego guiado: así funciona Eleos Hope">
+              <div class="scene" id="scene" aria-hidden="true">
+                <div class="world" id="world">
+                  <div class="ground"></div>
+                  <div class="house3d b"></div><div class="house3d c"></div>
+                  <div class="person3d a"></div><div class="person3d b"></div>
+                  <div class="qr3d">&#9638;</div>
+                  <div class="console3d">&#10084;</div>
+                  <div class="heart3d">&#10084;</div>
+                </div>
+              </div>
+              <p class="game-caption" id="gameCaption" aria-live="polite"></p>
+              <div class="dots" id="gameDots" aria-hidden="true"></div>
+              <div class="game-nav">
+                <button type="button" class="ghost" id="gameBack">Atrás</button>
+                <button type="button" id="gameNext">Empezar</button>
+              </div>
+              <p class="small muted">Arrastra la escena para girarla. En resumen:
+              escaneas el QR, eliges tu agente, él construye tu consola, te
+              registras, un coordinador te aprueba y ya puedes reportar y
+              ofrecer ayuda sin exponer a nadie.</p>
+            </section>
+            <section class="card" id="agentes">
               <div class="actions">
                 <button type="button" onclick="joinAgent('https://muse.ai')">
                   <span class="btn-icon" aria-hidden="true">&#10084;</span> Unirme con Muse</button>
                 <button type="button" class="secondary" onclick="joinAgent('https://gemini.google.com')">
                   <span class="btn-icon" aria-hidden="true">&#10022;</span> Unirme con Gemini</button>
+                <a class="btn ghost" href="{{chatGpt}}">
+                  <span class="btn-icon" aria-hidden="true">&#9673;</span> Unirme con ChatGPT</a>
+                <a class="btn ghost" href="{{claude}}">
+                  <span class="btn-icon" aria-hidden="true">&#10035;</span> Unirme con Claude</a>
               </div>
               <p id="copied" class="notice center" hidden><strong>Mensaje copiado.</strong>
               Pega el mensaje copiado en tu agente y envíalo.</p>
-              <p class="small muted center">Un toque copia el mensaje y abre tu agente.
-              Él construirá tu consola de Eleos, una sola vez.</p>
+              <p class="small muted center">Elige tu agente: él construirá tu consola
+              de Eleos, embebida en su espacio, una sola vez.</p>
               <textarea id="prompt" rows="4" readonly hidden>{{prompt}}</textarea>
             </section>
             <div class="tiles" aria-label="Qué podrás hacer">
@@ -352,11 +419,9 @@ public static class OnboardingEndpoints
               <p><a href="/account/join">¿Prefieres registrarte directamente?</a></p>
             </section>
             <details class="tech">
-              <summary>Detalles técnicos y otros agentes</summary>
+              <summary>Detalles técnicos</summary>
               <p>Servidor MCP: <code>{{resource}}</code><br>
               Autorización OAuth: <code>{{issuer}}</code></p>
-              <p>¿Usas otro agente? <a href="{{chatGpt}}">ChatGPT</a> ·
-              <a href="{{claude}}">Claude</a> (mensaje ya preparado)</p>
               <label for="promptText">Mensaje para tu agente</label>
               <textarea id="promptText" rows="5" readonly>{{prompt}}</textarea>
             </details>
@@ -368,6 +433,60 @@ public static class OnboardingEndpoints
               document.getElementById('copied').hidden = false;
               window.open(url, '_blank');
             }
+            </script>
+            <script>
+            (function () {
+              var steps = [
+                ["1. Escaneas el QR", "Llegas aquí, a la página de Eleos."],
+                ["2. Eliges tu agente", "Muse, Gemini, ChatGPT o Claude: el tuyo."],
+                ["3. Tu agente construye tu consola", "Embebida en su espacio, una sola vez."],
+                ["4. Te registras", "Un coordinador aprueba tu rol."],
+                ["5. Cuidas", "Reportas y ofreces ayuda. El corazón llega."]
+              ];
+              var game = document.getElementById('juego'), i = 0;
+              var cap = document.getElementById('gameCaption');
+              var dots = document.getElementById('gameDots');
+              var next = document.getElementById('gameNext');
+              var back = document.getElementById('gameBack');
+              steps.forEach(function () { dots.appendChild(document.createElement('i')); });
+              function show() {
+                game.dataset.step = i;
+                cap.innerHTML = steps[i][0] + "<span>" + steps[i][1] + "</span>";
+                Array.prototype.forEach.call(dots.children, function (d, j) {
+                  d.className = j <= i ? 'on' : '';
+                });
+                back.disabled = i === 0;
+                next.textContent = i === 0 ? 'Empezar'
+                  : i === steps.length - 1 ? '¡A cuidar! Elige tu agente' : 'Siguiente';
+              }
+              next.onclick = function () {
+                if (i < steps.length - 1) { i++; show(); }
+                else {
+                  cap.innerHTML = "<span class='celebrate'>&#10084; &#10022; &#10084;</span>"
+                    + "<span>Ya sabes cómo va. Elige tu agente:</span>";
+                  document.getElementById('agentes')
+                    .scrollIntoView({ behavior: 'smooth' });
+                }
+              };
+              back.onclick = function () { if (i > 0) { i--; show(); } };
+              var scene = document.getElementById('scene'), world = document.getElementById('world');
+              var drag = null;
+              scene.addEventListener('pointerdown', function (e) { drag = e.clientX; });
+              scene.addEventListener('pointermove', function (e) {
+                if (drag === null) return;
+                var ry = Math.max(-45, Math.min(25, -18 + (e.clientX - drag) / 4));
+                world.style.setProperty('--ry', ry + 'deg');
+              });
+              ['pointerup', 'pointerleave'].forEach(function (ev) {
+                scene.addEventListener(ev, function () { drag = null; });
+              });
+              if ('IntersectionObserver' in window) {
+                new IntersectionObserver(function (es) {
+                  game.classList.toggle('paused', !es[0].isIntersecting);
+                }).observe(game);
+              }
+              show();
+            })();
             </script>
             """;
         return Results.Content(
