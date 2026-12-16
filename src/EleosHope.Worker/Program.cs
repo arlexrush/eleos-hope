@@ -5,12 +5,12 @@ using EleosHope.Application.Common;
 using Microsoft.Extensions.Configuration;
 using EleosHope.Application.IntegrationEvents;
 using EleosHope.Infrastructure;
+using EleosHope.Infrastructure.Persistence;
 using EleosHope.Worker;
 using EleosHope.Worker.Services;
 using Wolverine;
 using Wolverine.ErrorHandling;
 using Wolverine.RabbitMQ;
-using JasperFx.CodeGeneration;
 
 var builder = Host.CreateApplicationBuilder(args);
 
@@ -44,7 +44,7 @@ builder.UseWolverine(opts =>
     // Handlers take EleosHopeDbContext, whose EF registration is an opaque
     // factory; Wolverine 7 forbids service location by default and moves
     // every envelope to the error queue. Allow it explicitly.
-    opts.ServiceLocationPolicy = ServiceLocationPolicy.AlwaysAllowed;
+    opts.CodeGeneration.AlwaysUseServiceLocationFor<EleosHopeDbContext>();
 
     opts.UseRabbitMq(rabbitMq).AutoProvision();
     opts.PublishMessage<CaseReported>().ToRabbitQueue(queue);
