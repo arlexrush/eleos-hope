@@ -83,7 +83,12 @@ public sealed class AuthSeeder(
 
         // Repair clients registered by older builds (missing scope/resource
         // permissions) instead of forcing people to re-register their agent.
+        // Materialise first: updating while the list query streams on the
+        // same connection fails with "A command is already in progress".
+        var applications = new List<object>();
         await foreach (var application in applicationManager.ListAsync(cancellationToken: cancellationToken))
+            applications.Add(application);
+        foreach (var application in applications)
         {
             var descriptor = new OpenIddictApplicationDescriptor();
             await applicationManager.PopulateAsync(descriptor, application, cancellationToken);
