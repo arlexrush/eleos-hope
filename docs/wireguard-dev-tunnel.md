@@ -13,6 +13,47 @@ Agente del monitor
 
 Solo se expone el Gateway local; el Api no recibe tráfico directo de internet. PostgreSQL, RabbitMQ y Redis quedan en local y el Docker Compose solo publica sus puertos en 127.0.0.1. El entorno expuesto lleva autenticación igual que producción. Si el PC está apagado o el túnel cae, Eleos no responde: es desarrollo, no producción.
 
+## Vía rápida sin dominio: Cloudflare Quick Tunnel (antes de comprar el dominio)
+
+Para probar ya el Gateway desde internet sin comprar dominio ni tocar la VM, la opción principal es un **Cloudflare Quick Tunnel**: gratuito y sin cuenta.
+
+Secuencia:
+
+1. Aplicación arriba con el perfil `app` (Gateway en `127.0.0.1:5090`):
+
+   ```powershell
+   docker compose --env-file .env.dev -f docker-compose.dev.yml --profile app up -d --build
+   ```
+
+2. Túnel rápido (requiere `cloudflared`, instalable con `winget install --id Cloudflare.cloudflared`):
+
+   ```powershell
+   .\arrancar-tunel-rapido-eleos.ps1
+   ```
+
+   Equivale a `cloudflared tunnel --url http://localhost:5090` y entrega una URL pública `https://*.trycloudflare.com`.
+
+3. Poner esa URL en `.env.dev` como identidad pública y reiniciar Api/Gateway para que OAuth/MCP se anuncien con ella:
+
+   ```ini
+   AUTH_ISSUER=https://<aleatorio>.trycloudflare.com/
+   AUTH_RESOURCE=https://<aleatorio>.trycloudflare.com/mcp
+   ```
+
+   ```powershell
+   docker compose --env-file .env.dev -f docker-compose.dev.yml --profile app up -d
+   ```
+
+4. Probar `https://<aleatorio>.trycloudflare.com/unirse` y conectar el agente con `https://<aleatorio>.trycloudflare.com/mcp`.
+
+Límites honestos de esta vía:
+
+- **La URL es aleatoria y cambia en cada arranque** del túnel: cada vez hay que actualizar `AUTH_ISSUER`/`AUTH_RESOURCE`, reiniciar Api/Gateway y reconectar el conector del agente con la URL nueva. Los tokens emitidos con la URL anterior dejan de valer.
+- **Streaming SSE del MCP**: los quick tunnels pueden limitarlo; hay que verificarlo con la prueba real de conexión del agente. Si el MCP no fluye, esta vía sirve para `/unirse` y OAuth pero no para operar.
+- **Solo desarrollo, nunca production**: sin dominio propio no hay identidad estable ni confianza para voluntarios reales.
+
+Alternativas equivalentes: **Microsoft Dev Tunnels** (con cuenta GitHub; URL también temporal, pensada para desarrollo) y **ngrok** (cuenta gratuita con límites; Arlex prefirió evitarlo como vía principal). La vía WireGuard + dominio propio de abajo queda como paso posterior y definitivo.
+
 ## Qué hace Arlex y qué ya está preparado
 
 Pasos que dependen de Arlex:
