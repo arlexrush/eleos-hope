@@ -1,0 +1,13 @@
+# Keep the build context small and secret-free.
+.git
+.github
+.vs
+**/bin
+**/obj
+TestResults
+.env
+.env.*
+!/.env.*.example
+*.user
+docs
+tests

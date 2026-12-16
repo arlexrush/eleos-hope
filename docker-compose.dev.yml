@@ -1,7 +1,17 @@
-# Eleos Hope - develop (local). Configuration comes from .env.dev:
+# Eleos Hope - develop (local). Configuration comes from .env.dev.
+#
+# Data services only (the usual flow, Api/Worker via the .ps1 scripts):
 #   docker compose --env-file .env.dev -f docker-compose.dev.yml up -d
+#
+# Full application in Docker Desktop (Api + Worker + Gateway containers):
+#   docker compose --env-file .env.dev -f docker-compose.dev.yml --profile app up -d --build
+#
 # Data ports are published on 127.0.0.1 only, on the non-default host ports
-# that are free on Arlex's PC (PostgreSQL 15432, RabbitMQ 25672/25673, Redis 16379).
+# that are free on Arlex's PC (PostgreSQL 15432, RabbitMQ 25672/25673,
+# Redis 16379). The Gateway is the only app port published, also on
+# 127.0.0.1 only (5090, the WireGuard tunnel destination; never 0.0.0.0).
+# The Api publishes no port: it is reachable only through the Gateway on
+# the internal network. See docs/wireguard-dev-tunnel.md.
 name: eleos-hope-dev
 
 services:
@@ -25,10 +35,123 @@ services:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:-eleoshope}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:-change-me}
     ports: ["127.0.0.1:25672:5672", "127.0.0.1:25673:15672"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
 
   redis:
     image: redis:7-alpine
     ports: ["127.0.0.1:16379:6379"]
+
+  # --- Application containers (profile "app") -------------------------------
+  # Static addresses on the compose network so the Api can trust
+  # X-Forwarded-* only from the Gateway container (Security:KnownProxies).
+  api:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        PROJECT: src/EleosHope.Api/EleosHope.Api.csproj
+        ASSEMBLY: EleosHope.Api
+    image: eleos-hope-api:dev
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      DOTNET_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ASPNETCORE_URLS: http://+:5080
+      ConnectionStrings__EleosHope: Host=postgres;Port=5432;Database=${POSTGRES_DB:-eleoshope};Username=${POSTGRES_USER:-eleoshope};Password=${POSTGRES_PASSWORD:-change-me}
+      Auth__BootstrapAdminEmail: ${AUTH_BOOTSTRAP_ADMIN_EMAIL:-admin@eleoshope.local}
+      Auth__BootstrapAdminPassword: ${AUTH_BOOTSTRAP_ADMIN_PASSWORD:-change-me-admin}
+      # Public identity of the authorization server / MCP resource. Local
+      # defaults go through the Gateway; with the tunnel set these in
+      # .env.dev to https://auth.eleoshope.org/ and
+      # https://mcp.eleoshope.org/mcp (see docs/wireguard-dev-tunnel.md).
+      Auth__Issuer: ${AUTH_ISSUER:-http://localhost:5090/}
+      Auth__Resource: ${AUTH_RESOURCE:-http://localhost:5090/mcp}
+      Security__KnownProxies__0: 172.31.77.10
+    # No published port: only the Gateway reaches the Api.
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      default:
+        ipv4_address: 172.31.77.11
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/5080'"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  worker:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        PROJECT: src/EleosHope.Worker/EleosHope.Worker.csproj
+        ASSEMBLY: EleosHope.Worker
+    image: eleos-hope-worker:dev
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      # The generic host reads DOTNET_ENVIRONMENT; without Development
+      # Wolverine assumes Production and demands pre-generated code.
+      DOTNET_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ConnectionStrings__EleosHope: Host=postgres;Port=5432;Database=${POSTGRES_DB:-eleoshope};Username=${POSTGRES_USER:-eleoshope};Password=${POSTGRES_PASSWORD:-change-me}
+      # RabbitMQ credentials travel inside a URI: keep them alphanumeric in
+      # .env.dev or URL-encode special characters (@, #, /, ...).
+      ConnectionStrings__RabbitMq: amqp://${RABBITMQ_DEFAULT_USER:-eleoshope}:${RABBITMQ_DEFAULT_PASS:-change-me}@rabbitmq:5672
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  gateway:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        PROJECT: src/EleosHope.Gateway/EleosHope.Gateway.csproj
+        ASSEMBLY: EleosHope.Gateway
+    image: eleos-hope-gateway:dev
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      DOTNET_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ASPNETCORE_URLS: http://+:5090
+      # YARP cluster destination: the Api container, not localhost.
+      ReverseProxy__Clusters__eleos-api__Destinations__primary__Address: http://api:5080/
+      # Trust X-Forwarded-* from the VM proxy arriving over the tunnel
+      # (10.77.0.1) and from the Docker host bridge for local checks.
+      Security__KnownProxies__0: 10.77.0.1
+      Security__KnownProxies__1: 172.31.77.1
+      Security__KnownProxies__2: 127.0.0.1
+    # The only published app port, loopback only. With the WireGuard
+    # tunnel up, add docker-compose.tunnel.yml so the VM proxy can also
+    # reach it on the tunnel interface 10.77.0.2 (still never 0.0.0.0).
+    ports: ["127.0.0.1:5090:5090"]
+    depends_on:
+      api:
+        condition: service_started
+    networks:
+      default:
+        ipv4_address: 172.31.77.10
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/5090'"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+networks:
+  default:
+    ipam:
+      config:
+        # Fixed subnet for the static Gateway/Api addresses above. If it
+        # collides with another local network, change it here and in the
+        # ipv4_address / KnownProxies values together.
+        - subnet: 172.31.77.0/24
 
 volumes:
   postgres-data:

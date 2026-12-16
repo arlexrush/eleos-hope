@@ -8,25 +8,67 @@ Agente del monitor
   -> https://auth.eleoshope.org       (OAuth/OpenIddict; DNS en Cloudflare, modo DNS only)
   -> proxy inverso en la VM Hetzner    (TLS Let's Encrypt, SNI por nombre)
   -> túnel WireGuard 10.77.0.0/24
-  -> PC local 10.77.0.2:5090           (EleosHope.Gateway en develop, frente al Api local)
+  -> PC local 10.77.0.2:5090           (EleosHope.Gateway, frente al Api local)
 ```
 
 Solo se expone el Gateway local; el Api no recibe tráfico directo de internet. PostgreSQL, RabbitMQ y Redis quedan en local y el Docker Compose solo publica sus puertos en 127.0.0.1. El entorno expuesto lleva autenticación igual que producción. Si el PC está apagado o el túnel cae, Eleos no responde: es desarrollo, no producción.
 
-## Direcciones del túnel
+## Qué hace Arlex y qué ya está preparado
 
-- VM Hetzner: `10.77.0.1/24`, escucha UDP 51820.
-- PC local: `10.77.0.2/32`, inicia la conexión saliente, `PersistentKeepalive = 25`.
+Pasos que dependen de Arlex:
 
-## Claves
+1. Comprar `eleoshope.org` en Cloudflare y crear los DNS (abajo).
+2. Acceso SSH a la VM Hetzner: instalar WireGuard y Caddy, pegar las configuraciones de esta guía y abrir el firewall.
+3. Generar las claves WireGuard en cada máquina (las privadas nunca salen de su máquina ni entran al repo) e intercambiar solo las públicas.
+4. Activar el túnel en el cliente WireGuard de Windows cuando quiera exponer el entorno local.
 
-Generar en cada extremo; las privadas nunca salen de su máquina ni entran al repo.
+Ya preparado en el repo:
+
+- Contenedores de aplicación en `docker-compose.dev.yml`, perfil `app`: Api y Worker sin puertos publicados, Gateway publicado solo en `127.0.0.1:5090` (nunca `0.0.0.0`), destino YARP configurable por entorno (`http://api:5080/` en contenedor).
+- `docker-compose.tunnel.yml`: publica además el Gateway en la interfaz del túnel `10.77.0.2:5090` mientras el túnel está activo.
+- `arrancar-gateway-eleos.ps1`: Gateway sin contenedor, leyendo `.env.dev`.
+- `docs/Caddyfile.eleos-tunnel.example`: proxy inverso de la VM listo para copiar.
+- Variables `AUTH_ISSUER` / `AUTH_RESOURCE` en `.env.dev` para que OAuth/MCP se anuncien con el dominio público.
+
+## Paso 0: Gateway en local (contenedor o script)
+
+Con Docker Desktop, aplicación completa en contenedores:
+
+```powershell
+docker compose --env-file .env.dev -f docker-compose.dev.yml --profile app up -d --build
+```
+
+Esto levanta postgres/rabbitmq/redis y además api, worker y gateway. El Gateway queda en `http://localhost:5090` (`/health`, `/unirse`); el Api no publica puerto y solo se alcanza a través del Gateway. Sin `--profile app` el compose sigue levantando solo los datos, como hasta ahora, y Api/Worker corren con sus scripts.
+
+Alternativa sin contenedor para el Gateway (con el Api ya corriendo por su script):
+
+```powershell
+.\arrancar-gateway-eleos.ps1
+```
+
+No uses contenedor y script a la vez: comparten el puerto 5090.
+
+## Paso 1: dominio y DNS (Arlex, en Cloudflare)
+
+1. Comprar `eleoshope.org` y activar la renovación automática.
+2. Registros A apuntando a la IP pública de la VM Hetzner:
+   - `mcp` en **DNS only** (nube gris): el proxy de Cloudflare no debe tocar el streaming MCP.
+   - `auth` en **DNS only** (nube gris): OAuth directo a la VM.
+   - `sala`, `www` y `@` según se active cada superficie.
+
+## Paso 2: claves WireGuard (cada máquina la suya)
+
+En la VM (Linux) y en el PC (cliente WireGuard de Windows, «Añadir túnel vacío» genera el par): generar el par en cada extremo e intercambiar solo las claves públicas.
 
 ```bash
 wg genkey | tee private.key | wg pubkey > public.key
 ```
 
-## VM: /etc/wireguard/wg-eleos.conf
+Direcciones del túnel: VM `10.77.0.1/24` escuchando UDP 51820; PC `10.77.0.2/32` iniciando la conexión saliente con `PersistentKeepalive = 25`.
+
+## Paso 3: VM — WireGuard, firewall y Caddy (Arlex, por SSH)
+
+`/etc/wireguard/wg-eleos.conf`:
 
 ```ini
 [Interface]
@@ -40,9 +82,17 @@ PublicKey = <clave pública del PC>
 AllowedIPs = 10.77.0.2/32
 ```
 
-Firewall de la VM: permitir UDP 51820 entrante. No hace falta NAT ni reenvío IP: el proxy inverso termina la conexión y origina otra hacia `10.77.0.2`.
+```bash
+sudo systemctl enable --now wg-quick@wg-eleos
+```
 
-## PC local (Windows, cliente WireGuard)
+Firewall de la VM: permitir entrantes 80/443 (Caddy/Let's Encrypt), SSH y UDP 51820 (WireGuard). Nada más: PostgreSQL, RabbitMQ y Redis nunca se exponen. No hace falta NAT ni reenvío IP: el proxy inverso termina la conexión pública y origina otra hacia `10.77.0.2`.
+
+Proxy inverso: copiar `docs/Caddyfile.eleos-tunnel.example` a la VM fusionándolo con lo que ya sirva Kynakee y recargar Caddy. Ambos nombres llegan al mismo Gateway local: el Gateway distingue por host y solo en `auth.eleoshope.org` enruta `/.well-known`, `/connect` y `/account` hacia el Api. `flush_interval -1` evita que el proxy retenga el streaming SSE del transporte Streamable HTTP de MCP (con Nginx, el equivalente es `proxy_buffering off;` en la ruta del MCP).
+
+## Paso 4: PC — túnel y aplicación
+
+Cliente WireGuard de Windows:
 
 ```ini
 [Interface]
@@ -58,19 +108,27 @@ PersistentKeepalive = 25
 
 `AllowedIPs` limitado a la VM: el túnel no captura el resto del tráfico del PC.
 
-## Proxy inverso en la VM (ejemplo Caddy)
+Con el túnel activo, en `.env.dev` descomentar la identidad pública y levantar la aplicación incluyendo el override del túnel:
 
-```caddyfile
-mcp.eleoshope.org, auth.eleoshope.org {
-    reverse_proxy 10.77.0.2:5090 {
-        flush_interval -1
-    }
-}
+```ini
+AUTH_ISSUER=https://auth.eleoshope.org/
+AUTH_RESOURCE=https://mcp.eleoshope.org/mcp
 ```
 
-Ambos nombres llegan al mismo Gateway local: el Gateway distingue por host y solo en `auth.eleoshope.org` enruta `/.well-known`, `/connect` y `/account` hacia el Api. Registros DNS en Cloudflare, todos apuntando a la IP de la VM: `mcp` y `auth` en DNS only (nube gris); `sala`, `www` y `@` según se active cada superficie.
+```powershell
+docker compose --env-file .env.dev -f docker-compose.dev.yml -f docker-compose.tunnel.yml --profile app up -d --build
+```
 
-`flush_interval -1` evita que el proxy retenga el streaming SSE del transporte Streamable HTTP de MCP. Con Nginx, el equivalente es `proxy_buffering off;` en la ruta del MCP.
+El override publica el Gateway también en `10.77.0.2:5090`, que es donde apunta Caddy. Sin túnel activo ese bind falla: en ese caso levanta sin el override (solo `127.0.0.1:5090`).
+
+## Paso 5: verificación final
+
+1. `https://mcp.eleoshope.org/.well-known/oauth-protected-resource` responde el JSON de descubrimiento con `https://auth.eleoshope.org/` como servidor de autorización.
+2. `https://mcp.eleoshope.org/unirse` muestra la página gráfica de incorporación.
+3. Desde Muse (u otro agente), pegar el mensaje de `/unirse`: el agente descubre OAuth, registra su cliente dinámicamente, la persona se registra como voluntaria activa al instante y la consola embebida opera contra el servidor real.
+4. En el PC, el Worker registra el evento del primer caso de prueba; en la VM, Caddy no muestra errores de conexión al túnel.
+
+Si algo falla, aislar por capas: DNS resuelve a la VM → Caddy sirve TLS → `ping 10.77.0.2` desde la VM → `http://10.77.0.2:5090/health` desde la VM → `http://localhost:5090/health` en el PC → logs de gateway/api con `docker compose ... logs -f gateway api`.
 
 ## Paso a producción
 

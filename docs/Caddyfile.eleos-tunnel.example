@@ -1,0 +1,16 @@
+# Eleos Hope - ejemplo de proxy inverso en la VM Hetzner para el túnel
+# WireGuard de desarrollo. Copiar a la VM (p. ej. /etc/caddy/Caddyfile,
+# fusionando con lo que ya sirva Kynakee) y recargar Caddy.
+#
+# Caddy obtiene y renueva solo los certificados Let's Encrypt de ambos
+# nombres (DNS en Cloudflare en modo DNS only, apuntando a la VM) y
+# reenvía por el túnel al Gateway del PC local (10.77.0.2:5090).
+# flush_interval -1 evita retener el streaming SSE del MCP.
+# Nada de Eleos se despliega en la VM: solo esta fachada TLS.
+
+mcp.eleoshope.org, auth.eleoshope.org {
+	reverse_proxy 10.77.0.2:5090 {
+		flush_interval -1
+		header_up X-Forwarded-Proto {scheme}
+	}
+}
