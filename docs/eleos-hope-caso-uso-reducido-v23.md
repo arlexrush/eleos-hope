@@ -409,6 +409,26 @@ Flujo aprobado por Arlex el 2026-12-16, tras el primer end-to-end local:
    completados sin respuesta real del servidor Eleos; si no es
    alcanzable, decirlo claramente, quedarse en modo borrador local
    etiquetado como borrador y no inventar client_id, tokens ni avisos.
+   **Norma de diseño** (decisión de Arlex, 2026-12-16: le gustaron los
+   colores y la UI/UX de la consola de Gemini y debe ser la norma para
+   el resto de agentes personales y chats; los monitores usarán
+   esencialmente un teléfono inteligente): paleta exacta —cabecera azul
+   petróleo `#0f3542`, acento verde azulado `#1f6f5c`, fondo crema
+   cálido `#f7f3ea`, tarjetas blancas `#ffffff`, texto `#17323c`,
+   secundario `#52676f`, acento suave `#e3efe9`, bordes `#e4ded0`—;
+   cabecera oscura con marca, lema «misericordia que se mueve» e
+   insignias de estado real; tarjetas blancas redondeadas con sombra
+   suave; protocolo de dignidad en tarjeta oscura; guía paso a paso
+   numerada con progreso real; tipografía del sistema legible (base
+   17px); responsive mobile-first —una columna en el teléfono, botones
+   a ancho completo con mínimo 48px de alto, sin scroll horizontal; en
+   escritorio ancho máximo centrado y dos columnas donde encaje—;
+   accesible (contraste, foco visible, etiquetas, objetivos táctiles
+   grandes). La norma vive en la especificación canónica
+   `GET /unirse/consola` (v1.1) y se aplica igual a las páginas del Api
+   que ve la persona: `/unirse`, raíz, login, registro de solicitante y
+   consentimiento OAuth, con CSS en línea compartido y sin dependencias
+   externas.
 3. **Conexión del agente**: registro dinámico de clientes OAuth (RFC 7591,
    ya implementado) + autorización con consentimiento explícito. En Muse no
    hay campo para pegar URL MCP ni enlace con prompt precargado documentado:

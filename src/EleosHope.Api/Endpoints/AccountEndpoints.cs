@@ -228,22 +228,24 @@ public static class AccountEndpoints
     {
         var safeReturn = System.Net.WebUtility.HtmlEncode(ReturnUrlPolicy.Sanitize(returnUrl));
         var tokens = antiforgery.GetAndStoreTokens(context);
-        var html = $"""
-            <!DOCTYPE html>
-            <html lang="es"><head><meta charset="utf-8"><title>Eleos Hope</title></head>
-            <body>
-              <h1>Entrar en Eleos Hope</h1>
+        var body = $"""
+            <section class="card">
+              <h2>Entrar en Eleos Hope</h2>
               <form method="post" action="/account/login">
                 <input type="hidden" name="__RequestVerificationToken" value="{tokens.RequestToken}" />
                 <input type="hidden" name="returnUrl" value="{safeReturn}" />
-                <label>Correo <input type="email" name="email" required /></label>
-                <label>Contraseña <input type="password" name="password" required /></label>
-                <button type="submit">Entrar</button>
+                <label for="email">Correo</label>
+                <input id="email" type="email" name="email" required autocomplete="email" />
+                <label for="password">Contraseña</label>
+                <input id="password" type="password" name="password" required autocomplete="current-password" />
+                <div class="actions"><button type="submit">Entrar</button></div>
               </form>
-              <p>¿Aún no tienes cuenta? <a href="/account/join?returnUrl={safeReturn}">Unirme a Eleos Hope</a></p>
-            </body></html>
+              <p class="small muted">¿Aún no tienes cuenta?
+              <a href="/account/join?returnUrl={safeReturn}">Unirme a Eleos Hope</a></p>
+            </section>
             """;
-        return Results.Content(html, "text/html; charset=utf-8");
+        return Results.Content(
+            PageShell.Wrap("Entrar", body), "text/html; charset=utf-8");
     }
 
     private static async Task<IResult> LoginAsync(

@@ -55,4 +55,35 @@ public sealed class OnboardingPromptTests
         Assert.Contains("create_case", spec);
         Assert.Contains("112", spec);
     }
+
+    [Fact]
+    public void ConsoleSpec_CarriesDesignNorm()
+    {
+        var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
+
+        Assert.Equal("1.1", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Contains("Diseño (norma obligatoria)", spec);
+        Assert.Contains("#0f3542", spec);
+        Assert.Contains("#1f6f5c", spec);
+        Assert.Contains("#f7f3ea", spec);
+        Assert.Contains("mobile-first", spec);
+        Assert.Contains("48px", spec);
+        Assert.Contains("sin", spec);
+        Assert.Contains("scroll horizontal", spec);
+    }
+
+    [Fact]
+    public void PageShell_IsResponsiveWithEleosIdentity()
+    {
+        var html = PageShell.Wrap("Únete", "<p>Hola</p>");
+
+        Assert.Contains("width=device-width, initial-scale=1", html);
+        Assert.Contains(PageShell.Petrol, html);
+        Assert.Contains(PageShell.Accent, html);
+        Assert.Contains(PageShell.Cream, html);
+        Assert.Contains("Eleos Hope", html);
+        Assert.Contains("Misericordia que se mueve", html);
+        Assert.Contains("min-height:52px", html);
+        Assert.Contains("@media (min-width:44rem)", html);
+    }
 }
