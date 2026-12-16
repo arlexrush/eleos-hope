@@ -25,6 +25,9 @@ public static class PageShell
     public const string Muted = "#52676f";
     public const string AccentSoft = "#e3efe9";
     public const string Border = "#e4ded0";
+    /// <summary>Cheerful warm accents for hero art, icons and highlights.</summary>
+    public const string Sun = "#f2b544";
+    public const string Coral = "#e8836b";
 
     private const string Css = """
         *{box-sizing:border-box}
@@ -80,6 +83,59 @@ public static class PageShell
         .notice.warn{background:#fdf0d8}
         footer{max-width:64rem;margin:0 auto;padding:0 1rem 2rem;color:#52676f;
           font-size:.9rem}
+
+        .hero{text-align:center;padding:1.2rem 1rem .4rem}
+        .hero h2{font-size:1.7rem;line-height:1.2;margin:.4rem 0 .3rem}
+        .hero p{color:#52676f;margin:.2rem 0 0}
+        .hero-art{max-width:22rem;width:100%;height:auto;margin:0 auto;display:block}
+        .flow{display:flex;align-items:flex-start;justify-content:center;gap:.4rem;
+          margin:1rem 0 .2rem;text-align:center}
+        .flow .step{flex:1;max-width:8rem;font-size:.92rem;font-weight:600}
+        .flow .arrow{align-self:center;color:#e8836b;font-size:1.3rem;font-weight:700}
+        .icon{width:3.2rem;height:3.2rem;margin:0 auto .35rem;border-radius:50%;
+          background:#e3efe9;display:flex;align-items:center;justify-content:center}
+        .icon svg{width:1.7rem;height:1.7rem;stroke:#1f6f5c;fill:none;
+          stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+        .icon.sun{background:#fdf0d8}.icon.sun svg{stroke:#b97a10}
+        .icon.coral{background:#fbe7e0}.icon.coral svg{stroke:#c2502f}
+        .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(6.2rem,1fr));
+          gap:.7rem;margin:1rem 0}
+        .tile{background:#fff;border:1px solid #e4ded0;border-radius:1rem;
+          box-shadow:0 2px 10px rgba(15,53,66,.08);padding:.9rem .5rem;
+          text-align:center;font-size:.92rem}
+        .tile strong{display:block;font-size:1rem;margin-bottom:.15rem}
+        .tile span{color:#52676f}
+        .btn-icon{font-size:1.25rem;line-height:1}
+        details.tech{margin-top:1rem;color:#52676f;font-size:.9rem}
+        details.tech summary{cursor:pointer;min-height:48px;display:flex;
+          align-items:center;font-weight:600}
+        .page-icon{text-align:center;margin:.2rem 0}
+        .center{text-align:center}
+
+        @keyframes rise{from{opacity:0;transform:translateY(10px)}
+          to{opacity:1;transform:none}}
+        @keyframes flowGlow{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(242,181,68,0)}
+          12%{transform:scale(1.12);box-shadow:0 0 0 8px rgba(242,181,68,.35)}
+          30%{transform:scale(1);box-shadow:0 0 0 0 rgba(242,181,68,0)}}
+        @keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+        @keyframes heartbeat{0%,100%{transform:scale(1)}12%{transform:scale(1.12)}
+          24%{transform:scale(1)}}
+        .hero,.card,.tile{animation:rise .55s ease-out both}
+        .tiles .tile:nth-child(2){animation-delay:.07s}
+        .tiles .tile:nth-child(3){animation-delay:.14s}
+        .tiles .tile:nth-child(4){animation-delay:.21s}
+        .tiles .tile:nth-child(5){animation-delay:.28s}
+        .flow .step .icon{animation:flowGlow 3.6s ease-in-out infinite}
+        .flow .step:nth-child(3) .icon{animation-delay:1.2s}
+        .flow .step:nth-child(5) .icon{animation-delay:2.4s}
+        .anim-sun{transform-origin:268px 38px;animation:breathe 4s ease-in-out infinite}
+        .anim-heart{transform-origin:158px 78px;animation:heartbeat 2.4s ease-in-out infinite}
+        button,.btn{transition:transform .15s ease,filter .15s ease}
+        button:active,.btn:active{transform:scale(.97);filter:brightness(1.08)}
+        .notice{animation:rise .35s ease-out both}
+        @media (prefers-reduced-motion:reduce){
+          *,*::before,*::after{animation:none!important;transition:none!important}
+        }
         @media (min-width:44rem){
           .grid.two{grid-template-columns:1fr 1fr}
           .actions{grid-template-columns:1fr 1fr}

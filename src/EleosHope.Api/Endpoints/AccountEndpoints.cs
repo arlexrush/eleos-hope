@@ -230,7 +230,8 @@ public static class AccountEndpoints
         var tokens = antiforgery.GetAndStoreTokens(context);
         var body = $"""
             <section class="card">
-              <h2>Entrar en Eleos Hope</h2>
+              <div class="page-icon"><div class="icon sun"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="14" r="4.5"/><path d="M11.5 10.5L20 2M16 6l3 3M13.5 8.5l2 2"/></svg></div></div>
+              <h2 class="center">Entrar en Eleos Hope</h2>
               <form method="post" action="/account/login">
                 <input type="hidden" name="__RequestVerificationToken" value="{tokens.RequestToken}" />
                 <input type="hidden" name="returnUrl" value="{safeReturn}" />

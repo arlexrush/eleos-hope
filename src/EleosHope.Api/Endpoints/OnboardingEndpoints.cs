@@ -47,7 +47,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "1.1";
+    public const string ConsoleSpecVersion = "1.2";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -91,6 +91,15 @@ public static class OnboardingEndpoints
         var baseUrl = issuer.TrimEnd('/');
         return $$"""
             # Consola Eleos Hope — especificación del artefacto (v{{ConsoleSpecVersion}})
+
+            **La consola de referencia es la construida por Gemini**
+            (decisión de Arlex, 2026-12-16: «La consola de Gemini debe ser
+            la norma para los agentes y chats»). Todo agente personal o
+            chat que construya esta consola debe reproducirla —su
+            estructura, secciones, guía paso a paso, protocolo de
+            dignidad, colores y UI/UX responsive mobile-first—, no
+            inventar otra. Esta especificación describe esa consola de
+            referencia; síguela tal cual.
 
             Eres el agente personal de una persona que se une a Eleos Hope,
             red de cuidado en Valencia. Construye esta consola una vez en su
@@ -142,28 +151,111 @@ public static class OnboardingEndpoints
             ## Diseño (norma obligatoria)
             Toda consola, sea cual sea el agente o chat que la construya,
             usa la misma identidad visual, pensada primero para el
-            teléfono inteligente del monitor:
+            teléfono inteligente del monitor. Principio rector (Arlex,
+            2026-12-16): **gráfico antes que texto**. Es un flujo corto y
+            alegre: iconos e imágenes mandan, el texto acompaña en frases
+            cortas. La persona debe entender cada pantalla de un vistazo
+            y saber qué tocar sin leer párrafos.
+
+            ### Principios UI/UX
+            - Gráfico antes que texto: cada sección se abre con un icono
+              o ilustración; máximo una frase corta de explicación.
+            - Una acción principal por pantalla o tarjeta, con botón
+              grande; lo secundario va discreto, nunca compitiendo.
+            - Iconografía consistente: iconos de línea redondeados en
+              círculos de acento suave, mismo estilo en toda la consola.
+            - Estados visuales claros: insignias de color para conectado,
+              pendiente, de servicio o borrador local; nunca un estado
+              que el servidor no haya confirmado (regla anti-simulación).
+            - Alegría sobria y digna: colores cálidos y tono esperanzador,
+              sin frivolidad ante el sufrimiento ni imágenes de personas
+              vulnerables.
+            - Progreso visible: guía paso a paso con pasos completados
+              solo cuando el servidor lo confirme.
+
+            ### Sistema visual
             - Paleta exacta: cabecera azul petróleo `#0f3542`, acento
               verde azulado `#1f6f5c`, fondo crema cálido `#f7f3ea`,
               tarjetas blancas `#ffffff`, texto `#17323c`, texto
               secundario `#52676f`, acento suave `#e3efe9`, bordes
-              `#e4ded0`.
+              `#e4ded0`; acentos alegres cálidos solo para ilustración,
+              iconos y destacados: sol `#f2b544` y coral `#e8836b`.
             - Cabecera oscura con la marca Eleos Hope, el lema
               «misericordia que se mueve» y una insignia de estado real
               (conectado/desconectado, ubicación activada/pausada).
-            - Tarjetas blancas redondeadas con sombra suave sobre el
-              fondo crema; el protocolo de dignidad va en tarjeta
-              oscura `#0f3542` con texto claro.
-            - Guía paso a paso numerada y visible, con el progreso real
-              (sin marcar pasos sin respuesta del servidor).
-            - Tipografía del sistema, legible (base 17px), sin fuentes
-              externas.
-            - Responsive mobile-first: una columna en el teléfono,
-              botones a ancho completo con mínimo 48px de alto, sin
+            - Tarjetas blancas redondeadas (radio 16px) con sombra suave
+              sobre el fondo crema; el protocolo de dignidad va en
+              tarjeta oscura `#0f3542` con texto claro.
+            - Espaciado generoso y constante (múltiplos de 8px); nada
+              pegado a los bordes en el teléfono.
+            - Tipografía del sistema, sin fuentes externas: base 17px,
+              titulares cortos y grandes, texto secundario nunca menor
+              de 14px.
+            - Botones de acción a ancho completo, mínimo 52px de alto,
+              con icono y verbo corto («Reportar», «Estoy de servicio»).
+            - Ilustraciones SVG en línea, sin dependencias externas:
+              comunidad, casas, manos, corazón, sol; tonos de la paleta.
+
+            ### Patrones por tarea
+            - **Registro**: icono de persona, 3 campos como máximo por
+              pantalla, botón único «Enviar solicitud»; al terminar,
+              insignia «Pendiente de aprobación» y una frase de qué sigue.
+            - **Autenticación**: icono de llave; la consola enlaza a la
+              página segura de Eleos y muestra el estado real de la
+              conexión; la contraseña nunca se pide en la consola.
+            - **Reporte**: icono de aviso, mapa o zona amplia (nunca
+              portal exacto en vista pública), necesidades como fichas
+              seleccionables con icono, urgencia en 3 niveles con color,
+              recursos ya presentes en el lugar y botón «Enviar reporte».
+            - **Recursos**: fichas con icono por tipo (comida, manta,
+              ducha, transporte, tiempo), horario y radio en lenguaje
+              llano, interruptor disponible/pausado por recurso.
+            - **Georreferencia**: icono de ubicación, interruptor grande
+              «Estoy de servicio» con consentimiento explícito; al
+              activarlo, una frase clara de quién ve la posición exacta
+              (solo el coordinador) y cómo pausarla en un toque.
+
+            ### Microcopys (cortos, cálidos, sin tecnicismos)
+            - «Pega el mensaje en tu agente y envíalo.»
+            - «Solicitud recibida. Un coordinador la revisará.»
+            - «Sin conexión con Eleos: esto es un borrador local.»
+            - «Tu ubicación solo la ve el coordinador, y solo de servicio.»
+            - «Gracias por cuidar.»
+
+            ### Accesibilidad y responsive
+            - Mobile-first: una columna en el teléfono, sin
               scroll horizontal; en escritorio, ancho máximo centrado y
               dos columnas donde encaje.
-            - Accesible: contraste suficiente, foco visible, etiquetas
-              en los campos y objetivos táctiles grandes.
+            - Objetivos táctiles mínimos de 48px, foco visible, contraste
+              suficiente (texto sobre crema y sobre petróleo), etiquetas
+              en los campos y texto alternativo en ilustraciones.
+            - Funciona con conexión pobre: nada de imágenes pesadas ni
+              dependencias externas; el estado guardado se etiqueta como
+              borrador hasta sincronizar.
+
+            ### Movimiento y animación (norma)
+            Animaciones suaves y con propósito: mantener la atención en
+            el flujo y hacer la experiencia fácil y resumida, nunca
+            decorar por decorar ni distraer de la acción principal.
+            - Qué animar: el flujo escanea → agente → cuida se ilumina en
+              secuencia; la ilustración respira con movimiento sutil
+              (sol, corazón); las tarjetas aparecen al entrar con una
+              subida breve y escalonada; los botones responden al toque.
+            - Duraciones suaves: 200–600ms para entradas y respuestas
+              táctiles; ciclos ambientales lentos (3s o más) y discretos.
+              Solo `transform` y `opacity`: sin coste en el teléfono.
+            - Una sola cosa se mueve a la vez en cada pantalla; nada
+              parpadea, salta ni compite con el botón principal.
+            - `prefers-reduced-motion` es obligatorio: con esa
+              preferencia, sin animaciones; todo el contenido y los
+              estados se entienden igual en estático.
+            - Estados de carga y conexión animados pero honestos: un
+              indicador puede girar mientras se espera respuesta real
+              del servidor, pero nunca simula progreso, porcentaje ni
+              conexión; si el servidor no responde, la animación para y
+              se muestra el estado real (borrador local, sin conexión).
+            - Sin dependencias externas: CSS en línea, sin librerías de
+              animación ni vídeos.
 
             ## Herramientas MCP
             `create_case`, `add_observation`, `get_case_status`,
@@ -201,74 +293,78 @@ public static class OnboardingEndpoints
         var prompt = WebUtility.HtmlEncode(promptText);
         var (chatGpt, claude) = BuildAgentLinks(promptText);
         var body = $$"""
-            <div class="grid two">
-              <section class="card">
-                <h2>Únete desde tu agente personal</h2>
-                <p>Eleos Hope es una red de cuidado en Valencia: personas e
-                iglesias que detectan situaciones de necesidad —una persona
-                durmiendo en la calle, una persona mayor sola— y movilizan
-                ayuda real sin exponer a nadie.</p>
-                <p>Recomendamos <strong>Muse</strong> o <strong>Gemini</strong>.
-                Un toque copia el mensaje y abre tu agente: pega el mensaje
-                copiado y envíalo. Tu agente construirá tu consola de Eleos
-                —una sola vez, reutilizable— y te guiará paso a paso.</p>
-                <div class="actions">
-                  <button type="button" onclick="joinAgent('https://muse.ai')">Unirme con Muse</button>
-                  <button type="button" class="secondary" onclick="joinAgent('https://gemini.google.com')">Unirme con Gemini</button>
-                </div>
-                <p id="copied" class="notice" hidden>Mensaje copiado: pega el
-                mensaje copiado en tu agente y envíalo.</p>
-                <label for="prompt">Mensaje para tu agente</label>
-                <textarea id="prompt" rows="6" readonly>{{prompt}}</textarea>
-                <p class="small muted">¿Usas otro agente?
-                  <a href="{{chatGpt}}">ChatGPT</a> ·
-                  <a href="{{claude}}">Claude</a>
-                  (se abren con el mensaje ya preparado)</p>
-              </section>
-              <section class="card">
-                <h2>Tu guía paso a paso</h2>
-                <ol class="steps">
-                  <li><span class="n">1</span><span><strong>Conecta tu agente.</strong>
-                  Él iniciará la conexión y te llevará a la página segura de
-                  Eleos para crear tu cuenta y autorizar el acceso. Tu
-                  contraseña nunca pasa por el chat.</span></li>
-                  <li><span class="n">2</span><span><strong>Espera la aprobación.</strong>
-                  Un coordinador revisará tu solicitud y activará tu rol de
-                  monitor o proveedor. Hasta entonces tu cuenta existe, pero
-                  sin permisos operativos.</span></li>
-                  <li><span class="n">3</span><span><strong>Cuida.</strong>
-                  Reporta situaciones sin exponer a nadie, publica lo que
-                  puedes aportar y acompaña hasta que la ayuda llegue.</span></li>
-                </ol>
-                <p>Ser monitor es ver, avisar y acompañar. Ser proveedor es
-                poner a disposición lo que tienes: tiempo, comida, una manta,
-                una ducha, transporte. Toda persona tiene algo que dar.</p>
-                <p><a class="btn ghost" href="/account/join">Crear mi cuenta de solicitante</a></p>
-              </section>
-              <section class="card dark">
-                <h2>Protocolo de dignidad</h2>
-                <p><strong>Cero exposición:</strong> nunca fotos, nombres ni
-                ubicación exacta de personas en situación vulnerable; se
-                reporta la situación, no la identidad.</p>
-                <p><strong>Ayuda sin condiciones:</strong> nunca se condiciona
-                a asistir a culto, orar o escuchar un mensaje religioso.</p>
-                <p><strong>Consentimiento revocable:</strong> tu ubicación solo
-                se comparte si la activas, y puedes pausarla en un toque.</p>
-              </section>
-              <section class="card">
-                <h2>¿Tu agente acepta pegar la URL del conector?</h2>
-                <p>Servidor MCP: <code>{{resource}}</code></p>
-                <p>Autorización OAuth: <code>{{issuer}}</code></p>
-                <p class="small muted">La consola que construya tu agente sigue
-                la especificación canónica de Eleos, igual en Muse, Gemini o
-                cualquier otro chat.</p>
-              </section>
+            <section class="hero">
+              <svg class="hero-art" viewBox="0 0 320 170" role="img"
+                   aria-label="Vecinas y vecinos cuidándose en su barrio">
+                <circle class="anim-sun" cx="268" cy="38" r="24" fill="#f2b544"/>
+                <path d="M0 150 Q80 118 160 140 T320 132 V170 H0 Z" fill="#e3efe9"/>
+                <path d="M28 140 V96 l34-24 34 24 v44 Z" fill="#ffffff" stroke="#e4ded0"/>
+                <path d="M20 98 L62 68 L104 98" fill="none" stroke="#e8836b" stroke-width="7" stroke-linecap="round"/>
+                <rect x="52" y="112" width="20" height="28" rx="3" fill="#1f6f5c"/>
+                <path d="M216 140 V104 l28-20 28 20 v36 Z" fill="#ffffff" stroke="#e4ded0"/>
+                <path d="M210 106 L244 80 L278 106" fill="none" stroke="#0f3542" stroke-width="7" stroke-linecap="round"/>
+                <rect x="235" y="116" width="17" height="24" rx="3" fill="#f2b544"/>
+                <circle cx="128" cy="104" r="11" fill="#e8836b"/>
+                <path d="M112 142 q2-24 16-24 t16 24 Z" fill="#1f6f5c"/>
+                <circle cx="188" cy="104" r="11" fill="#f2b544"/>
+                <path d="M172 142 q2-24 16-24 t16 24 Z" fill="#0f3542"/>
+                <path class="anim-heart" d="M158 88c-9-7-14-11.5-14-17 0-4 3-6.5 6.5-6.5 3 0 5.7 1.7 7.5 4.3 1.8-2.6 4.5-4.3 7.5-4.3C169 64.5 172 67 172 71c0 5.5-5 10-14 17z" fill="#e8836b"/>
+              </svg>
+              <h2>Cuida a tu barrio,<br>desde tu agente</h2>
+              <p>Detecta, avisa y acompaña. Sin exponer a nadie.</p>
+              <div class="flow" aria-label="Cómo funciona">
+                <div class="step"><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM21 14v.01M14 21v.01M18 18h3v3h-3z"/></svg></div>Escaneas</div>
+                <div class="arrow" aria-hidden="true">&#8594;</div>
+                <div class="step"><div class="icon sun"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg></div>Tu agente te guía</div>
+                <div class="arrow" aria-hidden="true">&#8594;</div>
+                <div class="step"><div class="icon coral"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C7 16.5 3.5 13.3 3.5 9.6 3.5 7 5.5 5 8 5c1.7 0 3.2.9 4 2.3C12.8 5.9 14.3 5 16 5c2.5 0 4.5 2 4.5 4.6 0 3.7-3.5 6.9-8.5 10.9z"/></svg></div>Cuidas</div>
+              </div>
+            </section>
+            <section class="card">
+              <div class="actions">
+                <button type="button" onclick="joinAgent('https://muse.ai')">
+                  <span class="btn-icon" aria-hidden="true">&#10084;</span> Unirme con Muse</button>
+                <button type="button" class="secondary" onclick="joinAgent('https://gemini.google.com')">
+                  <span class="btn-icon" aria-hidden="true">&#10022;</span> Unirme con Gemini</button>
+              </div>
+              <p id="copied" class="notice center" hidden><strong>Mensaje copiado.</strong>
+              Pega el mensaje copiado en tu agente y envíalo.</p>
+              <p class="small muted center">Un toque copia el mensaje y abre tu agente.
+              Él construirá tu consola de Eleos, una sola vez.</p>
+              <textarea id="prompt" rows="4" readonly hidden>{{prompt}}</textarea>
+            </section>
+            <div class="tiles" aria-label="Qué podrás hacer">
+              <div class="tile"><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5"/><path d="M18.5 5v6M15.5 8h6"/></svg></div>
+                <strong>Registrarte</strong><span>en un minuto</span></div>
+              <div class="tile"><div class="icon sun"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="14" r="4.5"/><path d="M11.5 10.5L20 2M16 6l3 3M13.5 8.5l2 2"/></svg></div>
+                <strong>Entrar</strong><span>con tu cuenta segura</span></div>
+              <div class="tile"><div class="icon coral"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11v3l11 4V7z"/><path d="M15 9a4 4 0 0 1 0 6M7 14.5V19a1.5 1.5 0 0 0 3 0v-3.6"/></svg></div>
+                <strong>Reportar</strong><span>sin exponer a nadie</span></div>
+              <div class="tile"><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="8" width="17" height="4"/><path d="M5.5 12v8h13v-8M12 8v12M12 8c-4 0-4.5-4.5-2-4.5S12 8 12 8zm0 0c4 0 4.5-4.5 2-4.5S12 8 12 8z"/></svg></div>
+                <strong>Ofrecer</strong><span>tiempo, comida, transporte</span></div>
+              <div class="tile"><div class="icon sun"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.4-6.5-10.5a6.5 6.5 0 0 1 13 0C18.5 15.6 12 21 12 21z"/><circle cx="12" cy="10.5" r="2.3"/></svg></div>
+                <strong>Ubicarte</strong><span>solo de servicio, tú mandas</span></div>
             </div>
+            <section class="card dark center">
+              <div class="icon coral"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C7 16.5 3.5 13.3 3.5 9.6 3.5 7 5.5 5 8 5c1.7 0 3.2.9 4 2.3C12.8 5.9 14.3 5 16 5c2.5 0 4.5 2 4.5 4.6 0 3.7-3.5 6.9-8.5 10.9z"/></svg></div>
+              <p><strong>Cero exposición.</strong> Ayuda sin condiciones.
+              Tu ubicación, solo si la activas.</p>
+              <p><a href="/account/join">¿Prefieres registrarte directamente?</a></p>
+            </section>
+            <details class="tech">
+              <summary>Detalles técnicos y otros agentes</summary>
+              <p>Servidor MCP: <code>{{resource}}</code><br>
+              Autorización OAuth: <code>{{issuer}}</code></p>
+              <p>¿Usas otro agente? <a href="{{chatGpt}}">ChatGPT</a> ·
+              <a href="{{claude}}">Claude</a> (mensaje ya preparado)</p>
+              <label for="promptText">Mensaje para tu agente</label>
+              <textarea id="promptText" rows="5" readonly>{{prompt}}</textarea>
+            </details>
             <script>
             async function joinAgent(url) {
               var text = document.getElementById('prompt').value;
               try { await navigator.clipboard.writeText(text); }
-              catch (e) { document.getElementById('prompt').select(); }
+              catch (e) { document.getElementById('promptText').select(); }
               document.getElementById('copied').hidden = false;
               window.open(url, '_blank');
             }
@@ -285,10 +381,9 @@ public static class OnboardingEndpoints
         var tokens = antiforgery.GetAndStoreTokens(context);
         var body = $$"""
             <section class="card">
-              <h2>Unirme a Eleos Hope</h2>
-              <p>Crea tu cuenta de solicitante. Un coordinador revisará tu
-              solicitud y activará tu rol; hasta entonces no tendrás permisos
-              operativos.</p>
+              <div class="page-icon"><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5"/><path d="M18.5 5v6M15.5 8h6"/></svg></div></div>
+              <h2 class="center">Unirme a Eleos Hope</h2>
+              <p class="center muted">Un coordinador aprobará tu solicitud.</p>
               <form method="post" action="/account/join">
                 <input type="hidden" name="__RequestVerificationToken" value="{{tokens.RequestToken}}" />
                 <input type="hidden" name="returnUrl" value="{{safeReturn}}" />
@@ -420,10 +515,10 @@ public static class OnboardingEndpoints
                     return Results.Redirect(safeReturn);
                 return Results.Content(
                     PageShell.Wrap("Solicitud recibida",
-                        "<section class=\"card\"><h2>Solicitud recibida " +
+                        "<section class=\"card center\"><div class=\"icon coral\">" +
+                        "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 20.5C7 16.5 3.5 13.3 3.5 9.6 3.5 7 5.5 5 8 5c1.7 0 3.2.9 4 2.3C12.8 5.9 14.3 5 16 5c2.5 0 4.5 2 4.5 4.6 0 3.7-3.5 6.9-8.5 10.9z\"/></svg></div><h2>Solicitud recibida " +
                         "<span class=\"badge warn\">Pendiente de aprobación</span></h2>" +
-                        "<p>Gracias por querer cuidar. Un coordinador revisará tu " +
-                        "solicitud y activará tu rol. Te avisaremos por correo.</p>" +
+                        "<p>Gracias por cuidar. Te avisaremos por correo.</p>" +
                         "<p><a class=\"btn ghost\" href=\"/unirse\">Volver a Eleos Hope</a></p></section>"),
                     "text/html; charset=utf-8");
             }
