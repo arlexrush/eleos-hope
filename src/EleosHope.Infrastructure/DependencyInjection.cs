@@ -23,7 +23,11 @@ public static class DependencyInjection
                 // The outbox relay's raw SQL already has ORDER BY ... LIMIT 1;
                 // EF cannot see inside FromSqlRaw and warns falsely.
                 .ConfigureWarnings(w => w.Ignore(
-                    CoreEventId.RowLimitingOperationWithoutOrderByWarning)));
+                    CoreEventId.RowLimitingOperationWithoutOrderByWarning)),
+            // Singleton options: Wolverine codegen can then construct
+            // handlers whose ports depend on the DbContext without service
+            // location (scoped options are an opaque factory to it).
+            optionsLifetime: ServiceLifetime.Singleton);
 
         // Identity + OpenIddict stores: same database, identity/openiddict schemas.
         services.AddDbContext<AuthDbContext>(options =>
