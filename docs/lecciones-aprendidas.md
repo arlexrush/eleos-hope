@@ -203,3 +203,16 @@ implementaciones EF en Infrastructure**.
   (se resolvió desinstalando y reinstalando); el script resuelve
   `devtunnel` por PATH actual, PATH refrescado del registro y carpeta
   WinGet `Packages`, en ese orden.
+
+- **Base pública y X-Forwarded-Host**: con el túnel vivo y `/unirse`
+  respondiendo 200 desde fuera, el discovery OAuth anunciaba
+  `https://api:5080/connect/authorize` (dirección interna del
+  contenedor) porque el Api solo confiaba `X-Forwarded-For/Proto` y no
+  `X-Forwarded-Host` del Gateway; y el prompt/especificación seguían
+  imprimiendo `localhost:5090` porque `AUTH_ISSUER`/`AUTH_RESOURCE`
+  aún apuntaban a localhost en `.env.dev`. Regla: la base pública sale
+  solo de la configuración (`.env`), el host reenviado se honra solo si
+  coincide exactamente con el host del issuer/resource configurado
+  (`AllowedHosts`, sin host-header injection), y tras cambiar el
+  `.env` hay que recrear el Api y verificar `/unirse/consola` y el
+  PRM sin `localhost` ni `api:5080`.

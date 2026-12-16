@@ -543,3 +543,13 @@ correo al suspender/reactivar y confirmación de email del voluntario.
   issuer/resource, ni conexiones, ni rutas). `.env.*.example` documentan
   cada variable por secciones, sin secretos reales; producción sigue
   exigiendo secretos con `:?` y sin puertos de datos.
+
+- **Base pública anunciada (2026-12-17)**: prompt de `/unirse`,
+  especificación `/unirse/consola`, mapa botón→endpoint, discovery
+  OAuth y PRM anuncian solo la base pública configurada en el `.env`
+  (`AUTH_ISSUER`/`AUTH_RESOURCE`): la URL fija de Dev Tunnels
+  `https://54d63tg5-5090.uks1.devtunnels.ms` en desarrollo,
+  `auth.eleoshope.org`/`mcp.eleoshope.org` en producción. El Api honra
+  `X-Forwarded-Host` solo desde el Gateway conocido y solo si coincide
+  con el host configurado; nunca se anuncia `api:5080` ni `localhost`
+  cuando la base pública está puesta.

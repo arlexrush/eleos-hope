@@ -1,4 +1,5 @@
 using EleosHope.Api.Endpoints;
+using EleosHope.Api.Security;
 using Xunit;
 
 namespace EleosHope.Tests.Api;
@@ -139,5 +140,47 @@ public sealed class OnboardingPromptTests
         Assert.Contains(".scene{perspective:", html);
         Assert.Contains("preserve-3d", html);
     }
-}
 
+    [Fact]
+    public void TunnelBase_PromptAndSpecAnnouncePublicUrlOnly()
+    {
+        const string tunnel = "https://54d63tg5-5090.uks1.devtunnels.ms";
+        var prompt = OnboardingEndpoints.BuildJoinPrompt(tunnel + "/mcp", tunnel + "/");
+        var spec = OnboardingEndpoints.BuildConsoleSpec(tunnel + "/mcp", tunnel + "/");
+
+        Assert.Contains(tunnel + "/mcp", prompt);
+        Assert.Contains(tunnel + "/unirse/consola", prompt);
+        Assert.Contains("GET " + tunnel + "/.well-known/oauth-protected-resource", spec);
+        Assert.Contains("POST " + tunnel + "/connect/register", spec);
+        Assert.DoesNotContain("localhost", prompt);
+        Assert.DoesNotContain("localhost", spec);
+        Assert.DoesNotContain("api:5080", spec);
+    }
+
+    [Fact]
+    public void ProductionBase_SpecSplitsAuthAndResourceHosts()
+    {
+        var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
+
+        Assert.Contains("GET https://mcp.eleoshope.org/.well-known/oauth-protected-resource", spec);
+        Assert.Contains("GET https://auth.eleoshope.org/connect/authorize", spec);
+        Assert.DoesNotContain("localhost", spec);
+    }
+
+    [Fact]
+    public void ForwardedHost_OnlyConfiguredPublicHostsAreTrusted()
+    {
+        var tunnel = PublicBaseUrls.From(
+            "https://54d63tg5-5090.uks1.devtunnels.ms/",
+            "https://54d63tg5-5090.uks1.devtunnels.ms/mcp");
+        Assert.True(tunnel.IsAllowedForwardedHost("54d63tg5-5090.uks1.devtunnels.ms"));
+        Assert.False(tunnel.IsAllowedForwardedHost("api:5080"));
+        Assert.False(tunnel.IsAllowedForwardedHost("evil.example"));
+        Assert.False(tunnel.IsAllowedForwardedHost(null));
+
+        var production = PublicBaseUrls.From(Issuer, Resource);
+        Assert.True(production.IsAllowedForwardedHost("auth.eleoshope.org"));
+        Assert.True(production.IsAllowedForwardedHost("mcp.eleoshope.org"));
+        Assert.False(production.IsAllowedForwardedHost("localhost:5090"));
+    }
+}

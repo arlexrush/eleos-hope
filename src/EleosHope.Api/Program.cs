@@ -39,10 +39,21 @@ var knownProxies = (builder.Configuration.GetSection("Security:KnownProxies").Ge
     .ToList();
 if (knownProxies.Count > 0)
 {
+    // The public base (tunnel URL in dev, auth/mcp.eleoshope.org in
+    // production) comes from the .env file. X-Forwarded-Host from the
+    // Gateway is trusted only when it is exactly one of those configured
+    // hosts (AllowedHosts), so discovery announces the public base and
+    // never the internal api:5080, and a spoofed host header is ignored.
+    var publicBase = PublicBaseUrls.From(authSettings.Issuer, authSettings.Resource);
     builder.Services.Configure<ForwardedHeadersOptions>(options =>
     {
-        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor
+            | ForwardedHeaders.XForwardedProto
+            | ForwardedHeaders.XForwardedHost;
         options.ForwardLimit = 1;
+        options.AllowedHosts.Clear();
+        foreach (var host in publicBase.AllowedHosts)
+            options.AllowedHosts.Add(host);
         options.KnownIPNetworks.Clear();
         options.KnownProxies.Clear();
         foreach (var proxy in knownProxies)

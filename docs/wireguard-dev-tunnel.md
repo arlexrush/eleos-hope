@@ -52,9 +52,26 @@ El script la pone una vez en `.env.dev`; después hay que reiniciar Api/Gateway 
 
 ```ini
 DEVTUNNEL_ID=eleos-hope-dev
-AUTH_ISSUER=https://eleos-hope-dev-5090.<region>.devtunnels.ms/
-AUTH_RESOURCE=https://eleos-hope-dev-5090.<region>.devtunnels.ms/mcp
+AUTH_ISSUER=https://54d63tg5-5090.uks1.devtunnels.ms/
+AUTH_RESOURCE=https://54d63tg5-5090.uks1.devtunnels.ms/mcp
 ```
+
+(Valores reales del túnel de Arlex, verificados el 2026-12-17; la URL
+que anuncia Dev Tunnels manda sobre el patrón `<id>-5090.<region>`.)
+
+Tras escribirlos, recrear el Api para que tome la base pública (el
+Gateway solo si cambia su configuración):
+
+```powershell
+docker compose --env-file .env.dev -f docker-compose.dev.yml --profile app up -d --force-recreate api
+```
+
+Verificación: `https://54d63tg5-5090.uks1.devtunnels.ms/unirse/consola`
+y `https://54d63tg5-5090.uks1.devtunnels.ms/.well-known/oauth-protected-resource`
+deben anunciar solo la URL del túnel, sin `localhost` ni `api:5080`.
+La base pública sale siempre de `AUTH_ISSUER`/`AUTH_RESOURCE` del
+`.env`; si siguen en `localhost`, el prompt y la especificación
+anunciarán `localhost` aunque la petición llegue por el túnel.
 
 Probar `<url>/unirse` y conectar el agente con `<url>/mcp`. La primera visita en navegador puede mostrar una página intermedia anti-phishing de Microsoft: se confirma una vez con «Continue».
 

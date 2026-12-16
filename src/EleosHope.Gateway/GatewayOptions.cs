@@ -63,6 +63,10 @@ public sealed class GatewayOptions
         };
     }
 
+    // YARP forwards X-Forwarded-For/Proto/Host to the Api by default, so
+    // the Api sees the public host (tunnel or eleoshope.org) instead of
+    // the internal destination address; the Api only honours that host
+    // when it matches its configured public base.
     public IReadOnlyList<ClusterConfig> BuildClusters() =>
     [
         new ClusterConfig

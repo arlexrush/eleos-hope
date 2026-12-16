@@ -97,7 +97,14 @@ public static class OnboardingEndpoints
     /// </summary>
     public static string BuildConsoleSpec(string resource, string issuer)
     {
-        var baseUrl = issuer.TrimEnd('/');
+        // Public bases only from configuration (.env): auth endpoints on
+        // the issuer base, MCP discovery on the resource base. In the
+        // tunnel both are the same public URL; in production they are
+        // auth.eleoshope.org and mcp.eleoshope.org. Never localhost or
+        // the internal container address.
+        var publicBase = PublicBaseUrls.From(issuer, resource);
+        var baseUrl = publicBase.IssuerBase;
+        var resourceBase = publicBase.ResourceBase;
         return $$"""
             # Consola Eleos Hope — especificación del artefacto (v{{ConsoleSpecVersion}})
 
@@ -316,7 +323,7 @@ public static class OnboardingEndpoints
 
             | Botón / funcionalidad | Endpoint o URL |
             |---|---|
-            | Conectar mi agente (descubrimiento) | GET {{baseUrl}}/.well-known/oauth-protected-resource |
+            | Conectar mi agente (descubrimiento) | GET {{resourceBase}}/.well-known/oauth-protected-resource |
             | Conectar mi agente (registro del cliente) | POST {{baseUrl}}/connect/register |
             | Entrar / autorizar mi agente | GET {{baseUrl}}/connect/authorize (página segura; consentimiento POST a la misma URL) |
             | Obtener/renovar token (agente, no botón) | POST {{baseUrl}}/connect/token |
