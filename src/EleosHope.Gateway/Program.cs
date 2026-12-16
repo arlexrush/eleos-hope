@@ -2,6 +2,7 @@ using System.Net;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
+using EleosHope.Gateway;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -14,7 +15,13 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
     options.ForwardLimit = 1;
     options.KnownIPNetworks.Clear();
     options.KnownProxies.Clear();
-    foreach (var proxy in builder.Configuration.GetSection("Security:KnownProxies").Get<string[]>() ?? [])
+    // Known proxies come from the environment file: either the array form
+    // (Security__KnownProxies__0=...) or the CSV form
+    // (Security__KnownProxiesCsv=10.77.0.1,127.0.0.1).
+    var knownProxies = (builder.Configuration.GetSection("Security:KnownProxies").Get<string[]>() ?? [])
+        .Concat((builder.Configuration["Security:KnownProxiesCsv"] ?? string.Empty)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+    foreach (var proxy in knownProxies)
     {
         if (IPAddress.TryParse(proxy, out var address))
         {
@@ -22,6 +29,11 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
         }
     }
 });
+
+// All gateway routes, cluster destination and limits come from the
+// environment file (.env.dev / .env.prod) via Gateway__* variables.
+var gateway = builder.Configuration.GetSection("Gateway").Get<GatewayOptions>() ?? new GatewayOptions();
+builder.Services.Configure<GatewayOptions>(builder.Configuration.GetSection("Gateway"));
 
 builder.Services.AddRateLimiter(options =>
 {
@@ -31,15 +43,15 @@ builder.Services.AddRateLimiter(options =>
             context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
             _ => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = 120,
-                Window = TimeSpan.FromMinutes(1),
+                PermitLimit = gateway.RateLimitPermitLimit,
+                Window = TimeSpan.FromSeconds(gateway.RateLimitWindowSeconds),
                 QueueLimit = 0
             }));
 });
 
 builder.Services
     .AddReverseProxy()
-    .LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"));
+    .LoadFromMemory(gateway.BuildRoutes(), gateway.BuildClusters());
 
 var app = builder.Build();
 

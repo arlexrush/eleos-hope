@@ -1,16 +1,16 @@
 namespace EleosHope.Api.Security;
 
 /// <summary>
-/// Auth configuration (section "Auth"). Issuer/resource default to the
-/// production names; local development overrides them in
-/// appsettings.Development.json. No secrets here: certificate passwords and
-/// the bootstrap admin password come from user-secrets/environment.
+/// Auth configuration (section "Auth"). Issuer and resource have no
+/// defaults: they come from the environment file (.env.dev / .env.prod)
+/// via AUTH_ISSUER / AUTH_RESOURCE. No secrets here: certificate passwords
+/// and the bootstrap admin password come from the environment too.
 /// </summary>
 public sealed class AuthSettings
 {
-    public string Issuer { get; set; } = "https://auth.eleoshope.org/";
+    public string Issuer { get; set; } = string.Empty;
     /// <summary>Audience/resource indicator of the MCP endpoint (RFC 8707).</summary>
-    public string Resource { get; set; } = "https://mcp.eleoshope.org/mcp";
+    public string Resource { get; set; } = string.Empty;
     public string? SigningCertificatePath { get; set; }
     public string? SigningCertificatePassword { get; set; }
     public string? EncryptionCertificatePath { get; set; }

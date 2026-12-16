@@ -12,7 +12,7 @@
 #     verificarlo con la prueba real de conexion del agente.
 #   - Solo desarrollo. Nunca production: para eso, dominio + WireGuard
 #     (docs/wireguard-dev-tunnel.md).
-# Variable opcional en .env.dev: GATEWAY_PORT (por defecto 5090).
+# Variable en .env.dev: GATEWAY_HOST_PORT (por defecto 5090; GATEWAY_PORT se acepta como alias).
 
 $ErrorActionPreference = "Stop"
 
@@ -23,7 +23,7 @@ if (Test-Path ".env.dev") {
         if ($_ -match '^\s*([^#=]+)=(.*)$') { $envDev[$Matches[1].Trim()] = $Matches[2].Trim().Trim('"') }
     }
 }
-$port = if ($envDev["GATEWAY_PORT"]) { $envDev["GATEWAY_PORT"] } else { "5090" }
+$port = if ($envDev["GATEWAY_HOST_PORT"]) { $envDev["GATEWAY_HOST_PORT"] } elseif ($envDev["GATEWAY_PORT"]) { $envDev["GATEWAY_PORT"] } else { "5090" }
 
 # 2) cloudflared presente o instrucciones claras
 if (-not (Get-Command cloudflared -ErrorAction SilentlyContinue)) {

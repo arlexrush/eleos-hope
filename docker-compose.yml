@@ -1,20 +1,27 @@
+# Eleos Hope - base data services. Configuration comes from the environment
+# file (.env.dev / .env.prod) via interpolation; prefer the per-environment
+# files docker-compose.dev.yml / docker-compose.prod.yml.
+name: ${COMPOSE_PROJECT_NAME:-eleos-hope}
+
 services:
   postgres:
-    image: postgis/postgis:17-3.5
+    image: ${POSTGRES_IMAGE:-postgis/postgis:17-3.5}
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-eleoshope}
       POSTGRES_USER: ${POSTGRES_USER:-eleoshope}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
-    ports: ["127.0.0.1:15432:5432"]
+    ports: ["${DATA_BIND_ADDRESS:-127.0.0.1}:${POSTGRES_HOST_PORT:-15432}:5432"]
     volumes: [postgres-data:/var/lib/postgresql/data]
   rabbitmq:
-    image: rabbitmq:4-management
+    image: ${RABBITMQ_IMAGE:-rabbitmq:4-management}
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:-eleoshope}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:-change-me}
-    ports: ["127.0.0.1:25672:5672", "127.0.0.1:25673:15672"]
+    ports:
+      - "${DATA_BIND_ADDRESS:-127.0.0.1}:${RABBITMQ_HOST_PORT:-25672}:5672"
+      - "${DATA_BIND_ADDRESS:-127.0.0.1}:${RABBITMQ_MANAGEMENT_HOST_PORT:-25673}:15672"
   redis:
-    image: redis:7-alpine
-    ports: ["127.0.0.1:16379:6379"]
+    image: ${REDIS_IMAGE:-redis:7-alpine}
+    ports: ["${DATA_BIND_ADDRESS:-127.0.0.1}:${REDIS_HOST_PORT:-16379}:6379"]
 volumes:
   postgres-data:

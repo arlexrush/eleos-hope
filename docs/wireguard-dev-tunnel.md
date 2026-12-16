@@ -11,6 +11,16 @@ Agente del monitor
   -> PC local 10.77.0.2:5090           (EleosHope.Gateway, frente al Api local)
 ```
 
+**Principio de configuración (2026-12-16)**: el archivo `.env` de cada
+entorno (`.env.dev` / `.env.prod`) es la **única fuente de configuración**.
+Todas las rutas del Gateway (`GATEWAY_ROUTE_*`), su destino
+(`GATEWAY_API_ADDRESS`), host de auth, límites, puertos, imágenes, redes,
+issuer/resource, proxies conocidos, CORS y opciones del Worker salen de
+ahí: los docker-compose solo interpolan `${VAR}` y los scripts
+`arrancar-*.ps1` leen todo de `.env.dev`. `appsettings.json` no lleva
+valores de entorno. `.env.dev.example` / `.env.prod.example` documentan
+cada variable por secciones.
+
 Solo se expone el Gateway local; el Api no recibe tráfico directo de internet. PostgreSQL, RabbitMQ y Redis quedan en local y el Docker Compose solo publica sus puertos en 127.0.0.1. El entorno expuesto lleva autenticación igual que producción. Si el PC está apagado o el túnel cae, Eleos no responde: es desarrollo, no producción.
 
 ## Vía rápida sin dominio: Cloudflare Quick Tunnel (antes de comprar el dominio)

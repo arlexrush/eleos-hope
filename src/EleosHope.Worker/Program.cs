@@ -17,7 +17,7 @@ var postgres = builder.Configuration.GetConnectionString("EleosHope");
 if (string.IsNullOrWhiteSpace(postgres))
     throw new InvalidOperationException(
         "ConnectionStrings:EleosHope is not configured. Set it via environment " +
-        "(ConnectionStrings__EleosHope) or appsettings.Development.json for local work.");
+        "(ConnectionStrings__EleosHope) from the environment file (.env.dev / .env.prod).");
 var rabbitMq = builder.Configuration.GetConnectionString("RabbitMq");
 if (string.IsNullOrWhiteSpace(rabbitMq))
     throw new InvalidOperationException(

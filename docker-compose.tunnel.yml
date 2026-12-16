@@ -1,13 +1,13 @@
 # Eleos Hope - WireGuard tunnel override for develop.
-# Use ONLY while the WireGuard tunnel to the Hetzner VM is up on this PC
-# (interface address 10.77.0.2): it additionally publishes the Gateway on
-# the tunnel interface so the VM reverse proxy can reach it at
-# 10.77.0.2:5090. It never binds 0.0.0.0. If the tunnel is down, Docker
-# cannot bind 10.77.0.2 and the gateway container will not start; drop
-# this file from the command in that case.
+# Use ONLY while the WireGuard tunnel to the Hetzner VM is up on this PC:
+# it additionally publishes the Gateway on the tunnel interface
+# (${TUNNEL_BIND_ADDRESS}:${GATEWAY_HOST_PORT}, from .env.dev) so the VM
+# reverse proxy can reach it. It never binds 0.0.0.0. If the tunnel is
+# down, Docker cannot bind the tunnel address and the gateway container
+# will not start; drop this file from the command in that case.
 #
 #   docker compose --env-file .env.dev -f docker-compose.dev.yml \
 #     -f docker-compose.tunnel.yml --profile app up -d --build
 services:
   gateway:
-    ports: ["10.77.0.2:5090:5090"]
+    ports: ["${TUNNEL_BIND_ADDRESS:-10.77.0.2}:${GATEWAY_HOST_PORT:-5090}:${GATEWAY_INTERNAL_PORT:-5090}"]

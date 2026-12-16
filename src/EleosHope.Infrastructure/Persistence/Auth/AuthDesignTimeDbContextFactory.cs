@@ -10,7 +10,9 @@ public sealed class AuthDesignTimeDbContextFactory : IDesignTimeDbContextFactory
     {
         var connectionString =
             Environment.GetEnvironmentVariable("ELEOSHOPE_CONNECTION_STRING")
-            ?? "Host=localhost;Port=15432;Database=eleoshope;Username=eleoshope;Password=<redacted>";
+            ?? throw new InvalidOperationException(
+                "ELEOSHOPE_CONNECTION_STRING is not set. Copy it from .env.dev " +
+                "(the environment file is the single source of configuration).");
 
         var options = new DbContextOptionsBuilder<AuthDbContext>()
             .UseNpgsql(connectionString)
