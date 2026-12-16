@@ -407,7 +407,7 @@ Flujo aprobado por Arlex el 2026-12-16, tras el primer end-to-end local:
    **Regla anti-simulación** (lección de la prueba con Gemini,
    2026-12-16: al no alcanzar `localhost` desde su entorno, la consola
    simuló la conexión, inventó un client_id y marcó pasos completados):
-   nunca marcar conexión, registro, aprobación ni reporte como
+   nunca marcar conexión, registro ni reporte como
    completados sin respuesta real del servidor Eleos; si no es
    alcanzable, decirlo claramente, quedarse en modo borrador local
    etiquetado como borrador y no inventar client_id, tokens ni avisos.
@@ -430,8 +430,8 @@ Flujo aprobado por Arlex el 2026-12-16, tras el primer end-to-end local:
    escritorio ancho máximo centrado y dos columnas donde encaje—;
    accesible (contraste, foco visible, etiquetas, objetivos táctiles
    grandes). La norma vive en la especificación canónica
-   `GET /unirse/consola` (v1.3) y se aplica igual a las páginas del Api
-   que ve la persona: `/unirse`, raíz, login, registro de solicitante y
+   `GET /unirse/consola` (v1.4) y se aplica igual a las páginas del Api
+   que ve la persona: `/unirse`, raíz, login, registro de voluntariado y
    consentimiento OAuth, con CSS en línea compartido y sin dependencias
    externas.
    **Principio gráfico y breve** (decisión de Arlex, 2026-12-16: la
@@ -445,7 +445,7 @@ Flujo aprobado por Arlex el 2026-12-16, tras el primer end-to-end local:
    un detalle plegable discreto al final. Acentos alegres cálidos —sol
    `#f2b544`, coral `#e8836b`— solo para ilustración, iconos y
    destacados, con alegría sobria y digna. La consola canónica
-   `GET /unirse/consola` (v1.3) refuerza las especificaciones UI/UX,
+   `GET /unirse/consola` (v1.4) refuerza las especificaciones UI/UX,
    diseño y estilos: principios (gráfico antes que texto, una acción
    principal por pantalla, iconografía consistente, estados visuales
    claros), sistema visual (paleta con acentos, espaciado, radios,
@@ -461,13 +461,13 @@ Flujo aprobado por Arlex el 2026-12-16, tras el primer end-to-end local:
    (sol que respira, corazón que late), las tarjetas aparecen al entrar
    y los botones responden al toque—, solo `transform`/`opacity`, sin
    dependencias externas ni coste en el teléfono, y respetando
-   `prefers-reduced-motion`. La consola canónica v1.3 lo recoge como
+   `prefers-reduced-motion`. La consola canónica v1.4 lo recoge como
    norma de movimiento para agentes y chats: qué animar, duraciones
    suaves, nada que distraiga de la acción principal, reduced-motion
    obligatorio y estados de carga/conexión animados pero honestos, sin
    simular progreso ni conexión.
    **Consola embebida en el agente** (énfasis de Arlex, 2026-12-16):
-   el prompt de `/unirse` y la especificación canónica v1.3 lo dicen
+   el prompt de `/unirse` y la especificación canónica v1.4 lo dicen
    explícito y temprano —el agente o chat se encarga de construir la
    consola y esta debe quedar embebida en su espacio de trabajo
    (artefacto/canvas persistente de la conversación), no una página
@@ -481,39 +481,43 @@ Flujo aprobado por Arlex el 2026-12-16, tras el primer end-to-end local:
    `/unirse` incluye una escena tridimensional ligera del barrio
    (casas, personas, corazón; CSS 3D en línea, sin dependencias) con
    mini-juego guiado en 5 pasos —escaneas el QR, eliges tu agente, tu
-   agente construye la consola, te registras y te aprueban, reportas/
+   agente construye la consola, te registras y ya cuidas, reportas/
    ofreces y el corazón llega—, interacción táctil (tocar para avanzar,
    arrastrar para girar), progreso visual, textos mínimos y celebración
    breve que desemboca en los botones de agente. Mobile-first y ligero
    en teléfono modesto (geometría simple, pausa fuera de pantalla),
    `prefers-reduced-motion` con versión estática equivalente y la
    explicación también en texto breve accesible; la página y los
-   botones funcionan siempre sin el 3D. La consola canónica v1.3 lo
+   botones funcionan siempre sin el 3D. La consola canónica v1.4 lo
    recoge como principio de movimiento/diseño para agentes y chats.
 3. **Conexión del agente**: registro dinámico de clientes OAuth (RFC 7591,
    ya implementado) + autorización con consentimiento explícito. En Muse no
    hay campo para pegar URL MCP ni enlace con prompt precargado documentado:
    el agente inicia el conector alojado y la persona entra en la página
    segura de Eleos. La contraseña nunca pasa por el chat.
-4. **Registro de solicitante** (`GET/POST /account/join`, también enlazado
-   desde el login para continuar el flujo OAuth): email, clave, nombre, rol
-   deseado (solo Monitor o Provider), zona y organización/iglesia opcional.
-   Crea cuenta Identity + Actor en estado `Pending`, **sin mandato**, así que
-   su token no lleva scopes Eleos y la autorización MCP falla con
-   `invalid_scope` hasta la aprobación.
-5. **Aprobación del coordinador** (`GET /api/applicants`,
-   `POST /api/applicants/{actorId}/approve|reject`, scope
-   `coordination:manage` + rol Coordinator/Administrator): al aprobar se
-   activa el mandato `personal-agent` con los scopes del rol y, si es
-   Provider, se crea su perfil Provider; al rechazar no se activa nada.
-   Transiciones solo desde `Pending` (invariante de dominio).
-6. **Invitación personal** (ya existente): camino directo para personas
-   conocidas, rol activo inmediato sin aprobación.
+4. **Registro de voluntariado con activación inmediata** (decisión de
+   Arlex, 2026-12-16: «No estoy de acuerdo con que un usuario tenga que
+   esperar una aprobación por un coordinador, esto es voluntariado»):
+   `GET/POST /account/join`, también enlazado desde el login para
+   continuar el flujo OAuth. Email, clave, nombre, rol (solo Monitor o
+   Provider), zona y organización/iglesia opcional. Crea cuenta Identity
+   + Actor `Approved` + mandato `personal-agent` con los scopes del rol
+   y, si es Provider, su perfil Provider, todo atómico: la persona
+   conecta su agente y opera al instante, sin espera alguna.
+5. **Suspensión/reactivación posterior** (`GET /api/actors` actores
+   recientes, `POST /api/actors/{actorId}/suspend|reactivate`, scope
+   `coordination:manage` + rol Coordinator/Administrator): confianza con
+   revocación posterior. Suspender ante abuso revoca los mandatos, así
+   que el token deja de llevar scopes Eleos; reactivar concede mandato
+   nuevo y crea el perfil Provider si falta.
+6. **Invitación personal** (ya existente): camino directo equivalente
+   para personas conocidas, rol activo inmediato.
 
-Modelo: `Actor.ApprovalStatus` (`Pending|Approved|Rejected`),
-`RequestedAt`, `DecidedAt`, `DecidedByActorId`; migración
-`20261216140000_AddActorApproval` (actores existentes quedan `Approved`).
-Invariante: ningún mandato puede concederse a un actor no aprobado.
+Modelo: se reutiliza `Actor.ApprovalStatus` y sus columnas
+(`RequestedAt`, `DecidedAt`, `DecidedByActorId`) sin migración nueva: el
+enum gana `Suspended` (columna string) y `Pending|Rejected` quedan como
+valores legados del breve flujo de aprobación, reactivables. Invariante:
+ningún mandato puede concederse a un actor no activo (suspendido).
 
-Pendiente de esta superficie: página `/invitacion/<token>`, aviso por correo al
-aprobar/rechazar y confirmación de email del solicitante.
+Pendiente de esta superficie: página `/invitacion/<token>`, aviso por
+correo al suspender/reactivar y confirmación de email del voluntario.

@@ -2,7 +2,7 @@ namespace EleosHope.Api.Endpoints;
 
 /// <summary>
 /// Shared visual identity for every HTML page the Api serves to people
-/// (landing, /unirse, login, applicant registration, OAuth consent).
+/// (landing, /unirse, login, volunteer registration, OAuth consent).
 /// The palette and layout come from the console Gemini built in the
 /// 2026-12-16 onboarding test, adopted by Arlex as the design norm for
 /// every personal agent and chat: dark petrol header, teal-green accent,

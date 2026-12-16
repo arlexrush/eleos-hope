@@ -5,7 +5,6 @@ using EleosHope.Domain.Coordination.Aggregates;
 using EleosHope.Domain.Coordination.Enums;
 using EleosHope.Domain.Identity.Aggregates;
 using EleosHope.Domain.Identity.Enums;
-using EleosHope.Domain.Identity.Enums;
 using EleosHope.Domain.Providers.Aggregates;
 
 namespace EleosHope.Tests.Application;
@@ -75,11 +74,10 @@ internal sealed class FakeActorRepository : IActorRepository
         Task.FromResult(Store.GetValueOrDefault(id));
     public Task<Actor?> GetBySubjectIdAsync(string subjectId, CancellationToken cancellationToken = default) =>
         Task.FromResult(Store.Values.FirstOrDefault(a => a.SubjectId == subjectId));
-    public Task<IReadOnlyList<Actor>> ListPendingApplicantsAsync(
-        CancellationToken cancellationToken = default) =>
+    public Task<IReadOnlyList<Actor>> ListRecentActorsAsync(
+        int take = 50, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<Actor>>(Store.Values
-            .Where(a => a.ApprovalStatus == ActorApprovalStatus.Pending)
-            .OrderBy(a => a.RequestedAt).ToList());
+            .OrderByDescending(a => a.RequestedAt).Take(take).ToList());
     public Task AddAsync(Actor actor, CancellationToken cancellationToken = default)
     {
         Store[actor.Id] = actor;
