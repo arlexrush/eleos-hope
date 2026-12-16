@@ -49,7 +49,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "1.4";
+    public const string ConsoleSpecVersion = "1.5";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -77,7 +77,10 @@ public static class OnboardingEndpoints
             "(activo al instante, sin esperar aprobación) " +
             "o iniciar sesión, georreferenciarme solo con mi consentimiento, " +
             "reportar casos sin exponer a nadie y publicar mis recursos. " +
-            "Actualízala solo si la especificación cambia. REGLA DURA: " +
+            "Actualízala solo si la especificación cambia. Cada botón o " +
+            "funcionalidad de la consola debe estar asociado a su " +
+            "endpoint o URL real de la especificación; nada de botones " +
+            "decorativos ni acciones simuladas. REGLA DURA: " +
             "nunca marques conexión, registro ni reporte como " +
             "completados sin respuesta real del servidor Eleos; si no es " +
             "alcanzable, dilo claramente, quédate en modo borrador local y " +
@@ -300,13 +303,50 @@ public static class OnboardingEndpoints
               mismo texto breve accesible; la consola y sus botones
               funcionan siempre sin el 3D.
 
-            ## Herramientas MCP
-            `create_case`, `add_observation`, `get_case_status`,
-            `record_outcome`, `publish_capacity`, `publish_transport`,
-            `find_resources`, `public_situation_summary`,
-            `reserve_resource`, `accept_commitment`, `decline_invitation`.
-            Usa solo las que el rol y los scopes de la persona permitan;
-            ante un error de autorización, explícalo sin reintentar a ciegas.
+            ## Mapa obligatorio: botón → endpoint o URL
+            Cada funcionalidad o botón expuesto en la UI/UX debe estar
+            asociado a su correspondiente endpoint o URL real de esta
+            tabla (decisión de Arlex, 2026-12-16). Ningún botón sin
+            endpoint real asociado: si una funcionalidad no tiene
+            endpoint, no se expone, o se marca «próximamente» sin
+            simular acción. Cada botón declara su destino y el estado
+            solo cambia con la respuesta real del servidor (refuerza la
+            regla anti-simulación). Las URLs salen de la configuración
+            de Eleos; en producción apuntan a los dominios públicos.
+
+            | Botón / funcionalidad | Endpoint o URL |
+            |---|---|
+            | Conectar mi agente (descubrimiento) | GET {{baseUrl}}/.well-known/oauth-protected-resource |
+            | Conectar mi agente (registro del cliente) | POST {{baseUrl}}/connect/register |
+            | Entrar / autorizar mi agente | GET {{baseUrl}}/connect/authorize (página segura; consentimiento POST a la misma URL) |
+            | Obtener/renovar token (agente, no botón) | POST {{baseUrl}}/connect/token |
+            | Registrarme como voluntario/a | GET/POST {{baseUrl}}/account/join |
+            | Iniciar sesión | GET/POST {{baseUrl}}/account/login |
+            | Cerrar sesión | POST {{baseUrl}}/account/logout |
+            | Reportar caso | MCP POST {{resource}} · herramienta `create_case` |
+            | Añadir observación a un caso | MCP POST {{resource}} · herramienta `add_observation` |
+            | Ver estado de mi caso | MCP POST {{resource}} · herramienta `get_case_status` |
+            | Registrar resultado / cerrar caso | MCP POST {{resource}} · herramienta `record_outcome` |
+            | Publicar mis recursos | MCP POST {{resource}} · herramienta `publish_capacity` |
+            | Publicar mi transporte | MCP POST {{resource}} · herramienta `publish_transport` |
+            | Buscar recursos cercanos | MCP POST {{resource}} · herramienta `find_resources` |
+            | Ver resumen de la situación (agregado) | MCP POST {{resource}} · herramienta `public_situation_summary` |
+            | Aceptar un compromiso | MCP POST {{resource}} · herramienta `accept_commitment` |
+            | Rechazar una invitación | MCP POST {{resource}} · herramienta `decline_invitation` |
+            | Reservar recurso (solo coordinación) | MCP POST {{resource}} · herramienta `reserve_resource` |
+            | Estoy de servicio / georreferenciarme | Sin endpoint todavía: no exponer como acción real; marcar «próximamente» y guardar solo borrador local con consentimiento |
+            | Ayuda / cómo funciona | GET {{baseUrl}}/unirse |
+            | Especificación de esta consola | GET {{baseUrl}}/unirse/consola |
+
+            No expuestos al voluntario (solo coordinación, nunca como
+            botones en su consola): `GET {{baseUrl}}/api/actors`,
+            `POST {{baseUrl}}/api/actors/{actorId}/suspend`,
+            `POST {{baseUrl}}/api/actors/{actorId}/reactivate` y
+            `POST {{baseUrl}}/api/invitations`.
+
+            Usa solo las herramientas que el rol y los scopes de la
+            persona permitan; ante un error de autorización, explícalo
+            sin reintentar a ciegas.
             """;
     }
 
