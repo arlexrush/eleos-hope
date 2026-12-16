@@ -3,6 +3,7 @@ using EleosHope.Infrastructure.Messaging;
 using EleosHope.Infrastructure.Persistence;
 using EleosHope.Infrastructure.Persistence.Auth;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace EleosHope.Infrastructure;
@@ -18,7 +19,11 @@ public static class DependencyInjection
         this IServiceCollection services, string connectionString)
     {
         services.AddDbContext<EleosHopeDbContext>(options =>
-            options.UseNpgsql(connectionString, npgsql => npgsql.UseNetTopologySuite()));
+            options.UseNpgsql(connectionString, npgsql => npgsql.UseNetTopologySuite())
+                // The outbox relay's raw SQL already has ORDER BY ... LIMIT 1;
+                // EF cannot see inside FromSqlRaw and warns falsely.
+                .ConfigureWarnings(w => w.Ignore(
+                    CoreEventId.RowLimitingOperationWithoutOrderByWarning)));
 
         // Identity + OpenIddict stores: same database, identity/openiddict schemas.
         services.AddDbContext<AuthDbContext>(options =>

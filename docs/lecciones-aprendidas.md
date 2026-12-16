@@ -87,3 +87,7 @@ para no repetirlos. Cada entrada: síntoma, causa, corrección.
   caso, outbox, cola, inbox.
 - Un mensaje que desaparece sin error suele ser descubrimiento/routing,
   no el handler.
+- **Warning EF 10103 falso positivo**: `FirstOrDefault` sobre `FromSqlRaw`
+  con `ORDER BY ... LIMIT 1` dentro del SQL; EF no ve dentro del raw SQL.
+  Silenciado con `ConfigureWarnings(Ignore(RowLimitingOperationWithoutOrderByWarning))`
+  en el DbContext de dominio.
