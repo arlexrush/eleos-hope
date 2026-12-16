@@ -1,4 +1,5 @@
 using Yarp.ReverseProxy.Configuration;
+using Yarp.ReverseProxy.Forwarder;
 
 namespace EleosHope.Gateway;
 
@@ -71,7 +72,7 @@ public sealed class GatewayOptions
             {
                 ["primary"] = new() { Address = ApiAddress }
             },
-            HttpRequest = new HttpRequestConfig
+            HttpRequest = new ForwarderRequestConfig
             {
                 ActivityTimeout = TimeSpan.FromSeconds(ClusterActivityTimeoutSeconds)
             }
