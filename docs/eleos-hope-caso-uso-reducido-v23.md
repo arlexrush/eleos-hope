@@ -428,10 +428,30 @@ Flujo aprobado por Arlex el 2026-12-16, tras el primer end-to-end local:
    escritorio ancho máximo centrado y dos columnas donde encaje—;
    accesible (contraste, foco visible, etiquetas, objetivos táctiles
    grandes). La norma vive en la especificación canónica
-   `GET /unirse/consola` (v1.1) y se aplica igual a las páginas del Api
+   `GET /unirse/consola` (v1.2) y se aplica igual a las páginas del Api
    que ve la persona: `/unirse`, raíz, login, registro de solicitante y
    consentimiento OAuth, con CSS en línea compartido y sin dependencias
    externas.
+   **Principio gráfico y breve** (decisión de Arlex, 2026-12-16: la
+   página tenía mucho texto; es un flujo corto —QR a la página, página
+   al agente + prompt—): gráfico antes que texto. `/unirse` se abre con
+   ilustración SVG en línea y titular corto, el flujo en 3 iconos
+   (escaneas → tu agente te guía → cuidas), botones grandes Muse/Gemini
+   y tarjetas-icono de lo que la persona podrá hacer (registrarse,
+   entrar, reportar, ofrecer recursos, georreferenciarse), una frase
+   corta por tarjeta; lo técnico (conector/issuer, otros agentes) va en
+   un detalle plegable discreto al final. Acentos alegres cálidos —sol
+   `#f2b544`, coral `#e8836b`— solo para ilustración, iconos y
+   destacados, con alegría sobria y digna. La consola canónica
+   `GET /unirse/consola` (v1.2) refuerza las especificaciones UI/UX,
+   diseño y estilos: principios (gráfico antes que texto, una acción
+   principal por pantalla, iconografía consistente, estados visuales
+   claros), sistema visual (paleta con acentos, espaciado, radios,
+   sombras, tipografía, tamaños táctiles), patrones por tarea
+   (registro, autenticación, reporte con mapa/zona, recursos,
+   georreferencia con interruptor de servicio y consentimiento),
+   microcopys cortos, accesibilidad y responsive teléfono primero, para
+   que el agente gestione óptimamente los recursos sin exponer a nadie.
 3. **Conexión del agente**: registro dinámico de clientes OAuth (RFC 7591,
    ya implementado) + autorización con consentimiento explícito. En Muse no
    hay campo para pegar URL MCP ni enlace con prompt precargado documentado:

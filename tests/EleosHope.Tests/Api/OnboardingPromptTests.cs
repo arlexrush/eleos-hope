@@ -61,7 +61,7 @@ public sealed class OnboardingPromptTests
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
 
-        Assert.Equal("1.1", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("1.2", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("consola de referencia es la construida por Gemini", spec);
         Assert.Contains("no", spec);
         Assert.Contains("inventar otra", spec);
@@ -73,6 +73,21 @@ public sealed class OnboardingPromptTests
         Assert.Contains("48px", spec);
         Assert.Contains("sin", spec);
         Assert.Contains("scroll horizontal", spec);
+    }
+
+    [Fact]
+    public void ConsoleSpec_CarriesGraphicFirstUxNorm()
+    {
+        var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
+
+        Assert.Contains("gráfico antes que texto", spec);
+        Assert.Contains("Una acción principal", spec);
+        Assert.Contains("#f2b544", spec);
+        Assert.Contains("#e8836b", spec);
+        Assert.Contains("Patrones por tarea", spec);
+        Assert.Contains("Estoy de servicio", spec);
+        Assert.Contains("Microcopys", spec);
+        Assert.Contains("borrador local", spec);
     }
 
     [Fact]
@@ -90,3 +105,4 @@ public sealed class OnboardingPromptTests
         Assert.Contains("@media (min-width:44rem)", html);
     }
 }
+
