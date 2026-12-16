@@ -145,6 +145,7 @@ services:
       # Every gateway route and the cluster destination come from .env.dev.
       Gateway__ApiAddress: ${GATEWAY_API_ADDRESS_CONTAINER:-http://api:5080/}
       Gateway__AuthHost: ${GATEWAY_AUTH_HOST:-}
+      Gateway__RootPath: "${GATEWAY_ROUTE_ROOT_PATH:-/}"
       Gateway__ApiPath: "${GATEWAY_ROUTE_API_PATH:-/api/{**catch-all}}"
       Gateway__McpPath: "${GATEWAY_ROUTE_MCP_PATH:-/mcp/{**catch-all}}"
       Gateway__OAuthMetadataPath: "${GATEWAY_ROUTE_OAUTH_METADATA_PATH:-/.well-known/{**catch-all}}"

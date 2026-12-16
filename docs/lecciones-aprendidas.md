@@ -216,3 +216,12 @@ implementaciones EF en Infrastructure**.
   (`AllowedHosts`, sin host-header injection), y tras cambiar el
   `.env` hay que recrear el Api y verificar `/unirse/consola` y el
   PRM sin `localhost` ni `api:5080`.
+
+- **Raíz `/` sin ruta en el Gateway**: el Api tenía página raíz y el
+  login redirige a `/` por defecto (`ReturnUrlPolicy`), pero el Gateway
+  solo enrutaba `/mcp`, `/api`, `/.well-known`, `/sala`, `/unirse`,
+  `/connect` y `/account`, así que tras loguearse por el túnel el
+  navegador caía en un 404 del Gateway. Regla: toda ruta a la que el
+  Api redirija o enlace debe existir también como ruta del Gateway
+  (`GATEWAY_ROUTE_ROOT_PATH=/`), y la lista de rutas se revisa contra
+  los redirects y enlaces de las páginas, no solo contra los endpoints.
