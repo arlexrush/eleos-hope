@@ -340,8 +340,8 @@ public static class OnboardingEndpoints
 
             No expuestos al voluntario (solo coordinación, nunca como
             botones en su consola): `GET {{baseUrl}}/api/actors`,
-            `POST {{baseUrl}}/api/actors/{{actorId}}/suspend`,
-            `POST {{baseUrl}}/api/actors/{{actorId}}/reactivate` y
+            `POST {{baseUrl}}/api/actors/{actorId}/suspend`,
+            `POST {{baseUrl}}/api/actors/{actorId}/reactivate` y
             `POST {{baseUrl}}/api/invitations`.
 
             Usa solo las herramientas que el rol y los scopes de la
