@@ -40,6 +40,11 @@ builder.UseWolverine(opts =>
 {
     opts.Discovery.IncludeAssembly(typeof(Program).Assembly);
 
+    // Handlers depend only on Application ports (IInboxStore, IClock) with
+    // transparent registrations, so Wolverine's default
+    // ServiceLocationPolicy.NotAllowed holds: no service-location escape
+    // hatch for EF types is needed or allowed here.
+
     opts.UseRabbitMq(rabbitMq).AutoProvision();
     opts.PublishMessage<CaseReported>().ToRabbitQueue(queue);
     opts.PublishMessage<CapacityPublished>().ToRabbitQueue(queue);

@@ -6,6 +6,7 @@
     <ProjectReference Include="..\..\src\EleosHope.Domain\EleosHope.Domain.csproj" />
     <ProjectReference Include="..\..\src\EleosHope.Application\EleosHope.Application.csproj" />
     <ProjectReference Include="..\..\src\EleosHope.Api\EleosHope.Api.csproj" />
+    <ProjectReference Include="..\..\src\EleosHope.Worker\EleosHope.Worker.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />

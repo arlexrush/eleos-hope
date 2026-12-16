@@ -87,3 +87,47 @@ para no repetirlos. Cada entrada: síntoma, causa, corrección.
   caso, outbox, cola, inbox.
 - Un mensaje que desaparece sin error suele ser descubrimiento/routing,
   no el handler.
+- **Warning EF 10103 falso positivo**: `FirstOrDefault` sobre `FromSqlRaw`
+  con `ORDER BY ... LIMIT 1` dentro del SQL; EF no ve dentro del raw SQL.
+  Silenciado con `ConfigureWarnings(Ignore(RowLimitingOperationWithoutOrderByWarning))`
+  en el DbContext de dominio.
+- **ServiceLocationPolicy**: Wolverine 7 prohíbe por defecto resolver
+  servicios opacos (DbContext de EF) en handlers; cada envelope va a la
+  error queue con `InvalidServiceLocationException`. Parche temporal fue
+  `AlwaysUseServiceLocationFor<EleosHopeDbContext>()`; la corrección de
+  fondo (2026-12-16) fue desacoplar: los handlers ya no reciben DbContext
+  sino el puerto `IInboxStore`, y la excepción se eliminó.
+
+## Arquitectura / desacoplamiento (revisión 2026-12-16)
+
+Auditoría pedida por Arlex tras cuestionar que los handlers recibieran el
+DbContext. Regla resultante, para todo el código: **ninguna capa conoce
+detalles de persistencia de otra; los puertos viven en Application y las
+implementaciones EF en Infrastructure**.
+
+- **Worker/Handlers**: recibían `EleosHopeDbContext`, EF y excepciones
+  Npgsql. Ahora dependen solo de `IInboxStore` + `IClock` +
+  `INotificationChannel`. La semántica del inbox (lease, takeover atómico,
+  23505 = duplicado, resto propaga) vive en `EfInboxStore`.
+- **Worker/OutboxRelay**: usaba SQL crudo (`FOR UPDATE SKIP LOCKED`) y el
+  DbContext. Ahora orquesta sobre `IOutboxStore`; la transacción, intentos
+  y aparcado de venenos viven en `EfOutboxStore`. El log "Relayed ..." subió
+  de Debug a Information para que la verificación sea visible.
+- **ServiceLocationPolicy**: sin DbContext en handlers, la política por
+  defecto de Wolverine (`NotAllowed`) se cumple sin excepciones. Si un
+  handler futuro necesita un servicio opaco, la respuesta es un puerto,
+  no relajar la política.
+- **Api (AccountEndpoints/AuthSeeder/AuthorizationEndpoints)**: usan
+  `AuthDbContext`/`EleosHopeDbContext` directamente. Decisión: aceptable
+  como capa host de identidad — Identity/OpenIddict son infraestructura de
+  autenticación del propio Api, el registro atómico usuario+actor exige
+  compartir conexión/transacción entre ambos contextos, y no hay lógica de
+  dominio duplicada (actor/mandato se crean vía dominio y repositorios).
+  Si la gestión de cuentas crece (p. ej. aprobación de solicitantes del
+  flujo QR), extraer un puerto `IAccountStore` en Application.
+- **McpTools**: limpio; herramientas finas sobre handlers de Application,
+  sin referencias a Infrastructure.
+- **Application/Domain**: sin referencias a EF/Npgsql/Wolverine; los slices
+  usan repositorios, `IUnitOfWork`, `IEventPublisher`, `IClock`.
+- **Tests**: los handlers se prueban con un fake de `IInboxStore`, sin BD;
+  la política de lease sigue probada como función pura (`InboxLease`).
