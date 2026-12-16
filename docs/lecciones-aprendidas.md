@@ -91,3 +91,8 @@ para no repetirlos. Cada entrada: síntoma, causa, corrección.
   con `ORDER BY ... LIMIT 1` dentro del SQL; EF no ve dentro del raw SQL.
   Silenciado con `ConfigureWarnings(Ignore(RowLimitingOperationWithoutOrderByWarning))`
   en el DbContext de dominio.
+- **ServiceLocationPolicy**: Wolverine 7 prohíbe por defecto resolver
+  servicios opacos (DbContext de EF) en handlers; cada envelope va a la
+  error queue con `InvalidServiceLocationException`. Se permite
+  explícitamente: `opts.ServiceLocationPolicy = ServiceLocationPolicy.AlwaysAllowed`
+  (namespace `JasperFx.CodeGeneration`).
