@@ -23,9 +23,46 @@ cada variable por secciones.
 
 Solo se expone el Gateway local; el Api no recibe tráfico directo de internet. PostgreSQL, RabbitMQ y Redis quedan en local y el Docker Compose solo publica sus puertos en 127.0.0.1. El entorno expuesto lleva autenticación igual que producción. Si el PC está apagado o el túnel cae, Eleos no responde: es desarrollo, no producción.
 
-## Vía rápida sin dominio: Cloudflare Quick Tunnel (antes de comprar el dominio)
+## Vía recomendada sin dominio: Microsoft Dev Tunnels (URL fija)
 
-Para probar ya el Gateway desde internet sin comprar dominio ni tocar la VM, la opción principal es un **Cloudflare Quick Tunnel**: gratuito y sin cuenta.
+Elección de Arlex (2026-12-16): antes de comprar dominio, **Microsoft Dev Tunnels** como túnel persistente gratuito con **URL pública fija**, como el host fijo que Kynakee tiene en ngrok gratuito. El túnel se crea una vez con un ID elegido y se reutiliza siempre; `AUTH_ISSUER`/`AUTH_RESOURCE` se ponen una sola vez y el conector del agente no se reconecta en cada arranque.
+
+Primera vez (una sola vez):
+
+```powershell
+winget install Microsoft.devtunnel
+devtunnel user login -g
+```
+
+`devtunnel user login -g` inicia sesión con GitHub. Después, con la aplicación arriba (perfil `app`, Gateway en `127.0.0.1:5090`):
+
+```powershell
+.\arrancar-tunel-devtunnels-eleos.ps1
+```
+
+El script es idempotente: lee `DEVTUNNEL_ID` y `GATEWAY_HOST_PORT` de `.env.dev`, crea el túnel persistente si no existe (`devtunnel create <id> --allow-anonymous`), asegura el puerto (`devtunnel port create <id> -p 5090 --protocol http`) y el acceso anónimo (`devtunnel access create <id> --anonymous`), y levanta el host (`devtunnel host <id>`). Las siguientes veces solo levanta el host.
+
+URL resultante, fija entre arranques:
+
+```text
+https://<DEVTUNNEL_ID>-5090.<region>.devtunnels.ms
+```
+
+Ponerla una vez en `.env.dev` y reiniciar Api/Gateway:
+
+```ini
+DEVTUNNEL_ID=eleos-hope-dev
+AUTH_ISSUER=https://eleos-hope-dev-5090.<region>.devtunnels.ms/
+AUTH_RESOURCE=https://eleos-hope-dev-5090.<region>.devtunnels.ms/mcp
+```
+
+Probar `<url>/unirse` y conectar el agente con `<url>/mcp`. La primera visita en navegador puede mostrar una página intermedia anti-phishing de Microsoft: se confirma una vez con «Continue».
+
+Límites honestos: servicio en **public preview**, pensado para desarrollo (sin SLA, no production; los comandos pueden cambiar); **5 GB/mes** de ancho de banda por usuario y 10 túneles por usuario; un túnel sin actividad se borra tras 30 días. El **acceso anónimo** es necesario para que los agentes externos entren sin cuenta Microsoft/GitHub; la seguridad sigue siendo el OAuth del Api, igual que en producción.
+
+## Alternativa efímera sin dominio: Cloudflare Quick Tunnel
+
+Para una prueba inmediata sin cuenta, un **Cloudflare Quick Tunnel** es gratuito y sin registro, pero su URL es aleatoria y cambia en cada arranque.
 
 Secuencia:
 
@@ -62,7 +99,7 @@ Límites honestos de esta vía:
 - **Streaming SSE del MCP**: los quick tunnels pueden limitarlo; hay que verificarlo con la prueba real de conexión del agente. Si el MCP no fluye, esta vía sirve para `/unirse` y OAuth pero no para operar.
 - **Solo desarrollo, nunca production**: sin dominio propio no hay identidad estable ni confianza para voluntarios reales.
 
-Alternativas equivalentes: **Microsoft Dev Tunnels** (con cuenta GitHub; URL también temporal, pensada para desarrollo) y **ngrok** (cuenta gratuita con límites; Arlex prefirió evitarlo como vía principal). La vía WireGuard + dominio propio de abajo queda como paso posterior y definitivo.
+La vía WireGuard + dominio propio de abajo queda como paso posterior y definitivo.
 
 ## Qué hace Arlex y qué ya está preparado
 
