@@ -31,6 +31,9 @@ if ($missing) {
 #    caracteres especiales (@, #, /, etc.) sin codificar, la URI amqp://
 #    se rompe y RabbitMQ responde ACCESS_REFUSED.
 $env:ASPNETCORE_ENVIRONMENT = if ($envDev["ASPNETCORE_ENVIRONMENT"]) { $envDev["ASPNETCORE_ENVIRONMENT"] } else { "Development" }
+# Generic host (Worker) reads DOTNET_ENVIRONMENT; without it Wolverine
+# assumes Production and demands pre-generated handler code.
+$env:DOTNET_ENVIRONMENT = $env:ASPNETCORE_ENVIRONMENT
 $env:ConnectionStrings__EleosHope = "Host=localhost;Port=15432;Database=$($envDev['POSTGRES_DB']);Username=$($envDev['POSTGRES_USER']);Password=$($envDev['POSTGRES_PASSWORD'])"
 $rabbitUser = [uri]::EscapeDataString($envDev["RABBITMQ_DEFAULT_USER"])
 $rabbitPass = [uri]::EscapeDataString($envDev["RABBITMQ_DEFAULT_PASS"])
