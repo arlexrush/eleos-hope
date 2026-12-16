@@ -68,24 +68,29 @@ public static class AuthorizationEndpoints
             $"<input type=\"hidden\" name=\"{WebUtility.HtmlEncode(q.Key)}\" value=\"{WebUtility.HtmlEncode(q.Value.ToString())}\" />"));
         var scopes = string.Join(", ", request.GetScopes().Select(WebUtility.HtmlEncode));
 
-        var html = $"""
-            <!DOCTYPE html>
-            <html lang="es"><head><meta charset="utf-8"><title>Eleos Hope</title></head>
-            <body>
-              <h1>Autorizar agente en Eleos Hope</h1>
-              <p>{WebUtility.HtmlEncode(user.DisplayName)} ({actor.Role})</p>
-              {(actor.IsApproved ? "" : "<p><strong>Tu solicitud está pendiente de aprobación.</strong> " +
+        var body = $"""
+            <section class="card">
+              <h2>Autorizar agente en Eleos Hope</h2>
+              <p>{WebUtility.HtmlEncode(user.DisplayName)}
+                 <span class="badge">{actor.Role}</span></p>
+              {(actor.IsApproved ? "" : "<p class=\"notice warn\"><strong>Tu solicitud está pendiente de aprobación.</strong> " +
                   "Podrás conectar tu agente cuando un coordinador active tu rol.</p>")}
               <p>La aplicación <strong>{WebUtility.HtmlEncode(request.ClientId)}</strong>
-                 solicita acceso con estos permisos: {scopes}</p>
+                 solicita acceso con estos permisos:</p>
+              <p><code>{scopes}</code></p>
               <form method="post" action="/connect/authorize">
                 {hidden}
                 <input type="hidden" name="__RequestVerificationToken" value="{tokens.RequestToken}" />
-                <button type="submit" name="decision" value="accept">Autorizar</button>
-                <button type="submit" name="decision" value="deny">Denegar</button>
+                <div class="actions">
+                  <button type="submit" name="decision" value="accept">Autorizar</button>
+                  <button type="submit" name="decision" value="deny" class="ghost">Denegar</button>
+                </div>
               </form>
-            </body></html>
+              <p class="small muted">Tu contraseña nunca pasa por el chat ni por
+              tu agente; esta autorización puedes revocarla cuando quieras.</p>
+            </section>
             """;
+        var html = PageShell.Wrap("Autorizar agente", body);
         return Results.Content(html, "text/html; charset=utf-8");
     }
 
