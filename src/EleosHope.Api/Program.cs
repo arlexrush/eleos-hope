@@ -156,10 +156,23 @@ builder.Services.AddAuthorization(options =>
 
 builder.Services.AddHostedService<AuthSeeder>();
 
+// MCP Inspector runs in the browser on another localhost origin and fetches
+// OAuth metadata directly; allow it in Development only. Production keeps
+// no CORS: agents connect server-to-server or through their own backend.
+if (builder.Environment.IsDevelopment())
+{
+    builder.Services.AddCors(options => options.AddPolicy("mcp-inspector", policy => policy
+        .WithOrigins("http://localhost:6274", "http://127.0.0.1:6274")
+        .AllowAnyHeader()
+        .AllowAnyMethod()));
+}
+
 var app = builder.Build();
 
 if (knownProxies.Count > 0)
     app.UseForwardedHeaders();
+if (app.Environment.IsDevelopment())
+    app.UseCors("mcp-inspector");
 app.UseAuthentication();
 app.UseAuthorization();
 
