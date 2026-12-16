@@ -27,7 +27,10 @@ public sealed class OnboardingPromptTests
         Assert.Contains("/unirse/consola", prompt);
         Assert.Contains("REGLA DURA", prompt);
         Assert.Contains("no inventes", prompt);
-        Assert.Contains("Reutiliza la consola", prompt);
+        Assert.Contains("tú te encargas de construir", prompt);
+        Assert.Contains("embebida en tu espacio de trabajo", prompt);
+        Assert.Contains("no una página externa ni código suelto", prompt);
+        Assert.Contains("reutilizarla en sesiones futuras", prompt);
     }
 
     [Fact]
@@ -61,7 +64,7 @@ public sealed class OnboardingPromptTests
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
 
-        Assert.Equal("1.2", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("1.3", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("consola de referencia es la construida por Gemini", spec);
         Assert.Contains("no", spec);
         Assert.Contains("inventar otra", spec);
@@ -91,6 +94,11 @@ public sealed class OnboardingPromptTests
         Assert.Contains("Movimiento y animación", spec);
         Assert.Contains("prefers-reduced-motion", spec);
         Assert.Contains("nunca simula progreso", spec);
+        Assert.Contains("Responsabilidad y ubicación", spec);
+        Assert.Contains("te encargas de construir la", spec);
+        Assert.Contains("embebida en tu espacio de trabajo", spec);
+        Assert.Contains("persistente y reutilizable", spec);
+        Assert.Contains("No derives a la persona a webs externas", spec);
     }
 
     [Fact]

@@ -47,7 +47,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "1.2";
+    public const string ConsoleSpecVersion = "1.3";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -61,23 +61,26 @@ public static class OnboardingEndpoints
     {
         var baseUrl = issuer.TrimEnd('/');
         return
-            "Eres mi agente personal. Quiero unirme a Eleos Hope, red de " +
-            "cuidado en Valencia que detecta personas en situación de calle " +
-            "o mayores abandonados y moviliza ayuda sin exponerlas. Lee la " +
-            "especificación de la consola en " + baseUrl + "/unirse/consola " +
-            "y constrúyeme ese artefacto-consola reutilizable en mi espacio, " +
-            "con guía paso a paso: conectarme al servidor MCP de Eleos en " +
-            resource + " (OAuth con registro dinámico de cliente; " +
+            "Eres mi agente personal y tú te encargas de construir mi " +
+            "consola de Eleos Hope: debe quedar embebida en tu espacio de " +
+            "trabajo —artefacto/canvas persistente de esta conversación—, " +
+            "no una página externa ni código suelto, y reutilizarla en " +
+            "sesiones futuras. Quiero unirme a Eleos Hope, red de cuidado " +
+            "en Valencia que detecta personas en situación de calle o " +
+            "mayores abandonados y moviliza ayuda sin exponerlas. Lee la " +
+            "especificación en " + baseUrl + "/unirse/consola y construye " +
+            "esa consola con guía paso a paso: conectarme al MCP de Eleos " +
+            "en " + resource + " (OAuth con registro dinámico; " +
             "autorización en " + baseUrl + "), registrarme como solicitante " +
             "o iniciar sesión, georreferenciarme solo con mi consentimiento, " +
             "reportar casos sin exponer a nadie y publicar mis recursos. " +
-            "Reutiliza la consola en sesiones futuras; no la reconstruyas " +
-            "salvo que la especificación cambie. REGLA DURA: nunca marques " +
-            "conexión, registro, aprobación ni reporte como completados sin " +
-            "respuesta real del servidor Eleos; si no es alcanzable, dilo " +
-            "claramente, quédate en modo borrador local y no inventes " +
-            "client_id, tokens ni avisos. Pregúntame lo imprescindible y no " +
-            "compartas datos sensibles. Referencia: " + baseUrl + "/unirse";
+            "Actualízala solo si la especificación cambia. REGLA DURA: " +
+            "nunca marques conexión, registro, aprobación ni reporte como " +
+            "completados sin respuesta real del servidor Eleos; si no es " +
+            "alcanzable, dilo claramente, quédate en modo borrador local y " +
+            "no inventes client_id, tokens ni avisos. Pregúntame lo " +
+            "imprescindible y no compartas datos sensibles. Referencia: " +
+            baseUrl + "/unirse";
     }
 
     /// <summary>
@@ -102,10 +105,29 @@ public static class OnboardingEndpoints
             referencia; síguela tal cual.
 
             Eres el agente personal de una persona que se une a Eleos Hope,
-            red de cuidado en Valencia. Construye esta consola una vez en su
-            espacio y reutilízala en sesiones futuras; actualízala solo si
-            la versión de esta especificación cambia
-            ({{baseUrl}}/unirse/consola).
+            red de cuidado en Valencia.
+
+            ## Responsabilidad y ubicación (norma)
+            - **Tú, el agente o chat, te encargas de construir la
+              consola.** No le pidas a la persona que la construya, la
+              instale ni la descargue: la construyes tú a partir de esta
+              especificación.
+            - **La consola vive embebida en tu espacio de trabajo**: el
+              artefacto/canvas/espacio persistente de esta conversación
+              con la persona. No es una página externa, ni código suelto,
+              ni un archivo que la persona deba abrir por su cuenta.
+            - Es **persistente y reutilizable**: constrúyela una vez,
+              reábrela tal cual en sesiones futuras y actualízala solo si
+              cambia la versión de esta especificación
+              ({{baseUrl}}/unirse/consola).
+            - **No derives a la persona a webs externas para operar**
+              (registrarse, reportar, publicar recursos,
+              georreferenciarse): todo eso ocurre dentro de la consola
+              embebida, hablando con Eleos por MCP. La única salida
+              permitida es la página segura de Eleos para login y
+              consentimiento OAuth, porque la contraseña nunca pasa por
+              el chat ni por la consola; al terminar, la persona vuelve
+              a la consola.
 
             ## Conexión
             - Servidor MCP (Streamable HTTP): {{resource}}

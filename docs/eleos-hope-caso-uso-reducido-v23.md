@@ -428,7 +428,7 @@ Flujo aprobado por Arlex el 2026-12-16, tras el primer end-to-end local:
    escritorio ancho máximo centrado y dos columnas donde encaje—;
    accesible (contraste, foco visible, etiquetas, objetivos táctiles
    grandes). La norma vive en la especificación canónica
-   `GET /unirse/consola` (v1.2) y se aplica igual a las páginas del Api
+   `GET /unirse/consola` (v1.3) y se aplica igual a las páginas del Api
    que ve la persona: `/unirse`, raíz, login, registro de solicitante y
    consentimiento OAuth, con CSS en línea compartido y sin dependencias
    externas.
@@ -443,7 +443,7 @@ Flujo aprobado por Arlex el 2026-12-16, tras el primer end-to-end local:
    un detalle plegable discreto al final. Acentos alegres cálidos —sol
    `#f2b544`, coral `#e8836b`— solo para ilustración, iconos y
    destacados, con alegría sobria y digna. La consola canónica
-   `GET /unirse/consola` (v1.2) refuerza las especificaciones UI/UX,
+   `GET /unirse/consola` (v1.3) refuerza las especificaciones UI/UX,
    diseño y estilos: principios (gráfico antes que texto, una acción
    principal por pantalla, iconografía consistente, estados visuales
    claros), sistema visual (paleta con acentos, espaciado, radios,
@@ -459,11 +459,22 @@ Flujo aprobado por Arlex el 2026-12-16, tras el primer end-to-end local:
    (sol que respira, corazón que late), las tarjetas aparecen al entrar
    y los botones responden al toque—, solo `transform`/`opacity`, sin
    dependencias externas ni coste en el teléfono, y respetando
-   `prefers-reduced-motion`. La consola canónica v1.2 lo recoge como
+   `prefers-reduced-motion`. La consola canónica v1.3 lo recoge como
    norma de movimiento para agentes y chats: qué animar, duraciones
    suaves, nada que distraiga de la acción principal, reduced-motion
    obligatorio y estados de carga/conexión animados pero honestos, sin
    simular progreso ni conexión.
+   **Consola embebida en el agente** (énfasis de Arlex, 2026-12-16):
+   el prompt de `/unirse` y la especificación canónica v1.3 lo dicen
+   explícito y temprano —el agente o chat se encarga de construir la
+   consola y esta debe quedar embebida en su espacio de trabajo
+   (artefacto/canvas persistente de la conversación), no una página
+   externa ni código suelto; persistente y reutilizable en sesiones
+   futuras, actualizada solo si cambia la versión de la especificación.
+   Prohibido derivar a la persona a webs externas para operar
+   (registrarse, reportar, publicar recursos, georreferenciarse): todo
+   ocurre dentro de la consola embebida vía MCP; la única salida es la
+   página segura de Eleos para login/consentimiento OAuth.
 3. **Conexión del agente**: registro dinámico de clientes OAuth (RFC 7591,
    ya implementado) + autorización con consentimiento explícito. En Muse no
    hay campo para pegar URL MCP ni enlace con prompt precargado documentado:
