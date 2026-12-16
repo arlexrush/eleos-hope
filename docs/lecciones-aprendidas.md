@@ -186,3 +186,20 @@ implementaciones EF en Infrastructure**.
   `Suspended` al enum: sin migración; `Pending|Rejected` quedan legados
   reactivables. Lección: no poner fricción de aprobación donde el
   modelo social es confianza; diseñar la revocación, no la espera.
+
+## Túnel Dev Tunnels y PowerShell (2026-12-17)
+
+- **NativeCommandError con `$ErrorActionPreference = "Stop"`**: en
+  Windows PowerShell 5.1, la salida de error (stderr) de un comando
+  nativo se convierte en excepción terminante aunque se redirija a
+  `$null`. El script del túnel murió en su primera corrida con
+  «Tunnel not found: eleos-hope-dev» en `devtunnel show`, cuando ese
+  «not found» era el camino esperado para crear el túnel. Regla: toda
+  comprobación nativa con error esperado baja temporalmente a
+  `Continue`, captura salida y decide por `$LASTEXITCODE`, restaurando
+  después (compatible 5.1 y 7). Relacionado: tras `winget install`,
+  la terminal abierta no ve el alias nuevo (PATH viejo) y una
+  instalación registrada en winget puede no tener ejecutable en disco
+  (se resolvió desinstalando y reinstalando); el script resuelve
+  `devtunnel` por PATH actual, PATH refrescado del registro y carpeta
+  WinGet `Packages`, en ese orden.

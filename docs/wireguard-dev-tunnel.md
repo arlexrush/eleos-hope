@@ -40,7 +40,7 @@ devtunnel user login -g
 .\arrancar-tunel-devtunnels-eleos.ps1
 ```
 
-El script es idempotente: lee `DEVTUNNEL_ID` y `GATEWAY_HOST_PORT` de `.env.dev`, crea el túnel persistente si no existe (`devtunnel create <id> --allow-anonymous`), asegura el puerto (`devtunnel port create <id> -p 5090 --protocol http`) y el acceso anónimo (`devtunnel access create <id> --anonymous`), y levanta el host (`devtunnel host <id>`). Las siguientes veces solo levanta el host.
+El script es idempotente: resuelve `devtunnel` aunque el PATH de la terminal esté viejo (PATH actual, PATH refrescado del registro y carpeta WinGet `Packages`), comprueba que el Gateway responde en `http://localhost:5090/health` antes de crear nada (si no, indica el comando Compose con perfil `app` y sale), lee `DEVTUNNEL_ID` y `GATEWAY_HOST_PORT` de `.env.dev`, crea el túnel persistente si no existe —la primera vez «Tunnel not found» es el camino esperado, no un fallo—, asegura el puerto (`devtunnel port create <id> -p 5090 --protocol http`) y el acceso anónimo (`devtunnel access create <id> --anonymous`), captura la URL fija de `devtunnel show` y escribe `AUTH_ISSUER`/`AUTH_RESOURCE` en `.env.dev` solo si no coinciden (el resto del archivo queda intacto), levanta el host y verifica `<url>/unirse`. Ctrl+C cierra el host; el túnel y su URL quedan guardados. Las siguientes veces solo levanta el host.
 
 URL resultante, fija entre arranques:
 
@@ -48,7 +48,7 @@ URL resultante, fija entre arranques:
 https://<DEVTUNNEL_ID>-5090.<region>.devtunnels.ms
 ```
 
-Ponerla una vez en `.env.dev` y reiniciar Api/Gateway:
+El script la pone una vez en `.env.dev`; después hay que reiniciar Api/Gateway para que tomen la URL pública:
 
 ```ini
 DEVTUNNEL_ID=eleos-hope-dev
