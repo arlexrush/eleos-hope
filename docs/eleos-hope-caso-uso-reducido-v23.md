@@ -384,20 +384,31 @@ Flujo aprobado por Arlex el 2026-12-16, tras el primer end-to-end local:
 1. **QR público** (redes, tarjetas, pancartas, landing) → `eleoshope.org/unirse`.
    El QR solo apunta al dominio propio verificable; nunca ordena a un agente
    conectarse a una URL arbitraria. Junto al QR impreso va la URL escrita.
-2. **Página `/unirse`** (Api, pública): explica la red en lenguaje llano y
-   provee **enlaces directos al agente con el prompt incluido** donde la
-   plataforma lo permite (corrección de Arlex, 2026-12-16): «Abrir en
-   ChatGPT» (`chatgpt.com/?q=…`) y «Abrir en Claude» (`claude.ai/new?q=…`),
-   con el prompt completo URL-encoded generado en servidor desde
-   configuración. El prompt instruye al agente a construir el
-   artefacto-consola de Eleos en el espacio de la persona —conectarse al
-   MCP (OAuth + DCR), registrarse o iniciar sesión, reportar casos sin
-   exponer a nadie, publicar recursos y georreferenciarse con
-   consentimiento—. Muse no documenta enlace con prompt precargado y
-   Gemini ignora `?q=`, así que para ellos (y como respaldo universal, pues
-   `?q=` es parámetro observado, no contrato oficial) la página mantiene el
-   botón «Copiar mensaje», la URL del conector MCP, el issuer OAuth y el
-   enlace al registro directo.
+2. **Página `/unirse`** (Api, pública): explica la red en lenguaje llano.
+   **Agentes recomendados: Muse y Gemini** (decisión de Arlex,
+   2026-12-16, tras probar el flujo: ChatGPT y Claude levantan un flujo
+   engorroso antes del artefacto; Gemini construyó la mejor consola).
+   Botones principales grandes «Unirme con Muse» y «Unirme con Gemini»:
+   un solo toque copia el prompt y abre el agente (muse.ai /
+   gemini.google.com); como ninguno soporta prompt precargado por URL, la
+   página indica «pega el mensaje copiado y envíalo». ChatGPT
+   (`chatgpt.com/?q=…`) y Claude (`claude.ai/new?q=…`) quedan como
+   enlaces secundarios discretos con el prompt precargado (parámetro
+   observado, no contrato oficial). Se mantienen la URL del conector
+   MCP, el issuer OAuth y el enlace al registro directo.
+   El prompt referencia la **especificación canónica y versionada de la
+   consola** en `GET /unirse/consola` (markdown: secciones, guía paso a
+   paso, protocolo de dignidad, herramientas MCP): el agente la lee y
+   construye el artefacto-consola siempre igual, **una vez**, y lo
+   reutiliza en sesiones futuras; solo lo actualiza si la versión de la
+   especificación cambia.
+   **Regla anti-simulación** (lección de la prueba con Gemini,
+   2026-12-16: al no alcanzar `localhost` desde su entorno, la consola
+   simuló la conexión, inventó un client_id y marcó pasos completados):
+   nunca marcar conexión, registro, aprobación ni reporte como
+   completados sin respuesta real del servidor Eleos; si no es
+   alcanzable, decirlo claramente, quedarse en modo borrador local
+   etiquetado como borrador y no inventar client_id, tokens ni avisos.
 3. **Conexión del agente**: registro dinámico de clientes OAuth (RFC 7591,
    ya implementado) + autorización con consentimiento explícito. En Muse no
    hay campo para pegar URL MCP ni enlace con prompt precargado documentado:
@@ -423,6 +434,5 @@ Modelo: `Actor.ApprovalStatus` (`Pending|Approved|Rejected`),
 `20261216140000_AddActorApproval` (actores existentes quedan `Approved`).
 Invariante: ningún mandato puede concederse a un actor no aprobado.
 
-Pendiente de esta superficie: formulario de unión dentro del agente
-(artefacto-consola), página `/invitacion/<token>`, aviso por correo al
+Pendiente de esta superficie: página `/invitacion/<token>`, aviso por correo al
 aprobar/rechazar y confirmación de email del solicitante.

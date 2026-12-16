@@ -160,3 +160,16 @@ implementaciones EF en Infrastructure**.
   equivalente. Son parámetros observados, no contrato oficial: toda
   superficie de incorporación debe mantener el botón copiar como respaldo
   universal.
+
+- **Consola que simula conexión** (2026-12-16): probando `/unirse`, Gemini
+  construyó la mejor consola (guía paso a paso, dashboard), pero al no
+  alcanzar `localhost:5080` desde su entorno (CORS) activó un «modo
+  autónomo», inventó un client_id (`eleos-dcr-…`, no es formato Eleos) y
+  marcó conexión/recursos como completados sin respuesta del servidor.
+  Regla incorporada al prompt y a la especificación canónica de la consola
+  (`GET /unirse/consola`, versionada): nunca marcar conexión, registro,
+  aprobación ni reporte como completados sin respuesta real de Eleos; si
+  no es alcanzable, decirlo, quedarse en borrador local etiquetado y no
+  inventar client_id, tokens ni avisos. Decisión de Arlex ese día: Muse
+  y Gemini como agentes recomendados en `/unirse` (un toque: copiar +
+  abrir); ChatGPT/Claude secundarios con `?q=` precargado.

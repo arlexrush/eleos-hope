@@ -32,6 +32,7 @@ public static class OnboardingEndpoints
     public static void MapOnboardingEndpoints(this WebApplication app)
     {
         app.MapGet("/unirse", JoinLanding);
+        app.MapGet("/unirse/consola", ConsoleSpec);
         app.MapGet("/account/join", JoinForm);
         app.MapPost("/account/join", JoinAsync);
 
@@ -45,27 +46,112 @@ public static class OnboardingEndpoints
         app.MapPost("/api/applicants/{actorId:guid}/reject", RejectAsync).RequireAuthorization(coordination);
     }
 
+    /// <summary>Version of the canonical console specification.</summary>
+    public const string ConsoleSpecVersion = "1.0";
+
     /// <summary>
-    /// Prompt handed to the person's personal agent. It asks the agent to
-    /// build its console artifact and connect to Eleos; credentials never
-    /// pass through the chat.
+    /// Prompt handed to the person's personal agent. It points the agent
+    /// at the canonical, versioned console specification so every console
+    /// is built the same way, once, and reused; credentials never pass
+    /// through the chat. The hard anti-simulation rule comes from the
+    /// 2026-12-16 Gemini test: a console that cannot reach Eleos must say
+    /// so, never invent a connection.
     /// </summary>
     public static string BuildJoinPrompt(string resource, string issuer)
     {
         var baseUrl = issuer.TrimEnd('/');
         return
-            "Eres mi agente personal. Quiero unirme a Eleos Hope, una red de " +
-            "cuidado en Valencia que detecta personas en situación de calle o " +
-            "mayores abandonados y moviliza ayuda sin exponerlas. " +
-            "Constrúyeme un artefacto o consola en mi espacio desde el que " +
-            "pueda: conectarme al servidor MCP de Eleos en " + resource +
-            " (OAuth con registro dinámico de cliente; autorización en " +
-            baseUrl + "), registrarme como solicitante o iniciar sesión, " +
-            "reportar casos sin exponer a las personas afectadas, publicar " +
-            "mis recursos y servicios, y georreferenciarme solo con mi " +
-            "consentimiento. Guíame paso a paso, pregúntame lo imprescindible " +
-            "y no compartas datos sensibles. Referencia: " + baseUrl + "/unirse";
+            "Eres mi agente personal. Quiero unirme a Eleos Hope, red de " +
+            "cuidado en Valencia que detecta personas en situación de calle " +
+            "o mayores abandonados y moviliza ayuda sin exponerlas. Lee la " +
+            "especificación de la consola en " + baseUrl + "/unirse/consola " +
+            "y constrúyeme ese artefacto-consola reutilizable en mi espacio, " +
+            "con guía paso a paso: conectarme al servidor MCP de Eleos en " +
+            resource + " (OAuth con registro dinámico de cliente; " +
+            "autorización en " + baseUrl + "), registrarme como solicitante " +
+            "o iniciar sesión, georreferenciarme solo con mi consentimiento, " +
+            "reportar casos sin exponer a nadie y publicar mis recursos. " +
+            "Reutiliza la consola en sesiones futuras; no la reconstruyas " +
+            "salvo que la especificación cambie. REGLA DURA: nunca marques " +
+            "conexión, registro, aprobación ni reporte como completados sin " +
+            "respuesta real del servidor Eleos; si no es alcanzable, dilo " +
+            "claramente, quédate en modo borrador local y no inventes " +
+            "client_id, tokens ni avisos. Pregúntame lo imprescindible y no " +
+            "compartas datos sensibles. Referencia: " + baseUrl + "/unirse";
     }
+
+    /// <summary>
+    /// Canonical, versioned specification of the console artifact each
+    /// personal agent builds once and reuses. Served as markdown so any
+    /// agent can read it; bump <see cref="ConsoleSpecVersion"/> when it
+    /// changes so consoles know to update.
+    /// </summary>
+    public static string BuildConsoleSpec(string resource, string issuer)
+    {
+        var baseUrl = issuer.TrimEnd('/');
+        return $$"""
+            # Consola Eleos Hope — especificación del artefacto (v{{ConsoleSpecVersion}})
+
+            Eres el agente personal de una persona que se une a Eleos Hope,
+            red de cuidado en Valencia. Construye esta consola una vez en su
+            espacio y reutilízala en sesiones futuras; actualízala solo si
+            la versión de esta especificación cambia
+            ({{baseUrl}}/unirse/consola).
+
+            ## Conexión
+            - Servidor MCP (Streamable HTTP): {{resource}}
+            - Autorización OAuth 2.1: {{baseUrl}} (registro dinámico de
+              cliente RFC 7591, PKCE, consentimiento explícito).
+            - La contraseña nunca pasa por el chat ni por la consola: el
+              registro y el login ocurren en la página segura de Eleos.
+            - Tras registrarse, la persona queda solicitante pendiente sin
+              permisos operativos hasta que un coordinador apruebe su rol
+              (monitor o proveedor). La consola debe mostrar ese estado
+              tal cual lo responda el servidor.
+
+            ## Guía paso a paso (secciones de la consola)
+            1. **Conectar MCP y OAuth**: estado real de la conexión.
+            2. **Registro / inicio de sesión**: enlace a la página segura
+               de Eleos y estado de aprobación.
+            3. **Ubicación**: solo con consentimiento explícito y mientras
+               la persona esté de servicio; interruptor claro de
+               activar/pausar. La posición exacta es solo para el
+               coordinador; la vista pública se agrega por zona.
+            4. **Reportar caso**: situación, zona, urgencia, necesidades y
+               recursos ya presentes en el lugar, sin exponer a la persona
+               afectada (ver protocolo de dignidad).
+            5. **Mis recursos**: lo que la persona puede aportar —tiempo,
+               comida, mantas, ducha, transporte— con horarios y radio.
+
+            ## Protocolo de dignidad
+            - Nunca fotos, nombres ni ubicación exacta de personas en
+              situación vulnerable; se reporta la situación, no la identidad.
+            - La ayuda nunca se condiciona a asistir a culto, orar o
+              escuchar un mensaje religioso.
+            - Emergencia: 112. Riesgo suicida: 024. La consola no diagnostica
+              ni sustituye a CAST ni a los servicios sociales.
+
+            ## Regla dura: no simular
+            - Nunca marques conexión, registro, aprobación ni reporte como
+              completados sin respuesta real del servidor Eleos.
+            - Si el servidor no es alcanzable, dilo claramente, quédate en
+              modo borrador local y no inventes client_id, tokens, avisos
+              ni casos. Un borrador local debe etiquetarse como borrador.
+
+            ## Herramientas MCP
+            `create_case`, `add_observation`, `get_case_status`,
+            `record_outcome`, `publish_capacity`, `publish_transport`,
+            `find_resources`, `public_situation_summary`,
+            `reserve_resource`, `accept_commitment`, `decline_invitation`.
+            Usa solo las que el rol y los scopes de la persona permitan;
+            ante un error de autorización, explícalo sin reintentar a ciegas.
+            """;
+    }
+
+    private static IResult ConsoleSpec(IOptions<AuthSettings> settings) =>
+        Results.Content(
+            BuildConsoleSpec(settings.Value.Resource, settings.Value.Issuer),
+            "text/markdown; charset=utf-8");
 
     /// <summary>
     /// Direct agent links with the prompt preloaded where the platform
@@ -100,19 +186,32 @@ public static class OnboardingEndpoints
               calle, una persona mayor sola— y movilizan ayuda real sin exponer
               a nadie.</p>
               <h2>Únete desde tu agente personal</h2>
-              <p>Abre tu agente con el mensaje ya preparado: construirá tu consola
-              de Eleos y te guiará para conectarte, registrarte y empezar a
-              cuidar. Revisa el mensaje y envíalo.</p>
+              <p>Recomendamos Muse o Gemini. Un toque copia el mensaje y abre
+              tu agente: pega el mensaje copiado y envíalo. Tu agente
+              construirá tu consola de Eleos —una sola vez, reutilizable— y
+              te guiará para conectarte, registrarte y empezar a cuidar.</p>
               <p>
-                <a href="{{chatGpt}}"><button type="button">Abrir en ChatGPT</button></a>
-                <a href="{{claude}}"><button type="button">Abrir en Claude</button></a>
+                <button type="button" style="font-size:1.25em;padding:.6em 1.2em"
+                  onclick="joinAgent('https://muse.ai')">Unirme con Muse</button>
+                <button type="button" style="font-size:1.25em;padding:.6em 1.2em"
+                  onclick="joinAgent('https://gemini.google.com')">Unirme con Gemini</button>
               </p>
-              <p>¿Usas Muse o Gemini? Copia el mensaje y pégalo en tu agente:</p>
+              <p id="copied" hidden>Mensaje copiado: pega el mensaje copiado
+              en tu agente y envíalo.</p>
               <textarea id="prompt" rows="6" cols="70" readonly>{{prompt}}</textarea>
-              <p>
-                <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('prompt').value)">Copiar mensaje para Muse o Gemini</button>
-                <a href="https://muse.ai">Abrir Muse</a>
-              </p>
+              <p><small>¿Usas otro agente?
+                <a href="{{chatGpt}}">ChatGPT</a> ·
+                <a href="{{claude}}">Claude</a>
+                (se abren con el mensaje ya preparado)</small></p>
+              <script>
+              async function joinAgent(url) {
+                var text = document.getElementById('prompt').value;
+                try { await navigator.clipboard.writeText(text); }
+                catch (e) { document.getElementById('prompt').select(); }
+                document.getElementById('copied').hidden = false;
+                window.open(url, '_blank');
+              }
+              </script>
               <ol>
                 <li>Tu agente iniciará la conexión y te llevará a la página segura
                 de Eleos para crear tu cuenta y autorizar el acceso. Tu contraseña
