@@ -15,8 +15,9 @@ namespace EleosHope.Api.Security;
 /// Idempotent startup seeding: OAuth scopes (bound to the MCP resource),
 /// public PKCE clients from configuration, and the bootstrap administrator
 /// (only when no user exists and credentials are configured via secrets).
-/// Dynamic Client Registration / Client ID Metadata Documents are not
-/// implemented yet; agents use a configured client until then.
+/// Agents register dynamically (RFC 7591); on startup every existing
+/// client is repaired to carry the full Eleos scope set and the resource
+/// permission, so clients registered by older builds keep working.
 /// </summary>
 public sealed class AuthSeeder(
     IServiceScopeFactory scopeFactory,
@@ -78,6 +79,26 @@ public sealed class AuthSeeder(
 
             await applicationManager.CreateAsync(descriptor, cancellationToken);
             logger.LogInformation("Seeded OAuth client {ClientId}", client.ClientId);
+        }
+
+        // Repair clients registered by older builds (missing scope/resource
+        // permissions) instead of forcing people to re-register their agent.
+        await foreach (var application in applicationManager.ListAsync(cancellationToken: cancellationToken))
+        {
+            var descriptor = new OpenIddictApplicationDescriptor();
+            await applicationManager.PopulateAsync(descriptor, application, cancellationToken);
+            var before = descriptor.Permissions.Count;
+            foreach (var scopeName in RoleScopes.All
+                         .Append(global::OpenIddict.Abstractions.OpenIddictConstants.Scopes.OpenId)
+                         .Append(global::OpenIddict.Abstractions.OpenIddictConstants.Scopes.Profile)
+                         .Append(global::OpenIddict.Abstractions.OpenIddictConstants.Scopes.OfflineAccess))
+                descriptor.Permissions.Add(Permissions.Prefixes.Scope + scopeName);
+            descriptor.Permissions.Add(Permissions.Prefixes.Resource + auth.Resource);
+            if (descriptor.Permissions.Count != before)
+            {
+                await applicationManager.UpdateAsync(application, descriptor, cancellationToken);
+                logger.LogInformation("Repaired OAuth client {ClientId} permissions", descriptor.ClientId);
+            }
         }
 
         await SeedBootstrapAdminAsync(services, auth, cancellationToken);
