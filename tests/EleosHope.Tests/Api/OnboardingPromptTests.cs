@@ -32,6 +32,8 @@ public sealed class OnboardingPromptTests
         Assert.Contains("embebida en tu espacio de trabajo", prompt);
         Assert.Contains("no una página externa ni código suelto", prompt);
         Assert.Contains("reutilizarla en sesiones futuras", prompt);
+        Assert.Contains("sin esperar aprobación", prompt);
+        Assert.DoesNotContain("solicitante", prompt);
     }
 
     [Fact]
@@ -65,7 +67,7 @@ public sealed class OnboardingPromptTests
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
 
-        Assert.Equal("1.3", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("1.4", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("consola de referencia es la construida por Gemini", spec);
         Assert.Contains("no", spec);
         Assert.Contains("inventar otra", spec);
@@ -102,6 +104,10 @@ public sealed class OnboardingPromptTests
         Assert.Contains("embebida en tu espacio de trabajo", spec);
         Assert.Contains("persistente y reutilizable", spec);
         Assert.Contains("No derives a la persona a webs externas", spec);
+        Assert.Contains("activa al instante", spec);
+        Assert.Contains("nadie espera aprobación", spec);
+        Assert.Contains("te registras y ya cuidas", spec);
+        Assert.DoesNotContain("Pendiente de aprobación", spec);
     }
 
     [Fact]

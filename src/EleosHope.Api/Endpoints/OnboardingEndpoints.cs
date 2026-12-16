@@ -16,8 +16,10 @@ using OpenIddict.Validation.AspNetCore;
 namespace EleosHope.Api.Endpoints;
 
 /// <summary>
-/// Public onboarding (QR flow): /unirse landing, applicant registration
-/// (pending, no operative scopes) and coordinator approval. The personal
+/// Public onboarding (QR flow): /unirse landing and volunteer
+/// registration with immediate activation — volunteering waits for no
+/// approval (Arlex, 2026-12-16); coordinators suspend/reactivate after
+/// the fact on abuse. The personal
 /// invitation path in <see cref="AccountEndpoints"/> stays as the direct
 /// entry for known people. Account creation still lives in the Api host
 /// (Identity/OpenIddict are its auth infrastructure; see lessons learned);
@@ -41,13 +43,13 @@ public static class OnboardingEndpoints
             AuthenticationSchemes = OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme,
             Policy = "scope:" + Scopes.CoordinationManage
         };
-        app.MapGet("/api/applicants", ListApplicantsAsync).RequireAuthorization(coordination);
-        app.MapPost("/api/applicants/{actorId:guid}/approve", ApproveAsync).RequireAuthorization(coordination);
-        app.MapPost("/api/applicants/{actorId:guid}/reject", RejectAsync).RequireAuthorization(coordination);
+        app.MapGet("/api/actors", ListActorsAsync).RequireAuthorization(coordination);
+        app.MapPost("/api/actors/{actorId:guid}/suspend", SuspendAsync).RequireAuthorization(coordination);
+        app.MapPost("/api/actors/{actorId:guid}/reactivate", ReactivateAsync).RequireAuthorization(coordination);
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "1.3";
+    public const string ConsoleSpecVersion = "1.4";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -71,11 +73,12 @@ public static class OnboardingEndpoints
             "especificación en " + baseUrl + "/unirse/consola y construye " +
             "esa consola con guía paso a paso: conectarme al MCP de Eleos " +
             "en " + resource + " (OAuth con registro dinámico; " +
-            "autorización en " + baseUrl + "), registrarme como solicitante " +
+            "autorización en " + baseUrl + "), registrarme como voluntario/a " +
+            "(activo al instante, sin esperar aprobación) " +
             "o iniciar sesión, georreferenciarme solo con mi consentimiento, " +
             "reportar casos sin exponer a nadie y publicar mis recursos. " +
             "Actualízala solo si la especificación cambia. REGLA DURA: " +
-            "nunca marques conexión, registro, aprobación ni reporte como " +
+            "nunca marques conexión, registro ni reporte como " +
             "completados sin respuesta real del servidor Eleos; si no es " +
             "alcanzable, dilo claramente, quédate en modo borrador local y " +
             "no inventes client_id, tokens ni avisos. Pregúntame lo " +
@@ -135,15 +138,16 @@ public static class OnboardingEndpoints
               cliente RFC 7591, PKCE, consentimiento explícito).
             - La contraseña nunca pasa por el chat ni por la consola: el
               registro y el login ocurren en la página segura de Eleos.
-            - Tras registrarse, la persona queda solicitante pendiente sin
-              permisos operativos hasta que un coordinador apruebe su rol
-              (monitor o proveedor). La consola debe mostrar ese estado
-              tal cual lo responda el servidor.
+            - Al registrarse, la persona queda activa al instante como
+              monitor o proveedor, con sus permisos operativos: esto es
+              voluntariado y nadie espera aprobación. Solo un coordinador
+              puede suspenderla después ante abuso; la consola muestra el
+              estado tal cual lo responda el servidor.
 
             ## Guía paso a paso (secciones de la consola)
             1. **Conectar MCP y OAuth**: estado real de la conexión.
             2. **Registro / inicio de sesión**: enlace a la página segura
-               de Eleos y estado de aprobación.
+               de Eleos; al registrarse queda activa al instante.
             3. **Ubicación**: solo con consentimiento explícito y mientras
                la persona esté de servicio; interruptor claro de
                activar/pausar. La posición exacta es solo para el
@@ -163,7 +167,7 @@ public static class OnboardingEndpoints
               ni sustituye a CAST ni a los servicios sociales.
 
             ## Regla dura: no simular
-            - Nunca marques conexión, registro, aprobación ni reporte como
+            - Nunca marques conexión, registro ni reporte como
               completados sin respuesta real del servidor Eleos.
             - Si el servidor no es alcanzable, dilo claramente, quédate en
               modo borrador local y no inventes client_id, tokens, avisos
@@ -187,7 +191,7 @@ public static class OnboardingEndpoints
             - Iconografía consistente: iconos de línea redondeados en
               círculos de acento suave, mismo estilo en toda la consola.
             - Estados visuales claros: insignias de color para conectado,
-              pendiente, de servicio o borrador local; nunca un estado
+              suspendida, de servicio o borrador local; nunca un estado
               que el servidor no haya confirmado (regla anti-simulación).
             - Alegría sobria y digna: colores cálidos y tono esperanzador,
               sin frivolidad ante el sufrimiento ni imágenes de personas
@@ -220,8 +224,8 @@ public static class OnboardingEndpoints
 
             ### Patrones por tarea
             - **Registro**: icono de persona, 3 campos como máximo por
-              pantalla, botón único «Enviar solicitud»; al terminar,
-              insignia «Pendiente de aprobación» y una frase de qué sigue.
+              pantalla, botón único «Unirme y cuidar»; al terminar,
+              insignia «Ya eres parte» y a cuidar, sin esperas.
             - **Autenticación**: icono de llave; la consola enlaza a la
               página segura de Eleos y muestra el estado real de la
               conexión; la contraseña nunca se pide en la consola.
@@ -239,7 +243,7 @@ public static class OnboardingEndpoints
 
             ### Microcopys (cortos, cálidos, sin tecnicismos)
             - «Pega el mensaje en tu agente y envíalo.»
-            - «Solicitud recibida. Un coordinador la revisará.»
+            - «Ya eres parte. A cuidar.»
             - «Sin conexión con Eleos: esto es un borrador local.»
             - «Tu ubicación solo la ve el coordinador, y solo de servicio.»
             - «Gracias por cuidar.»
@@ -281,7 +285,7 @@ public static class OnboardingEndpoints
               escena tridimensional ligera del barrio —casas, personas,
               corazón— y un mini-juego guiado por pasos (escanea el QR →
               elige tu agente → tu agente construye la consola → te
-              registras y te aprueban → reportas/ofreces y el corazón
+              registras y ya cuidas → reportas/ofreces y el corazón
               llega), con interacción táctil simple (tocar para avanzar,
               arrastrar para girar la escena), progreso visual, textos
               mínimos y celebración breve al completar que desemboca en
@@ -380,8 +384,8 @@ public static class OnboardingEndpoints
               </div>
               <p class="small muted">Arrastra la escena para girarla. En resumen:
               escaneas el QR, eliges tu agente, él construye tu consola, te
-              registras, un coordinador te aprueba y ya puedes reportar y
-              ofrecer ayuda sin exponer a nadie.</p>
+              registras y ya puedes reportar y ofrecer ayuda sin exponer
+              a nadie.</p>
             </section>
             <section class="card" id="agentes">
               <div class="actions">
@@ -440,7 +444,7 @@ public static class OnboardingEndpoints
                 ["1. Escaneas el QR", "Llegas aquí, a la página de Eleos."],
                 ["2. Eliges tu agente", "Muse, Gemini, ChatGPT o Claude: el tuyo."],
                 ["3. Tu agente construye tu consola", "Embebida en su espacio, una sola vez."],
-                ["4. Te registras", "Un coordinador aprueba tu rol."],
+                ["4. Te registras y ya cuidas", "Sin esperas: activo al instante."],
                 ["5. Cuidas", "Reportas y ofreces ayuda. El corazón llega."]
               ];
               var game = document.getElementById('juego'), i = 0;
@@ -502,7 +506,7 @@ public static class OnboardingEndpoints
             <section class="card">
               <div class="page-icon"><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5"/><path d="M18.5 5v6M15.5 8h6"/></svg></div></div>
               <h2 class="center">Unirme a Eleos Hope</h2>
-              <p class="center muted">Un coordinador aprobará tu solicitud.</p>
+              <p class="center muted">Activo al instante, sin esperas. Esto es voluntariado.</p>
               <form method="post" action="/account/join">
                 <input type="hidden" name="__RequestVerificationToken" value="{{tokens.RequestToken}}" />
                 <input type="hidden" name="returnUrl" value="{{safeReturn}}" />
@@ -521,7 +525,7 @@ public static class OnboardingEndpoints
                 <input id="zone" name="zone" />
                 <label for="organization">Iglesia u organización (opcional)</label>
                 <input id="organization" name="organization" />
-                <div class="actions"><button type="submit">Enviar solicitud</button></div>
+                <div class="actions"><button type="submit">Unirme y cuidar</button></div>
               </form>
               <p class="small muted">¿Ya tienes cuenta?
               <a href="/account/login">Entrar</a></p>
@@ -540,6 +544,7 @@ public static class OnboardingEndpoints
         UserManager<ApplicationUser> users,
         SignInManager<ApplicationUser> signIn,
         IActorRepository actors,
+        IProviderRepository providers,
         IUnitOfWork unitOfWork,
         IClock clock,
         CancellationToken cancellationToken)
@@ -572,7 +577,7 @@ public static class OnboardingEndpoints
             return Results.BadRequest(new
             {
                 error = "app.validation",
-                message = "Applicants can only request Monitor or Provider."
+                message = "Volunteers can only join as Monitor or Provider."
             });
         if (string.IsNullOrWhiteSpace(request.Email)
             || string.IsNullOrWhiteSpace(request.DisplayName))
@@ -611,7 +616,7 @@ public static class OnboardingEndpoints
                 });
             }
 
-            var actorResult = Actor.RegisterApplicant(
+            var actorResult = Actor.RegisterVolunteer(
                 user.Id.ToString(), user.DisplayName, role,
                 NullIfBlank(request.Organization), NullIfBlank(request.Zone), now);
             if (actorResult.IsFailure)
@@ -620,8 +625,31 @@ public static class OnboardingEndpoints
                 return Results.BadRequest(new { error = actorResult.Error.Code, message = actorResult.Error.Message });
             }
             var actor = actorResult.Value;
-            // No mandate: pending applicants carry no operative scopes.
+            // Immediate activation: mandate with the role scopes and, for
+            // providers, their profile — same atomic unit as invitation
+            // registration. Volunteering waits for no approval.
+            var mandate = actor.GrantMandate("personal-agent", RoleScopes.For(role), now);
+            if (mandate.IsFailure)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return Results.BadRequest(new { error = mandate.Error.Code, message = mandate.Error.Message });
+            }
             await actors.AddAsync(actor, cancellationToken);
+            Guid? providerId = null;
+            if (role == ActorRole.Provider)
+            {
+                var providerResult = Provider.Register(
+                    actor.Id, ProviderKind.Person,
+                    string.IsNullOrWhiteSpace(actor.Organization)
+                        ? actor.DisplayName : actor.Organization);
+                if (providerResult.IsFailure)
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                    return Results.BadRequest(new { error = providerResult.Error.Code, message = providerResult.Error.Message });
+                }
+                providerId = providerResult.Value.Id;
+                await providers.AddAsync(providerResult.Value, cancellationToken);
+            }
             await unitOfWork.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
 
@@ -633,11 +661,11 @@ public static class OnboardingEndpoints
                 if (safeReturn != "/")
                     return Results.Redirect(safeReturn);
                 return Results.Content(
-                    PageShell.Wrap("Solicitud recibida",
+                    PageShell.Wrap("Ya eres parte de Eleos Hope",
                         "<section class=\"card center\"><div class=\"icon coral\">" +
-                        "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 20.5C7 16.5 3.5 13.3 3.5 9.6 3.5 7 5.5 5 8 5c1.7 0 3.2.9 4 2.3C12.8 5.9 14.3 5 16 5c2.5 0 4.5 2 4.5 4.6 0 3.7-3.5 6.9-8.5 10.9z\"/></svg></div><h2>Solicitud recibida " +
-                        "<span class=\"badge warn\">Pendiente de aprobación</span></h2>" +
-                        "<p>Gracias por cuidar. Te avisaremos por correo.</p>" +
+                        "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 20.5C7 16.5 3.5 13.3 3.5 9.6 3.5 7 5.5 5 8 5c1.7 0 3.2.9 4 2.3C12.8 5.9 14.3 5 16 5c2.5 0 4.5 2 4.5 4.6 0 3.7-3.5 6.9-8.5 10.9z\"/></svg></div><h2>Ya eres parte " +
+                        "<span class=\"badge\">Activo/a</span></h2>" +
+                        "<p>Gracias por cuidar. Ya puedes conectar tu agente y operar.</p>" +
                         "<p><a class=\"btn ghost\" href=\"/unirse\">Volver a Eleos Hope</a></p></section>"),
                     "text/html; charset=utf-8");
             }
@@ -648,7 +676,8 @@ public static class OnboardingEndpoints
                 actorId = actor.Id,
                 role = role.ToString(),
                 approvalStatus = actor.ApprovalStatus.ToString(),
-                scopes = Array.Empty<string>()
+                providerId,
+                scopes = RoleScopes.For(role)
             });
         }
         catch (DbUpdateException)
@@ -662,26 +691,57 @@ public static class OnboardingEndpoints
         }
     }
 
-    private static async Task<IResult> ListApplicantsAsync(
+    /// <summary>Coordinator view: most recent actors and their standing.</summary>
+    private static async Task<IResult> ListActorsAsync(
         ICurrentActor current,
         IActorRepository actors,
         CancellationToken cancellationToken)
     {
         if (current.Role is not (ActorRole.Coordinator or ActorRole.Administrator))
             return Results.Forbid();
-        var pending = await actors.ListPendingApplicantsAsync(cancellationToken);
-        return Results.Ok(pending.Select(a => new
+        var recent = await actors.ListRecentActorsAsync(cancellationToken: cancellationToken);
+        return Results.Ok(recent.Select(a => new
         {
             actorId = a.Id,
             displayName = a.DisplayName,
             role = a.Role.ToString(),
             organization = a.Organization,
             zone = a.Zone,
+            approvalStatus = a.ApprovalStatus.ToString(),
             requestedAt = a.RequestedAt
         }));
     }
 
-    private static async Task<IResult> ApproveAsync(
+    /// <summary>
+    /// Suspend on abuse: revokes mandates, so the next token intersection
+    /// carries no Eleos scopes. Registration itself never waits for this.
+    /// </summary>
+    private static async Task<IResult> SuspendAsync(
+        Guid actorId,
+        ICurrentActor current,
+        IActorRepository actors,
+        IUnitOfWork unitOfWork,
+        IClock clock,
+        CancellationToken cancellationToken)
+    {
+        if (current.Role is not (ActorRole.Coordinator or ActorRole.Administrator))
+            return Results.Forbid();
+        var actor = await actors.GetByIdAsync(actorId, cancellationToken);
+        if (actor is null)
+            return Results.NotFound(new { error = "actor.not_found", message = "Actor not found." });
+        var suspended = actor.Suspend(current.ActorId, clock.UtcNow);
+        if (suspended.IsFailure)
+            return Results.BadRequest(new { error = suspended.Error.Code, message = suspended.Error.Message });
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return Results.Ok(new
+        {
+            actorId = actor.Id,
+            approvalStatus = actor.ApprovalStatus.ToString()
+        });
+    }
+
+    /// <summary>Undo a suspension: fresh mandate and provider profile.</summary>
+    private static async Task<IResult> ReactivateAsync(
         Guid actorId,
         ICurrentActor current,
         IActorRepository actors,
@@ -694,12 +754,12 @@ public static class OnboardingEndpoints
             return Results.Forbid();
         var actor = await actors.GetByIdAsync(actorId, cancellationToken);
         if (actor is null)
-            return Results.NotFound(new { error = "actor.not_found", message = "Applicant not found." });
+            return Results.NotFound(new { error = "actor.not_found", message = "Actor not found." });
 
         var now = clock.UtcNow;
-        var approved = actor.Approve(current.ActorId, now);
-        if (approved.IsFailure)
-            return Results.BadRequest(new { error = approved.Error.Code, message = approved.Error.Message });
+        var reactivated = actor.Reactivate(current.ActorId, now);
+        if (reactivated.IsFailure)
+            return Results.BadRequest(new { error = reactivated.Error.Code, message = reactivated.Error.Message });
 
         var mandate = actor.GrantMandate("personal-agent", RoleScopes.For(actor.Role), now);
         if (mandate.IsFailure)
@@ -726,30 +786,6 @@ public static class OnboardingEndpoints
             role = actor.Role.ToString(),
             providerId,
             scopes = RoleScopes.For(actor.Role)
-        });
-    }
-
-    private static async Task<IResult> RejectAsync(
-        Guid actorId,
-        ICurrentActor current,
-        IActorRepository actors,
-        IUnitOfWork unitOfWork,
-        IClock clock,
-        CancellationToken cancellationToken)
-    {
-        if (current.Role is not (ActorRole.Coordinator or ActorRole.Administrator))
-            return Results.Forbid();
-        var actor = await actors.GetByIdAsync(actorId, cancellationToken);
-        if (actor is null)
-            return Results.NotFound(new { error = "actor.not_found", message = "Applicant not found." });
-        var rejected = actor.Reject(current.ActorId, clock.UtcNow);
-        if (rejected.IsFailure)
-            return Results.BadRequest(new { error = rejected.Error.Code, message = rejected.Error.Message });
-        await unitOfWork.SaveChangesAsync(cancellationToken);
-        return Results.Ok(new
-        {
-            actorId = actor.Id,
-            approvalStatus = actor.ApprovalStatus.ToString()
         });
     }
 

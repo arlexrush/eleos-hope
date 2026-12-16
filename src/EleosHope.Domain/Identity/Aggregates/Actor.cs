@@ -56,11 +56,12 @@ public sealed class Actor : AggregateRoot<Guid>
     }
 
     /// <summary>
-    /// Public onboarding (QR): the person asks to join as Monitor or
-    /// Provider. No mandate is granted here; a coordinator must approve
-    /// first, so the account carries no operative scopes meanwhile.
+    /// Public onboarding (QR): a volunteer joins as Monitor or Provider
+    /// and is active immediately — volunteering waits for no approval
+    /// (Arlex, 2026-12-16). The caller grants the personal-agent mandate
+    /// in the same unit of work; abuse is handled by Suspend afterwards.
     /// </summary>
-    public static Result<Actor> RegisterApplicant(
+    public static Result<Actor> RegisterVolunteer(
         string subjectId, string displayName, ActorRole requestedRole,
         string? organization, string? zone, DateTimeOffset now)
     {
@@ -70,29 +71,23 @@ public sealed class Actor : AggregateRoot<Guid>
             return Result.Failure<Actor>(new Error("actor.name", "Display name is required."));
         if (requestedRole is not (ActorRole.Monitor or ActorRole.Provider))
             return Result.Failure<Actor>(new Error(
-                "actor.role", "Applicants can only request Monitor or Provider."));
+                "actor.role", "Volunteers can only join as Monitor or Provider."));
         return Result.Success(new Actor(
             Guid.NewGuid(), subjectId.Trim(), displayName.Trim(), requestedRole,
-            organization, zone, ActorApprovalStatus.Pending, now));
+            organization, zone, ActorApprovalStatus.Approved, now));
     }
 
-    public Result Approve(Guid decidedByActorId, DateTimeOffset now)
+    /// <summary>
+    /// Coordinator action after the fact: suspend an active actor on
+    /// abuse. Revokes every active mandate, so tokens lose all Eleos
+    /// scopes at the next authorize/refresh intersection.
+    /// </summary>
+    public Result Suspend(Guid decidedByActorId, DateTimeOffset now)
     {
-        if (ApprovalStatus != ActorApprovalStatus.Pending)
+        if (ApprovalStatus != ActorApprovalStatus.Approved)
             return Result.Failure(new Error(
-                "actor.not_pending", "Only a pending applicant can be approved."));
-        ApprovalStatus = ActorApprovalStatus.Approved;
-        DecidedByActorId = decidedByActorId;
-        DecidedAt = now;
-        return Result.Success();
-    }
-
-    public Result Reject(Guid decidedByActorId, DateTimeOffset now)
-    {
-        if (ApprovalStatus != ActorApprovalStatus.Pending)
-            return Result.Failure(new Error(
-                "actor.not_pending", "Only a pending applicant can be rejected."));
-        ApprovalStatus = ActorApprovalStatus.Rejected;
+                "actor.not_active", "Only an active actor can be suspended."));
+        ApprovalStatus = ActorApprovalStatus.Suspended;
         DecidedByActorId = decidedByActorId;
         DecidedAt = now;
         foreach (var mandate in _mandates.Where(m => m.IsActive))
@@ -100,14 +95,29 @@ public sealed class Actor : AggregateRoot<Guid>
         return Result.Success();
     }
 
+    /// <summary>
+    /// Undo a suspension (or rescue a legacy Pending/Rejected row from
+    /// the old approval flow). The caller grants a fresh mandate.
+    /// </summary>
+    public Result Reactivate(Guid decidedByActorId, DateTimeOffset now)
+    {
+        if (ApprovalStatus == ActorApprovalStatus.Approved)
+            return Result.Failure(new Error(
+                "actor.already_active", "Actor is already active."));
+        ApprovalStatus = ActorApprovalStatus.Approved;
+        DecidedByActorId = decidedByActorId;
+        DecidedAt = now;
+        return Result.Success();
+    }
+
     public Result<AgentMandate> GrantMandate(string agentName, IEnumerable<string> scopes, DateTimeOffset now)
     {
         if (string.IsNullOrWhiteSpace(agentName))
             return Result.Failure<AgentMandate>(new Error("mandate.agent", "Agent name is required."));
-        // Invariant: no operative mandate before coordinator approval.
+        // Invariant: no operative mandate while suspended/not active.
         if (!IsApproved)
             return Result.Failure<AgentMandate>(new Error(
-                "actor.not_approved", "Actor is not approved; no mandate can be granted."));
+                "actor.not_approved", "Actor is not active; no mandate can be granted."));
         // One active mandate per agent: a new grant replaces the previous one.
         foreach (var existing in _mandates.Where(m => m.IsActive && m.AgentName == agentName))
             existing.Revoke(now);

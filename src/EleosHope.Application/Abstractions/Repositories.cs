@@ -44,6 +44,6 @@ public interface IActorRepository
 {
     Task<Actor?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<Actor?> GetBySubjectIdAsync(string subjectId, CancellationToken cancellationToken = default);
-    Task<IReadOnlyList<Actor>> ListPendingApplicantsAsync(CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Actor>> ListRecentActorsAsync(int take = 50, CancellationToken cancellationToken = default);
     Task AddAsync(Actor actor, CancellationToken cancellationToken = default);
 }

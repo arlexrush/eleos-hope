@@ -67,13 +67,31 @@ public sealed class SecurityPoliciesTests
     }
 
     [Fact]
-    public void ScopePolicy_PendingApplicantGetsNoEleosScopes()
+    public void ScopePolicy_VolunteerGetsRoleScopesImmediately()
     {
-        // A pending applicant has no mandate, so the intersection is empty
-        // of Eleos scopes and authorize fails with invalid_scope.
-        var actor = Actor.RegisterApplicant(
-            "subject-pending", "Solicitante", ActorRole.Monitor, null, null,
+        // Registration activates at once: mandate scopes reach the token.
+        var actor = Actor.RegisterVolunteer(
+            "subject-volunteer", "Voluntaria", ActorRole.Monitor, null, null,
             DateTimeOffset.UtcNow).Value;
+        actor.GrantMandate("personal-agent", RoleScopes.For(ActorRole.Monitor),
+            DateTimeOffset.UtcNow);
+        var granted = ScopePolicy.IntersectWithMandate(
+            ["openid", "offline_access", Scopes.CasesReport, Scopes.SituationReadAggregate],
+            actor.Mandates.Where(m => m.IsActive).SelectMany(m => m.Scopes));
+        Assert.Contains(Scopes.CasesReport, granted);
+        Assert.Contains(Scopes.SituationReadAggregate, granted);
+    }
+
+    [Fact]
+    public void ScopePolicy_SuspendedActorGetsNoEleosScopes()
+    {
+        // Suspension revokes mandates, so the intersection is empty of
+        // Eleos scopes and authorize fails with invalid_scope.
+        var now = DateTimeOffset.UtcNow;
+        var actor = Actor.RegisterVolunteer(
+            "subject-suspended", "Voluntario", ActorRole.Monitor, null, null, now).Value;
+        actor.GrantMandate("personal-agent", RoleScopes.For(ActorRole.Monitor), now);
+        actor.Suspend(Guid.NewGuid(), now.AddHours(1));
         var granted = ScopePolicy.IntersectWithMandate(
             ["openid", "offline_access", Scopes.CasesReport, Scopes.SituationReadAggregate],
             actor.Mandates.Where(m => m.IsActive).SelectMany(m => m.Scopes));

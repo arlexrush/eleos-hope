@@ -3,7 +3,6 @@ using EleosHope.Domain.Cases.Aggregates;
 using EleosHope.Domain.Coordination.Aggregates;
 using EleosHope.Domain.Coordination.Enums;
 using EleosHope.Domain.Identity.Aggregates;
-using EleosHope.Domain.Identity.Enums;
 using EleosHope.Domain.Providers.Aggregates;
 using Microsoft.EntityFrameworkCore;
 
@@ -102,12 +101,12 @@ public sealed class ActorRepository(EleosHopeDbContext db) : IActorRepository
             .Include(a => a.Mandates)
             .FirstOrDefaultAsync(a => a.SubjectId == subjectId, cancellationToken);
 
-    public async Task<IReadOnlyList<Actor>> ListPendingApplicantsAsync(
-        CancellationToken cancellationToken = default) =>
+    public async Task<IReadOnlyList<Actor>> ListRecentActorsAsync(
+        int take = 50, CancellationToken cancellationToken = default) =>
         await db.Actors
             .Include(a => a.Mandates)
-            .Where(a => a.ApprovalStatus == ActorApprovalStatus.Pending)
-            .OrderBy(a => a.RequestedAt)
+            .OrderByDescending(a => a.RequestedAt)
+            .Take(take)
             .ToListAsync(cancellationToken);
 
     public async Task AddAsync(Actor actor, CancellationToken cancellationToken = default) =>

@@ -173,3 +173,16 @@ implementaciones EF en Infrastructure**.
   inventar client_id, tokens ni avisos. Decisión de Arlex ese día: Muse
   y Gemini como agentes recomendados en `/unirse` (un toque: copiar +
   abrir); ChatGPT/Claude secundarios con `?q=` precargado.
+
+## Voluntariado sin aprobación previa (2026-12-16)
+
+- **Confianza con revocación posterior**: Arlex rechazó que un
+  voluntario espere aprobación de un coordinador («esto es
+  voluntariado»). El registro activa de inmediato (Actor `Approved` +
+  mandato + perfil Provider atómicos); la seguridad es suspender
+  después ante abuso, revocando mandatos para que el token pierda los
+  scopes Eleos en la siguiente intersección. Reactivar concede mandato
+  nuevo. Se reutilizó la columna `ApprovalStatus` (string) añadiendo
+  `Suspended` al enum: sin migración; `Pending|Rejected` quedan legados
+  reactivables. Lección: no poner fricción de aprobación donde el
+  modelo social es confianza; diseñar la revocación, no la espera.

@@ -74,8 +74,8 @@ public static class AuthorizationEndpoints
               <h2 class="center">Autorizar tu agente</h2>
               <p>{WebUtility.HtmlEncode(user.DisplayName)}
                  <span class="badge">{actor.Role}</span></p>
-              {(actor.IsApproved ? "" : "<p class=\"notice warn\"><strong>Tu solicitud está pendiente de aprobación.</strong> " +
-                  "Podrás conectar tu agente cuando un coordinador active tu rol.</p>")}
+              {(actor.IsApproved ? "" : "<p class=\"notice warn\"><strong>Tu cuenta está suspendida.</strong> " +
+                  "Habla con un coordinador de Eleos Hope para reactivarla.</p>")}
               <p class="center">Tu agente <strong>{WebUtility.HtmlEncode(request.ClientId)}</strong>
                  pide estos permisos:</p>
               <p><code>{scopes}</code></p>
