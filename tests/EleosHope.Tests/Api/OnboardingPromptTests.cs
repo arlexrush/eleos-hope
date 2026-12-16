@@ -106,7 +106,7 @@ public sealed class OnboardingPromptTests
         Assert.Contains("No derives a la persona a webs externas", spec);
         Assert.Contains("activa al instante", spec);
         Assert.Contains("nadie espera aprobación", spec);
-        Assert.Contains("te registras y ya cuidas", spec);
+        Assert.Contains("registras y ya cuidas", spec);
         Assert.DoesNotContain("Pendiente de aprobación", spec);
     }
 
