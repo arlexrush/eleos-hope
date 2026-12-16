@@ -87,7 +87,14 @@ public sealed class AuthSeeder(
     {
         if (string.IsNullOrWhiteSpace(auth.BootstrapAdminEmail)
             || string.IsNullOrWhiteSpace(auth.BootstrapAdminPassword))
+        {
+            // Never skip silently: a missing bootstrap admin looks exactly
+            // like a broken login, so say why no admin was seeded.
+            logger.LogWarning(
+                "Bootstrap admin not seeded: Auth__BootstrapAdminEmail and/or " +
+                "Auth__BootstrapAdminPassword are not configured.");
             return;
+        }
 
         var users = services.GetRequiredService<UserManager<ApplicationUser>>();
         var existing = await users.FindByEmailAsync(auth.BootstrapAdminEmail);
@@ -102,7 +109,13 @@ public sealed class AuthSeeder(
 
         var authDb = services.GetRequiredService<AuthDbContext>();
         if (await authDb.Users.AnyAsync(cancellationToken))
-            return; // never create a second bootstrap admin over a live network
+        {
+            // Never create a second bootstrap admin over a live network.
+            logger.LogInformation(
+                "Bootstrap admin not seeded: users already exist and none matches {Email}.",
+                auth.BootstrapAdminEmail);
+            return;
+        }
 
         var user = new ApplicationUser
         {
@@ -137,6 +150,7 @@ public sealed class AuthSeeder(
             }
             await EnsureBootstrapActorAsync(services, user, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
+            logger.LogInformation("Bootstrap admin seeded: {Email}", auth.BootstrapAdminEmail);
         }
         catch (Exception ex)
         {
