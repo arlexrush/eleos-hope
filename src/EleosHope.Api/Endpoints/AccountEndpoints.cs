@@ -240,6 +240,7 @@ public static class AccountEndpoints
                 <label>Contraseña <input type="password" name="password" required /></label>
                 <button type="submit">Entrar</button>
               </form>
+              <p>¿Aún no tienes cuenta? <a href="/account/join?returnUrl={safeReturn}">Unirme a Eleos Hope</a></p>
             </body></html>
             """;
         return Results.Content(html, "text/html; charset=utf-8");

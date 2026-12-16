@@ -1,0 +1,352 @@
+using System.Net;
+using EleosHope.Api.Security;
+using EleosHope.Application.Abstractions;
+using EleosHope.Domain.Identity.Aggregates;
+using EleosHope.Domain.Identity.Enums;
+using EleosHope.Domain.Providers.Aggregates;
+using EleosHope.Domain.Providers.Enums;
+using EleosHope.Infrastructure.Persistence;
+using EleosHope.Infrastructure.Persistence.Auth;
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using OpenIddict.Validation.AspNetCore;
+
+namespace EleosHope.Api.Endpoints;
+
+/// <summary>
+/// Public onboarding (QR flow): /unirse landing, applicant registration
+/// (pending, no operative scopes) and coordinator approval. The personal
+/// invitation path in <see cref="AccountEndpoints"/> stays as the direct
+/// entry for known people. Account creation still lives in the Api host
+/// (Identity/OpenIddict are its auth infrastructure; see lessons learned);
+/// domain rules live in <see cref="Actor"/>.
+/// </summary>
+public static class OnboardingEndpoints
+{
+    public sealed record JoinRequest(
+        string Email, string Password, string DisplayName, string Role,
+        string? Organization = null, string? Zone = null);
+
+    public static void MapOnboardingEndpoints(this WebApplication app)
+    {
+        app.MapGet("/unirse", JoinLanding);
+        app.MapGet("/account/join", JoinForm);
+        app.MapPost("/account/join", JoinAsync);
+
+        var coordination = new Microsoft.AspNetCore.Authorization.AuthorizeAttribute
+        {
+            AuthenticationSchemes = OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme,
+            Policy = "scope:" + Scopes.CoordinationManage
+        };
+        app.MapGet("/api/applicants", ListApplicantsAsync).RequireAuthorization(coordination);
+        app.MapPost("/api/applicants/{actorId:guid}/approve", ApproveAsync).RequireAuthorization(coordination);
+        app.MapPost("/api/applicants/{actorId:guid}/reject", RejectAsync).RequireAuthorization(coordination);
+    }
+
+    private static IResult JoinLanding(IOptions<AuthSettings> settings)
+    {
+        var resource = WebUtility.HtmlEncode(settings.Value.Resource);
+        var issuer = WebUtility.HtmlEncode(settings.Value.Issuer.TrimEnd('/'));
+        var prompt = WebUtility.HtmlEncode(
+            $"Quiero unirme a Eleos Hope, una red de cuidado de Valencia. " +
+            $"Conéctame a su servidor MCP en {settings.Value.Resource} " +
+            $"(autorización OAuth en {settings.Value.Issuer.TrimEnd('/')}) " +
+            $"y guíame en el registro como monitor.");
+        var html = $$"""
+            <!DOCTYPE html>
+            <html lang="es"><head><meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>Únete a Eleos Hope</title></head>
+            <body>
+              <h1>Eleos Hope</h1>
+              <p><em>Misericordia que se mueve.</em></p>
+              <p>Eleos Hope es una red de cuidado en Valencia: personas e iglesias
+              que detectan situaciones de necesidad —una persona durmiendo en la
+              calle, una persona mayor sola— y movilizan ayuda real sin exponer
+              a nadie.</p>
+              <h2>Cómo unirte con tu agente personal</h2>
+              <ol>
+                <li>Copia este mensaje y pégalo en tu agente (Muse, ChatGPT o Claude):</li>
+              </ol>
+              <textarea id="prompt" rows="4" cols="70" readonly>{{prompt}}</textarea>
+              <p><button type="button" onclick="navigator.clipboard.writeText(document.getElementById('prompt').value)">Copiar mensaje para mi agente</button></p>
+              <ol start="2">
+                <li>Tu agente iniciará la conexión y te llevará a la página segura
+                de Eleos para crear tu cuenta y autorizar el acceso. Tu contraseña
+                nunca pasa por el chat.</li>
+                <li>Un coordinador revisará tu solicitud y activará tu rol de
+                monitor o proveedor. Hasta entonces tu cuenta existe, pero sin
+                permisos operativos.</li>
+              </ol>
+              <h2>Si tu agente acepta pegar la URL del conector</h2>
+              <p>Servidor MCP: <code>{{resource}}</code><br>
+              Autorización OAuth: <code>{{issuer}}</code></p>
+              <h2>¿Prefieres registrarte directamente?</h2>
+              <p><a href="/account/join">Crear mi cuenta de solicitante</a></p>
+              <p>Ser monitor es ver, avisar y acompañar. Ser proveedor es poner a
+              disposición lo que tienes: tiempo, comida, una manta, una ducha,
+              transporte. Toda persona tiene algo que dar.</p>
+            </body></html>
+            """;
+        return Results.Content(html, "text/html; charset=utf-8");
+    }
+
+    private static IResult JoinForm(HttpContext context, IAntiforgery antiforgery, string? returnUrl)
+    {
+        var safeReturn = WebUtility.HtmlEncode(ReturnUrlPolicy.Sanitize(returnUrl));
+        var tokens = antiforgery.GetAndStoreTokens(context);
+        var html = $$"""
+            <!DOCTYPE html>
+            <html lang="es"><head><meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>Unirme a Eleos Hope</title></head>
+            <body>
+              <h1>Unirme a Eleos Hope</h1>
+              <p>Crea tu cuenta de solicitante. Un coordinador revisará tu
+              solicitud y activará tu rol; hasta entonces no tendrás permisos
+              operativos.</p>
+              <form method="post" action="/account/join">
+                <input type="hidden" name="__RequestVerificationToken" value="{{tokens.RequestToken}}" />
+                <input type="hidden" name="returnUrl" value="{{safeReturn}}" />
+                <p><label>Nombre <input name="displayName" required /></label></p>
+                <p><label>Correo <input type="email" name="email" required /></label></p>
+                <p><label>Contraseña <input type="password" name="password" required /></label></p>
+                <p><label>Quiero ser
+                  <select name="role">
+                    <option value="Monitor">Monitor/a</option>
+                    <option value="Provider">Proveedor/a de recursos</option>
+                  </select></label></p>
+                <p><label>Zona o barrio <input name="zone" /></label></p>
+                <p><label>Iglesia u organización (opcional) <input name="organization" /></label></p>
+                <button type="submit">Enviar solicitud</button>
+              </form>
+            </body></html>
+            """;
+        return Results.Content(html, "text/html; charset=utf-8");
+    }
+
+    private static async Task<IResult> JoinAsync(
+        HttpContext context,
+        IAntiforgery antiforgery,
+        AuthDbContext authDb,
+        EleosHopeDbContext domainDb,
+        UserManager<ApplicationUser> users,
+        SignInManager<ApplicationUser> signIn,
+        IActorRepository actors,
+        IUnitOfWork unitOfWork,
+        IClock clock,
+        CancellationToken cancellationToken)
+    {
+        JoinRequest request;
+        string? returnUrl = null;
+        var isForm = context.Request.HasFormContentType;
+        if (isForm)
+        {
+            if (!await antiforgery.IsRequestValidAsync(context))
+                return Results.BadRequest(new { error = "antiforgery", message = "Invalid antiforgery token." });
+            var form = await context.Request.ReadFormAsync(cancellationToken);
+            request = new JoinRequest(
+                form["email"].ToString(), form["password"].ToString(),
+                form["displayName"].ToString(), form["role"].ToString(),
+                NullIfBlank(form["organization"].ToString()),
+                NullIfBlank(form["zone"].ToString()));
+            returnUrl = form["returnUrl"].ToString();
+        }
+        else
+        {
+            var body = await context.Request.ReadFromJsonAsync<JoinRequest>(cancellationToken);
+            if (body is null)
+                return Results.BadRequest();
+            request = body;
+        }
+
+        if (!EnumParsing.TryParseDefined<ActorRole>(request.Role, out var role)
+            || role is not (ActorRole.Monitor or ActorRole.Provider))
+            return Results.BadRequest(new
+            {
+                error = "app.validation",
+                message = "Applicants can only request Monitor or Provider."
+            });
+        if (string.IsNullOrWhiteSpace(request.Email)
+            || string.IsNullOrWhiteSpace(request.DisplayName))
+            return Results.BadRequest(new { error = "app.validation", message = "Email and display name are required." });
+
+        var now = clock.UtcNow;
+        var user = new ApplicationUser
+        {
+            Id = Guid.NewGuid(),
+            UserName = request.Email.Trim(),
+            Email = request.Email.Trim(),
+            DisplayName = request.DisplayName.Trim(),
+            // Public registration does not prove the mailbox yet.
+            EmailConfirmed = false
+        };
+
+        // Same atomic pattern as invitation registration: one connection,
+        // one transaction across identity + domain schemas.
+        var connection = authDb.Database.GetDbConnection();
+        domainDb.Database.SetDbConnection(connection);
+        if (connection.State != System.Data.ConnectionState.Open)
+            await connection.OpenAsync(cancellationToken);
+        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        await authDb.Database.UseTransactionAsync(transaction, cancellationToken);
+        await domainDb.Database.UseTransactionAsync(transaction, cancellationToken);
+        try
+        {
+            var created = await users.CreateAsync(user, request.Password);
+            if (!created.Succeeded)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return Results.BadRequest(new
+                {
+                    error = "identity.create",
+                    message = string.Join("; ", created.Errors.Select(e => e.Description))
+                });
+            }
+
+            var actorResult = Actor.RegisterApplicant(
+                user.Id.ToString(), user.DisplayName, role,
+                NullIfBlank(request.Organization), NullIfBlank(request.Zone), now);
+            if (actorResult.IsFailure)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+                return Results.BadRequest(new { error = actorResult.Error.Code, message = actorResult.Error.Message });
+            }
+            var actor = actorResult.Value;
+            // No mandate: pending applicants carry no operative scopes.
+            await actors.AddAsync(actor, cancellationToken);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+
+            if (isForm)
+            {
+                // Continue the OAuth flow the agent started, if any.
+                await signIn.SignInAsync(user, isPersistent: false);
+                var safeReturn = ReturnUrlPolicy.Sanitize(returnUrl);
+                if (safeReturn != "/")
+                    return Results.Redirect(safeReturn);
+                return Results.Content(
+                    "<!DOCTYPE html><html lang=\"es\"><head><meta charset=\"utf-8\">" +
+                    "<title>Eleos Hope</title></head><body><h1>Solicitud recibida</h1>" +
+                    "<p>Gracias por querer cuidar. Un coordinador revisará tu " +
+                    "solicitud y activará tu rol. Te avisaremos por correo.</p>" +
+                    "</body></html>",
+                    "text/html; charset=utf-8");
+            }
+
+            return Results.Created($"/account/{user.Id}", new
+            {
+                userId = user.Id,
+                actorId = actor.Id,
+                role = role.ToString(),
+                approvalStatus = actor.ApprovalStatus.ToString(),
+                scopes = Array.Empty<string>()
+            });
+        }
+        catch (DbUpdateException)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return Results.BadRequest(new
+            {
+                error = "identity.create",
+                message = "The account could not be created (email may already be registered)."
+            });
+        }
+    }
+
+    private static async Task<IResult> ListApplicantsAsync(
+        ICurrentActor current,
+        IActorRepository actors,
+        CancellationToken cancellationToken)
+    {
+        if (current.Role is not (ActorRole.Coordinator or ActorRole.Administrator))
+            return Results.Forbid();
+        var pending = await actors.ListPendingApplicantsAsync(cancellationToken);
+        return Results.Ok(pending.Select(a => new
+        {
+            actorId = a.Id,
+            displayName = a.DisplayName,
+            role = a.Role.ToString(),
+            organization = a.Organization,
+            zone = a.Zone,
+            requestedAt = a.RequestedAt
+        }));
+    }
+
+    private static async Task<IResult> ApproveAsync(
+        Guid actorId,
+        ICurrentActor current,
+        IActorRepository actors,
+        IProviderRepository providers,
+        IUnitOfWork unitOfWork,
+        IClock clock,
+        CancellationToken cancellationToken)
+    {
+        if (current.Role is not (ActorRole.Coordinator or ActorRole.Administrator))
+            return Results.Forbid();
+        var actor = await actors.GetByIdAsync(actorId, cancellationToken);
+        if (actor is null)
+            return Results.NotFound(new { error = "actor.not_found", message = "Applicant not found." });
+
+        var now = clock.UtcNow;
+        var approved = actor.Approve(current.ActorId, now);
+        if (approved.IsFailure)
+            return Results.BadRequest(new { error = approved.Error.Code, message = approved.Error.Message });
+
+        var mandate = actor.GrantMandate("personal-agent", RoleScopes.For(actor.Role), now);
+        if (mandate.IsFailure)
+            return Results.BadRequest(new { error = mandate.Error.Code, message = mandate.Error.Message });
+
+        Guid? providerId = null;
+        if (actor.Role is ActorRole.Provider or ActorRole.Coordinator
+            && await providers.GetByActorIdAsync(actor.Id, cancellationToken) is null)
+        {
+            var providerResult = Provider.Register(
+                actor.Id, ProviderKind.Person,
+                string.IsNullOrWhiteSpace(actor.Organization) ? actor.DisplayName : actor.Organization);
+            if (providerResult.IsFailure)
+                return Results.BadRequest(new { error = providerResult.Error.Code, message = providerResult.Error.Message });
+            providerId = providerResult.Value.Id;
+            await providers.AddAsync(providerResult.Value, cancellationToken);
+        }
+
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return Results.Ok(new
+        {
+            actorId = actor.Id,
+            approvalStatus = actor.ApprovalStatus.ToString(),
+            role = actor.Role.ToString(),
+            providerId,
+            scopes = RoleScopes.For(actor.Role)
+        });
+    }
+
+    private static async Task<IResult> RejectAsync(
+        Guid actorId,
+        ICurrentActor current,
+        IActorRepository actors,
+        IUnitOfWork unitOfWork,
+        IClock clock,
+        CancellationToken cancellationToken)
+    {
+        if (current.Role is not (ActorRole.Coordinator or ActorRole.Administrator))
+            return Results.Forbid();
+        var actor = await actors.GetByIdAsync(actorId, cancellationToken);
+        if (actor is null)
+            return Results.NotFound(new { error = "actor.not_found", message = "Applicant not found." });
+        var rejected = actor.Reject(current.ActorId, clock.UtcNow);
+        if (rejected.IsFailure)
+            return Results.BadRequest(new { error = rejected.Error.Code, message = rejected.Error.Message });
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return Results.Ok(new
+        {
+            actorId = actor.Id,
+            approvalStatus = actor.ApprovalStatus.ToString()
+        });
+    }
+
+    private static string? NullIfBlank(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+}

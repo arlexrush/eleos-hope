@@ -21,6 +21,12 @@ public sealed class ActorConfiguration : IEntityTypeConfiguration<Actor>
         builder.Property(a => a.Role).HasConversion<string>().HasMaxLength(32).IsRequired();
         builder.Property(a => a.Organization).HasMaxLength(200);
         builder.Property(a => a.Zone).HasMaxLength(200);
+        builder.Property(a => a.ApprovalStatus).HasConversion<string>().HasMaxLength(32)
+            .IsRequired().HasDefaultValue(EleosHope.Domain.Identity.Enums.ActorApprovalStatus.Approved);
+        builder.Property(a => a.RequestedAt);
+        builder.Property(a => a.DecidedAt);
+        builder.Property(a => a.DecidedByActorId);
+        builder.HasIndex(a => a.ApprovalStatus);
 
         builder.HasMany(a => a.Mandates).WithOne()
             .HasForeignKey("ActorId").OnDelete(DeleteBehavior.Cascade);
