@@ -10,6 +10,10 @@
     <PackageReference Include="Microsoft.Extensions.Hosting" />
     <PackageReference Include="WolverineFx" />
     <PackageReference Include="WolverineFx.RabbitMQ" />
+    <!-- Wolverine 7 core no longer ships the runtime compiler; without
+         this package handlers cannot compile in Development (Dynamic) and
+         Production demands pre-generated code. -->
+    <PackageReference Include="WolverineFx.RuntimeCompilation" />
   </ItemGroup>
   <ItemGroup>
     <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
