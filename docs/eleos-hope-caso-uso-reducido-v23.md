@@ -385,16 +385,18 @@ Flujo aprobado por Arlex el 2026-12-16, tras el primer end-to-end local:
    El QR solo apunta al dominio propio verificable; nunca ordena a un agente
    conectarse a una URL arbitraria. Junto al QR impreso va la URL escrita.
 2. **Página `/unirse`** (Api, pública): explica la red en lenguaje llano.
-   **Agentes recomendados: Muse y Gemini** (decisión de Arlex,
-   2026-12-16, tras probar el flujo: ChatGPT y Claude levantan un flujo
-   engorroso antes del artefacto; Gemini construyó la mejor consola).
-   Botones principales grandes «Unirme con Muse» y «Unirme con Gemini»:
-   un solo toque copia el prompt y abre el agente (muse.ai /
-   gemini.google.com); como ninguno soporta prompt precargado por URL, la
-   página indica «pega el mensaje copiado y envíalo». ChatGPT
-   (`chatgpt.com/?q=…`) y Claude (`claude.ai/new?q=…`) quedan como
-   enlaces secundarios discretos con el prompt precargado (parámetro
-   observado, no contrato oficial). Se mantienen la URL del conector
+   **Cuatro agentes al mismo nivel: Muse, Gemini, ChatGPT y Claude**
+   (decisión de Arlex, 2026-12-16: primero recomendó Muse y Gemini tras
+   probar el flujo —Gemini construyó la mejor consola— y el mismo día
+   subió ChatGPT y Claude a botones principales porque han mejorado la
+   experiencia). Cuatro botones grandes con icono, responsive (2x2 o
+   columna en teléfono): «Unirme con Muse» y «Unirme con Gemini» copian
+   el prompt y abren el agente en un toque (muse.ai /
+   gemini.google.com; ninguno soporta prompt precargado por URL, la
+   página indica «pega el mensaje copiado y envíalo»); «Unirme con
+   ChatGPT» (`chatgpt.com/?q=…`) y «Unirme con Claude»
+   (`claude.ai/new?q=…`) enlazan directo con el prompt precargado
+   (parámetro observado, no contrato oficial). Se mantienen la URL del conector
    MCP, el issuer OAuth y el enlace al registro directo.
    El prompt referencia la **especificación canónica y versionada de la
    consola** en `GET /unirse/consola` (markdown: secciones, guía paso a
@@ -436,7 +438,7 @@ Flujo aprobado por Arlex el 2026-12-16, tras el primer end-to-end local:
    página tenía mucho texto; es un flujo corto —QR a la página, página
    al agente + prompt—): gráfico antes que texto. `/unirse` se abre con
    ilustración SVG en línea y titular corto, el flujo en 3 iconos
-   (escaneas → tu agente te guía → cuidas), botones grandes Muse/Gemini
+   (escaneas → tu agente te guía → cuidas), botones grandes de los cuatro agentes
    y tarjetas-icono de lo que la persona podrá hacer (registrarse,
    entrar, reportar, ofrecer recursos, georreferenciarse), una frase
    corta por tarjeta; lo técnico (conector/issuer, otros agentes) va en

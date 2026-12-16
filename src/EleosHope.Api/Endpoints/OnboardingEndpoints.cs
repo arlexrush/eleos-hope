@@ -348,11 +348,15 @@ public static class OnboardingEndpoints
                   <span class="btn-icon" aria-hidden="true">&#10084;</span> Unirme con Muse</button>
                 <button type="button" class="secondary" onclick="joinAgent('https://gemini.google.com')">
                   <span class="btn-icon" aria-hidden="true">&#10022;</span> Unirme con Gemini</button>
+                <a class="btn ghost" href="{{chatGpt}}">
+                  <span class="btn-icon" aria-hidden="true">&#9673;</span> Unirme con ChatGPT</a>
+                <a class="btn ghost" href="{{claude}}">
+                  <span class="btn-icon" aria-hidden="true">&#10035;</span> Unirme con Claude</a>
               </div>
               <p id="copied" class="notice center" hidden><strong>Mensaje copiado.</strong>
               Pega el mensaje copiado en tu agente y envíalo.</p>
-              <p class="small muted center">Un toque copia el mensaje y abre tu agente.
-              Él construirá tu consola de Eleos, una sola vez.</p>
+              <p class="small muted center">Elige tu agente: él construirá tu consola
+              de Eleos, embebida en su espacio, una sola vez.</p>
               <textarea id="prompt" rows="4" readonly hidden>{{prompt}}</textarea>
             </section>
             <div class="tiles" aria-label="Qué podrás hacer">
@@ -374,11 +378,9 @@ public static class OnboardingEndpoints
               <p><a href="/account/join">¿Prefieres registrarte directamente?</a></p>
             </section>
             <details class="tech">
-              <summary>Detalles técnicos y otros agentes</summary>
+              <summary>Detalles técnicos</summary>
               <p>Servidor MCP: <code>{{resource}}</code><br>
               Autorización OAuth: <code>{{issuer}}</code></p>
-              <p>¿Usas otro agente? <a href="{{chatGpt}}">ChatGPT</a> ·
-              <a href="{{claude}}">Claude</a> (mensaje ya preparado)</p>
               <label for="promptText">Mensaje para tu agente</label>
               <textarea id="promptText" rows="5" readonly>{{prompt}}</textarea>
             </details>

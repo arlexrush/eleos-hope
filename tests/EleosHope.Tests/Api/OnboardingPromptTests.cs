@@ -4,8 +4,9 @@ using Xunit;
 namespace EleosHope.Tests.Api;
 
 /// <summary>
-/// /unirse recommends Muse and Gemini (copy + open, one tap); ChatGPT and
-/// Claude stay as secondary preloaded links. The prompt points at the
+/// /unirse offers Muse, Gemini, ChatGPT and Claude as equal main buttons
+/// (copy + open for Muse/Gemini, preloaded prompt links for ChatGPT/Claude).
+/// The prompt points at the
 /// canonical console specification and carries the anti-simulation rule.
 /// </summary>
 public sealed class OnboardingPromptTests
