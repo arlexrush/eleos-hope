@@ -5,7 +5,6 @@ using EleosHope.Domain.Coordination.Aggregates;
 using EleosHope.Domain.Coordination.Enums;
 using EleosHope.Domain.Identity.Aggregates;
 using EleosHope.Domain.Identity.Enums;
-using EleosHope.Domain.Identity.Enums;
 using EleosHope.Domain.Providers.Aggregates;
 
 namespace EleosHope.Tests.Application;
