@@ -88,6 +88,9 @@ public sealed class OnboardingPromptTests
         Assert.Contains("Estoy de servicio", spec);
         Assert.Contains("Microcopys", spec);
         Assert.Contains("borrador local", spec);
+        Assert.Contains("Movimiento y animación", spec);
+        Assert.Contains("prefers-reduced-motion", spec);
+        Assert.Contains("nunca simula progreso", spec);
     }
 
     [Fact]
@@ -103,6 +106,8 @@ public sealed class OnboardingPromptTests
         Assert.Contains("Misericordia que se mueve", html);
         Assert.Contains("min-height:52px", html);
         Assert.Contains("@media (min-width:44rem)", html);
+        Assert.Contains("prefers-reduced-motion", html);
+        Assert.Contains("@keyframes flowGlow", html);
     }
 }
 

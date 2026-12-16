@@ -111,6 +111,31 @@ public static class PageShell
           align-items:center;font-weight:600}
         .page-icon{text-align:center;margin:.2rem 0}
         .center{text-align:center}
+
+        @keyframes rise{from{opacity:0;transform:translateY(10px)}
+          to{opacity:1;transform:none}}
+        @keyframes flowGlow{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(242,181,68,0)}
+          12%{transform:scale(1.12);box-shadow:0 0 0 8px rgba(242,181,68,.35)}
+          30%{transform:scale(1);box-shadow:0 0 0 0 rgba(242,181,68,0)}}
+        @keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+        @keyframes heartbeat{0%,100%{transform:scale(1)}12%{transform:scale(1.12)}
+          24%{transform:scale(1)}}
+        .hero,.card,.tile{animation:rise .55s ease-out both}
+        .tiles .tile:nth-child(2){animation-delay:.07s}
+        .tiles .tile:nth-child(3){animation-delay:.14s}
+        .tiles .tile:nth-child(4){animation-delay:.21s}
+        .tiles .tile:nth-child(5){animation-delay:.28s}
+        .flow .step .icon{animation:flowGlow 3.6s ease-in-out infinite}
+        .flow .step:nth-child(3) .icon{animation-delay:1.2s}
+        .flow .step:nth-child(5) .icon{animation-delay:2.4s}
+        .anim-sun{transform-origin:268px 38px;animation:breathe 4s ease-in-out infinite}
+        .anim-heart{transform-origin:158px 78px;animation:heartbeat 2.4s ease-in-out infinite}
+        button,.btn{transition:transform .15s ease,filter .15s ease}
+        button:active,.btn:active{transform:scale(.97);filter:brightness(1.08)}
+        .notice{animation:rise .35s ease-out both}
+        @media (prefers-reduced-motion:reduce){
+          *,*::before,*::after{animation:none!important;transition:none!important}
+        }
         @media (min-width:44rem){
           .grid.two{grid-template-columns:1fr 1fr}
           .actions{grid-template-columns:1fr 1fr}

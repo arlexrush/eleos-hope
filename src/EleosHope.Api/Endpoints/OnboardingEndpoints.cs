@@ -223,15 +223,39 @@ public static class OnboardingEndpoints
             - «Gracias por cuidar.»
 
             ### Accesibilidad y responsive
-            - Mobile-first: una columna en el teléfono, sin scroll
-              horizontal; en escritorio, ancho máximo centrado y dos
-              columnas donde encaje.
+            - Mobile-first: una columna en el teléfono, sin
+              scroll horizontal; en escritorio, ancho máximo centrado y
+              dos columnas donde encaje.
             - Objetivos táctiles mínimos de 48px, foco visible, contraste
               suficiente (texto sobre crema y sobre petróleo), etiquetas
               en los campos y texto alternativo en ilustraciones.
             - Funciona con conexión pobre: nada de imágenes pesadas ni
               dependencias externas; el estado guardado se etiqueta como
               borrador hasta sincronizar.
+
+            ### Movimiento y animación (norma)
+            Animaciones suaves y con propósito: mantener la atención en
+            el flujo y hacer la experiencia fácil y resumida, nunca
+            decorar por decorar ni distraer de la acción principal.
+            - Qué animar: el flujo escanea → agente → cuida se ilumina en
+              secuencia; la ilustración respira con movimiento sutil
+              (sol, corazón); las tarjetas aparecen al entrar con una
+              subida breve y escalonada; los botones responden al toque.
+            - Duraciones suaves: 200–600ms para entradas y respuestas
+              táctiles; ciclos ambientales lentos (3s o más) y discretos.
+              Solo `transform` y `opacity`: sin coste en el teléfono.
+            - Una sola cosa se mueve a la vez en cada pantalla; nada
+              parpadea, salta ni compite con el botón principal.
+            - `prefers-reduced-motion` es obligatorio: con esa
+              preferencia, sin animaciones; todo el contenido y los
+              estados se entienden igual en estático.
+            - Estados de carga y conexión animados pero honestos: un
+              indicador puede girar mientras se espera respuesta real
+              del servidor, pero nunca simula progreso, porcentaje ni
+              conexión; si el servidor no responde, la animación para y
+              se muestra el estado real (borrador local, sin conexión).
+            - Sin dependencias externas: CSS en línea, sin librerías de
+              animación ni vídeos.
 
             ## Herramientas MCP
             `create_case`, `add_observation`, `get_case_status`,
@@ -272,7 +296,7 @@ public static class OnboardingEndpoints
             <section class="hero">
               <svg class="hero-art" viewBox="0 0 320 170" role="img"
                    aria-label="Vecinas y vecinos cuidándose en su barrio">
-                <circle cx="268" cy="38" r="24" fill="#f2b544"/>
+                <circle class="anim-sun" cx="268" cy="38" r="24" fill="#f2b544"/>
                 <path d="M0 150 Q80 118 160 140 T320 132 V170 H0 Z" fill="#e3efe9"/>
                 <path d="M28 140 V96 l34-24 34 24 v44 Z" fill="#ffffff" stroke="#e4ded0"/>
                 <path d="M20 98 L62 68 L104 98" fill="none" stroke="#e8836b" stroke-width="7" stroke-linecap="round"/>
@@ -284,7 +308,7 @@ public static class OnboardingEndpoints
                 <path d="M112 142 q2-24 16-24 t16 24 Z" fill="#1f6f5c"/>
                 <circle cx="188" cy="104" r="11" fill="#f2b544"/>
                 <path d="M172 142 q2-24 16-24 t16 24 Z" fill="#0f3542"/>
-                <path d="M158 88c-9-7-14-11.5-14-17 0-4 3-6.5 6.5-6.5 3 0 5.7 1.7 7.5 4.3 1.8-2.6 4.5-4.3 7.5-4.3C169 64.5 172 67 172 71c0 5.5-5 10-14 17z" fill="#e8836b"/>
+                <path class="anim-heart" d="M158 88c-9-7-14-11.5-14-17 0-4 3-6.5 6.5-6.5 3 0 5.7 1.7 7.5 4.3 1.8-2.6 4.5-4.3 7.5-4.3C169 64.5 172 67 172 71c0 5.5-5 10-14 17z" fill="#e8836b"/>
               </svg>
               <h2>Cuida a tu barrio,<br>desde tu agente</h2>
               <p>Detecta, avisa y acompaña. Sin exponer a nadie.</p>

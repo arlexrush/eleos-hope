@@ -452,6 +452,18 @@ Flujo aprobado por Arlex el 2026-12-16, tras el primer end-to-end local:
    georreferencia con interruptor de servicio y consentimiento),
    microcopys cortos, accesibilidad y responsive teléfono primero, para
    que el agente gestione óptimamente los recursos sin exponer a nadie.
+   **Animaciones del flujo** (petición de Arlex, 2026-12-16): animaciones
+   CSS en línea, suaves y con propósito, para mantener la atención y
+   hacer la experiencia fácil y resumida —el flujo escanea → agente →
+   cuida se ilumina en secuencia, la ilustración se mueve sutilmente
+   (sol que respira, corazón que late), las tarjetas aparecen al entrar
+   y los botones responden al toque—, solo `transform`/`opacity`, sin
+   dependencias externas ni coste en el teléfono, y respetando
+   `prefers-reduced-motion`. La consola canónica v1.2 lo recoge como
+   norma de movimiento para agentes y chats: qué animar, duraciones
+   suaves, nada que distraiga de la acción principal, reduced-motion
+   obligatorio y estados de carga/conexión animados pero honestos, sin
+   simular progreso ni conexión.
 3. **Conexión del agente**: registro dinámico de clientes OAuth (RFC 7591,
    ya implementado) + autorización con consentimiento explícito. En Muse no
    hay campo para pegar URL MCP ni enlace con prompt precargado documentado:
