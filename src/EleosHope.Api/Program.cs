@@ -125,6 +125,15 @@ builder.Services.AddOpenIddict()
                 authSettings.EncryptionCertificatePath, authSettings.EncryptionCertificatePassword, "encryption"));
         }
 
+        // Advertise dynamic client registration in the AS metadata.
+        options.AddEventHandler<OpenIddict.Server.OpenIddictServerEvents.HandleConfigurationRequestContext>(builder =>
+            builder.UseInlineHandler(context =>
+            {
+                context.Metadata["registration_endpoint"] =
+                    new Uri(new Uri(authSettings.Issuer), "connect/register").ToString();
+                return default;
+            }));
+
         var aspNetCore = options.UseAspNetCore()
             .EnableAuthorizationEndpointPassthrough()
             .EnableTokenEndpointPassthrough();
@@ -185,6 +194,7 @@ app.MapGet("/", () => Results.Content(
     "text/html; charset=utf-8"));
 app.MapAccountEndpoints();
 app.MapAuthorizationEndpoints();
+app.MapClientRegistrationEndpoints();
 
 // MCP over stateless Streamable HTTP, bearer token only (no cookies).
 app.MapMcp("/mcp").RequireAuthorization(new AuthorizeAttribute
