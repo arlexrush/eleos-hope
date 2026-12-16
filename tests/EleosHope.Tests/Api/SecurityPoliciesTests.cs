@@ -67,6 +67,21 @@ public sealed class SecurityPoliciesTests
     }
 
     [Fact]
+    public void ScopePolicy_PendingApplicantGetsNoEleosScopes()
+    {
+        // A pending applicant has no mandate, so the intersection is empty
+        // of Eleos scopes and authorize fails with invalid_scope.
+        var actor = Actor.RegisterApplicant(
+            "subject-pending", "Solicitante", ActorRole.Monitor, null, null,
+            DateTimeOffset.UtcNow).Value;
+        var granted = ScopePolicy.IntersectWithMandate(
+            ["openid", "offline_access", Scopes.CasesReport, Scopes.SituationReadAggregate],
+            actor.Mandates.Where(m => m.IsActive).SelectMany(m => m.Scopes));
+        Assert.Equal(["openid", "offline_access"], granted);
+        Assert.DoesNotContain(granted, s => RoleScopes.All.Contains(s));
+    }
+
+    [Fact]
     public void ScopePolicy_KeepsMandateScopesAndDeduplicates()
     {
         var granted = ScopePolicy.IntersectWithMandate(

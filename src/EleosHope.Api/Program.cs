@@ -197,6 +197,7 @@ app.MapGet("/", () => Results.Content(
     "<p><a href=\"/account/login\">Entrar</a> · <a href=\"/health\">Estado</a></p></body></html>",
     "text/html; charset=utf-8"));
 app.MapAccountEndpoints();
+app.MapOnboardingEndpoints();
 app.MapAuthorizationEndpoints();
 app.MapClientRegistrationEndpoints();
 

@@ -74,6 +74,8 @@ public static class AuthorizationEndpoints
             <body>
               <h1>Autorizar agente en Eleos Hope</h1>
               <p>{WebUtility.HtmlEncode(user.DisplayName)} ({actor.Role})</p>
+              {(actor.IsApproved ? "" : "<p><strong>Tu solicitud está pendiente de aprobación.</strong> " +
+                  "Podrás conectar tu agente cuando un coordinador active tu rol.</p>")}
               <p>La aplicación <strong>{WebUtility.HtmlEncode(request.ClientId)}</strong>
                  solicita acceso con estos permisos: {scopes}</p>
               <form method="post" action="/connect/authorize">

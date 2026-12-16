@@ -136,3 +136,27 @@ implementaciones EF en Infrastructure**.
   DbContext y sus opciones scoped opacas. Solución limpia:
   `AddDbContext(..., optionsLifetime: ServiceLifetime.Singleton)`; las
   opciones son inmutables y compartibles, el contexto sigue scoped.
+
+## Incorporación / aprobación (2026-12-16)
+
+- **Solicitante sin mandato**: el registro público crea Actor `Pending`
+  sin mandato; el token no lleva scopes Eleos por la intersección
+  consentimiento∩mandato ya existente, sin código extra en OAuth.
+  Invariante de dominio: `GrantMandate` exige actor aprobado.
+- **Migración manuscrita**: sin SDK local, la migración
+  `AddActorApproval` se escribió a mano siguiendo el patrón de
+  `AddProcessedMessages`, actualizando snapshot y designer desde el
+  snapshot real del repo. Verificar siempre contra el snapshot remoto:
+  el clon local de Muse puede no contener `Persistence/Migrations`.
+- **Cuentas en el Api host**: se mantiene la decisión documentada
+  (Identity/OpenIddict son la infraestructura auth del Api); el registro
+  de solicitante reutiliza el patrón atómico conexión+transacción
+  compartida. Extraer `IAccountStore` si la gestión de cuentas crece
+  (avisos, confirmación de email, artefacto-consola).
+
+- **Enlaces con prompt precargado por plataforma** (2026-12-16): ChatGPT
+  (`chatgpt.com/?q=`) y Claude (`claude.ai/new?q=`) precargan el prompt
+  para revisar/enviar; Gemini ignora `?q=` y Muse no documenta enlace
+  equivalente. Son parámetros observados, no contrato oficial: toda
+  superficie de incorporación debe mantener el botón copiar como respaldo
+  universal.
