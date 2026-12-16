@@ -28,6 +28,9 @@ if ($missing) {
 
 # 3) Variables del Api, todas desde .env.dev y en este proceso
 $env:ASPNETCORE_ENVIRONMENT = if ($envDev["ASPNETCORE_ENVIRONMENT"]) { $envDev["ASPNETCORE_ENVIRONMENT"] } else { "Development" }
+# Generic host (Worker) reads DOTNET_ENVIRONMENT; without it Wolverine
+# assumes Production and demands pre-generated handler code.
+$env:DOTNET_ENVIRONMENT = $env:ASPNETCORE_ENVIRONMENT
 $env:ConnectionStrings__EleosHope = "Host=localhost;Port=15432;Database=$($envDev['POSTGRES_DB']);Username=$($envDev['POSTGRES_USER']);Password=$($envDev['POSTGRES_PASSWORD'])"
 $env:Auth__BootstrapAdminEmail = $envDev["AUTH_BOOTSTRAP_ADMIN_EMAIL"]
 $env:Auth__BootstrapAdminPassword = $envDev["AUTH_BOOTSTRAP_ADMIN_PASSWORD"]
