@@ -13,7 +13,7 @@ integration-event consumers and the commitment deadline watcher.
   (at-least-once). Poison rows (unknown type / unparsable payload, or more
   than `Worker:OutboxMaxAttempts` failures) are parked with `Error` recorded
   so they never block the queue.
-- **Consumers** (`Handlers/IntegrationEventHandlers.cs`): `CaseReported`,
+- **Consumers** (`Handlers/IntegrationEventHandler.cs`): `CaseReported`,
   `CapacityPublished`, `CommitmentAccepted`, `CommitmentExpired`,
   `OutcomeRecorded`. Idempotent via the inbox table `eleos.processed_messages`
   with a claim lease (`ClaimedAt`/`CompletedAt`, `Worker:InboxLeaseSeconds`,
