@@ -29,7 +29,7 @@ public sealed class InboxClaimInProgressException(Guid eventId)
 /// database failure propagates so Wolverine retries. For now the work is a
 /// structured log plus the notification hook; no external sends yet.
 /// </summary>
-public static class IntegrationEventHandlers
+public static class IntegrationEventHandler
 {
     public static Task HandleAsync(
         CaseReported message, EleosHopeDbContext db, INotificationChannel notifications,
