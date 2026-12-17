@@ -261,3 +261,14 @@ implementaciones EF en Infrastructure**.
   «Autoriza a tu agente», «Ya estás dentro»). Si el agente no puede
   enchufar el MCP desde su chat, lo dice en lenguaje humano y guía a
   los ajustes del agente.
+
+- **Narración del proceso (2026-12-17)**: todos los agentes generaban
+  mucho texto describiendo lo que hacían mientras construían la
+  consola («voy a leer la especificación», «he comprobado…», listas de
+  lo que incluye), y eso genera ruido a la persona. Regla (consola
+  v1.9): silencio mientras se genera el artefacto; el primer mensaje
+  del agente, con la consola lista, ya es la interacción (estado
+  humano y pregunta reporte/recurso y formulario o asistencia por
+  texto/voz). Si la plataforma impone algún texto mínimo, una sola
+  frase breve humana sin detalle técnico; los errores reales sí se
+  comunican, en lenguaje humano y solo lo necesario para actuar.

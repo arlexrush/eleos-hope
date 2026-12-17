@@ -46,9 +46,13 @@ public sealed class OnboardingPromptTests
         Assert.Contains("formularios de reporte y recursos son opcionales", prompt);
         Assert.Contains("por chat o", prompt);
         Assert.Contains("confirmación logística", prompt);
-        Assert.Contains("pregúntame si tengo un reporte", prompt);
-        Assert.Contains("formulario o que", prompt);
-        Assert.Contains("me asistas por texto o voz", prompt);
+        Assert.Contains("pregunta de reporte o recurso", prompt);
+        Assert.Contains("formulario o asistencia por texto o voz", prompt);
+        // Silence while building (Arlex, 2026-12-17): no process narration.
+        Assert.Contains("constrúyela en silencio", prompt);
+        Assert.Contains("ningún texto mientras la generas", prompt);
+        Assert.Contains("sin narrar lo que haces", prompt);
+        Assert.Contains("tu primer mensaje", prompt);
     }
 
     [Fact]
@@ -113,6 +117,13 @@ public sealed class OnboardingPromptTests
         Assert.Contains("si tiene algún reporte", spec);
         Assert.Contains("poner algún recurso a disposición", spec);
         Assert.Contains("asistas por texto o voz", spec);
+        // Silence while building (Arlex, 2026-12-17).
+        Assert.Contains("Silencio mientras construyes", spec);
+        Assert.Contains("no generes ningún texto", spec);
+        Assert.Contains("voy a leer la especificación", spec);
+        Assert.Contains("primer mensaje", spec);
+        Assert.Contains("una sola frase breve", spec);
+        Assert.Contains("errores reales sí se comunican", spec);
     }
 
     [Fact]
@@ -120,7 +131,7 @@ public sealed class OnboardingPromptTests
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
 
-        Assert.Equal("1.8", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("1.9", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("consola de referencia es la construida por Gemini", spec);
         Assert.Contains("no", spec);
         Assert.Contains("inventar otra", spec);

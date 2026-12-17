@@ -253,3 +253,7 @@ Cuando Eleos se despliegue en la VM, el proxy cambia el destino de `10.77.0.2:50
    o MCP, ni JSON crudo en la consola: son pasos internos del agente;
    la UI solo muestra estados humanos («Conectando…», «Autoriza a tu
    agente», «Ya estás dentro»).
+5. El agente construye el artefacto en silencio, sin texto narrando
+   el proceso; su primer mensaje, con la consola lista, ya es la
+   interacción (estado humano y pregunta reporte/recurso y
+   formulario o asistencia por texto/voz).

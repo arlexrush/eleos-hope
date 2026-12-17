@@ -49,7 +49,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "1.8";
+    public const string ConsoleSpecVersion = "1.9";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -66,10 +66,14 @@ public static class OnboardingEndpoints
             "Eres mi agente: tú te encargas de construir mi " +
             "consola de Eleos Hope, embebida en tu espacio de trabajo, " +
             "artefacto persistente, no una página externa ni código " +
-            "suelto, y reutilizarla en sesiones futuras. Es " +
-            "una red de cuidado sin " +
-            "exponer a nadie. Lee " + baseUrl +
-            "/unirse/consola y constrúyela: conectarme al MCP " +
+            "suelto, y reutilizarla en sesiones futuras. Red de " +
+            "cuidado sin exponer a nadie. Lee " + baseUrl +
+            "/unirse/consola y constrúyela en silencio: ningún " +
+            "texto mientras la generas, sin narrar lo que haces; " +
+            "tu primer mensaje, con la consola lista, es mi " +
+            "estado humano y tu pregunta de reporte o recurso y " +
+            "formulario o asistencia por texto o voz. Conéctame " +
+            "al MCP " +
             "en " + resource + " (OAuth; " +
             "autorización en " + baseUrl + "), registrarme como " +
             "voluntario/a (activo al instante, sin esperar aprobación) " +
@@ -80,18 +84,15 @@ public static class OnboardingEndpoints
             "conversacional: pregúntame por chat o voz los datos del " +
             "reporte u oferta, envíalos al MCP y cuéntame " +
             "la confirmación logística (qué ayuda llega, " +
-            "quién y cuándo). Ya dentro, pregúntame si tengo un reporte " +
-            "o un recurso que ofrecer, y si prefiero formulario o que " +
-            "me asistas por texto o voz. Nunca me muestres botones ni " +
-            "enlaces a endpoints de máquina (descubrimiento, " +
-            "token o MCP) ni JSON crudo: hazlo tú por " +
-            "dentro y muéstrame solo estados humanos. Cada acción " +
-            "humana debe estar asociada a su endpoint real; nada de " +
-            "botones decorativos ni acciones simuladas. REGLA DURA: nunca " +
+            "quién y cuándo). Nunca me muestres botones ni " +
+            "enlaces a endpoints de máquina ni JSON crudo: " +
+            "hazlo por dentro, solo estados humanos. Cada acción, " +
+            "asociada a su endpoint real; nada de botones " +
+            "decorativos ni acciones simuladas. REGLA DURA: nunca " +
             "marques conexión, registro ni reporte completados " +
-            "sin respuesta real de Eleos; si no es " +
-            "alcanzable, dilo, quédate en borrador local y no " +
-            "inventes client_id, tokens ni avisos. Referencia: " +
+            "sin respuesta real de Eleos; si no es alcanzable, " +
+            "dilo, borrador local y no inventes client_id, " +
+            "tokens ni avisos. Ref: " +
             baseUrl + "/unirse";
     }
 
@@ -179,6 +180,28 @@ public static class OnboardingEndpoints
             - Las páginas web de Eleos solo sirven para registro,
               login y consentimiento; tras entrar, la raíz muestra
               «Ya estás dentro» y la persona vuelve a ti.
+
+            ## Silencio mientras construyes (norma, Arlex 2026-12-17)
+            Todo el texto con el que los agentes narran lo que están
+            haciendo genera ruido. **Mientras generas el
+            artefacto-consola no generes ningún texto**: lee esta
+            especificación, conecta y construye en silencio. Nada de
+            «voy a leer la especificación», «he comprobado que el
+            servidor responde», listas de lo que incluye la consola ni
+            explicaciones técnicas del proceso.
+            - Tu **primer mensaje** llega solo cuando el artefacto
+              esté terminado, y ya es la interacción con la persona:
+              su estado humano («Ya estás dentro» o «Autoriza a tu
+              agente») y la pregunta de si tiene un reporte que hacer
+              o un recurso que ofrecer, y si prefiere formulario o
+              asistencia por texto o voz.
+            - Si tu plataforma no te permite evitar algún texto mínimo
+              mientras construyes, que sea **una sola frase breve y
+              humana**, sin detalle técnico ni narración del proceso.
+            - Los **errores reales sí se comunican**, en lenguaje
+              humano y solo lo necesario para que la persona pueda
+              actuar (por ejemplo, que no puedes conectarte desde
+              este chat y debe enchufar el conector en tus ajustes).
 
             ## Endpoints de máquina: nunca interfaz humana (norma)
             El descubrimiento OAuth/MCP, el registro dinámico de

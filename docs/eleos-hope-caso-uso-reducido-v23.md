@@ -572,7 +572,12 @@ artefacto o interfaz. Sin compromiso confirmado no se promete ayuda:
 «reporte recibido, ayuda en gestión». Las páginas web de Eleos sirven
 solo para registro, login y consentimiento; con sesión activa la raíz
 muestra «Ya estás dentro» con identidad/rol y salida, sin botones de
-unirse/entrar. Especificación canónica de consola v1.8: el descubrimiento
+unirse/entrar. Especificación canónica de consola v1.9: silencio mientras el agente
+construye el artefacto —ningún texto narrando el proceso; su primer
+mensaje, con la consola lista, ya es la interacción (estado humano y
+pregunta reporte/recurso y formulario o asistencia por texto/voz), y
+solo los errores reales se comunican, en lenguaje humano—. El
+descubrimiento
 OAuth/MCP, el registro de cliente, los tokens y las llamadas MCP son
 internos del agente; prohibido exponerlos como botones/enlaces al
 humano o mostrar JSON crudo (defecto visto en Claude el 2026-12-17:
