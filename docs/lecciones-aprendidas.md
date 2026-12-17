@@ -296,3 +296,12 @@ implementaciones EF en Infrastructure**.
   (`CommitmentProposed`), bandeja persistente idempotente por evento
   fuente y herramienta MCP de recogida; el canal externo (correo)
   llega después y se enchufa en el mismo puerto.
+
+## Correo de avisos: bandeja primero, correo después (2026-12-17)
+
+El canal de notificaciones escribe primero la bandeja (idempotente por
+evento fuente) y después envía el correo; si SMTP falla, se registra y
+se relanza para que los reintentos del Worker reentreguen sin duplicar
+el aviso. El entorno (túnel de pruebas o dominio eleoshope.org) se
+cambia solo en el `.env`: remitente, credenciales SMTP y base pública
+de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.

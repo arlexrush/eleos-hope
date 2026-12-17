@@ -29,8 +29,9 @@ integration-event consumers and the commitment deadline watcher.
   failures propagate for retry. Handlers depend only on Application ports
   (`IInboxStore`, `IClock`) — no EF/DbContext — so Wolverine's default
   `ServiceLocationPolicy.NotAllowed` holds with no escape hatch. Today they log and call
-  `INotificationChannel` (inbox implementation, slice 1); email plugs
-  in there in slice 2. Wolverine retries transient failures with cooldown
+  `INotificationChannel` (inbox slice 1 + email slice 2, same channel:
+  inbox first, then SMTP mail; a mail failure rethrows for retries
+  without losing or duplicating the notice). Wolverine retries transient failures with cooldown
   (1s/5s/15s/30s/60s/120s, a window deliberately longer than the inbox lease)
   and then dead-letters; permanent failures (`JsonException`,
   `FormatException`) go straight to the error queue.
@@ -109,5 +110,8 @@ la bandeja del monitor que reportó. El agente recoge los avisos con
 `list_my_notifications` al conectar y en sesión (Eleos no puede
 iniciar chat dentro del agente de otra persona) y los marca leídos
 con `mark_notifications_read`. Nunca ubicación exacta: solo zona
-amplia. Slice 2, cuando exista `eleoshope.org`: correo enchufado en
-el mismo canal sin tocar los handlers.
+amplia. Slice 2 (2026-12-17): el mismo canal envía además correo
+SMTP a la dirección registrada del actor, configurado solo por `.env`
+(`EMAIL_*`): develop con remitente de pruebas y enlaces al túnel,
+producción con `@eleoshope.org` y enlaces al dominio. Guía:
+`docs/correo-notificaciones.md`.

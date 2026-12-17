@@ -621,5 +621,11 @@ tramos para aceptar/rechazar; `mark_notifications_read` los marca
 leídos tras presentarlos. La consola v1.10 ordena al agente revisar
 avisos al conectar y periódicamente en sesión y presentarlos en
 lenguaje humano, sin endpoints de máquina visibles y con el silencio
-al construir intacto. Slice 2, cuando exista `eleoshope.org`: correo
-real enchufado en `INotificationChannel` sin tocar handlers.
+al construir intacto. Slice 2 (2026-12-17): correo real enchufado en
+el mismo `INotificationChannel` sin tocar handlers: bandeja primero
+(fuente de verdad, idempotente) y correo SMTP después a la dirección
+registrada del actor, en español y lenguaje humano, sin ubicación
+exacta; si el correo falla, el Worker reintenta sin perder ni duplicar
+el aviso. Todo por `.env`: en develop remitente de pruebas y enlaces
+al túnel; en producción remitente `@eleoshope.org` con SPF/DKIM/DMARC
+y enlaces al dominio. Guía: `docs/correo-notificaciones.md`.

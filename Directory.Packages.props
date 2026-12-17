@@ -15,6 +15,8 @@
     <PackageVersion Include="OpenIddict.EntityFrameworkCore" Version="7.10.1" />
     <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Options" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
     <PackageVersion Include="WolverineFx" Version="7.1.1" />
     <PackageVersion Include="WolverineFx.RabbitMQ" Version="7.1.1" />
     <PackageVersion Include="WolverineFx.RuntimeCompilation" Version="7.1.1" />

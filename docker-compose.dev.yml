@@ -139,6 +139,17 @@ services:
       Worker__OutboxMaxAttempts: ${WORKER_OUTBOX_MAX_ATTEMPTS:-10}
       Worker__DeadlineCheckSeconds: ${WORKER_DEADLINE_CHECK_SECONDS:-60}
       Worker__InboxLeaseSeconds: ${WORKER_INBOX_LEASE_SECONDS:-120}
+      # Email notifications (slice 2): all values from .env; develop
+      # test sender + tunnel links, production @eleoshope.org + domain.
+      Email__Enabled: ${EMAIL_ENABLED:-false}
+      Email__SmtpHost: ${EMAIL_SMTP_HOST:-}
+      Email__SmtpPort: ${EMAIL_SMTP_PORT:-587}
+      Email__UseSsl: ${EMAIL_USE_SSL:-true}
+      Email__SmtpUser: ${EMAIL_SMTP_USER:-}
+      Email__SmtpPassword: ${EMAIL_SMTP_PASSWORD:-}
+      Email__FromAddress: ${EMAIL_FROM_ADDRESS:-}
+      Email__FromName: ${EMAIL_FROM_NAME:-Eleos Hope}
+      Email__PublicBaseUrl: ${EMAIL_PUBLIC_BASE_URL:-}
     depends_on:
       postgres:
         condition: service_healthy

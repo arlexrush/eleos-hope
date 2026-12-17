@@ -25,6 +25,9 @@ if (string.IsNullOrWhiteSpace(rabbitMq))
         "Set it via environment (ConnectionStrings__RabbitMq); never commit production credentials.");
 
 builder.Services.Configure<WorkerOptions>(builder.Configuration.GetSection("Worker"));
+// Email notifications (slice 2): every value comes from the .env file
+// (Email__* environment variables mapped in compose / scripts).
+builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection("Email"));
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(postgres);
 // AddApplication registers slices that require an ICurrentActor; the Worker

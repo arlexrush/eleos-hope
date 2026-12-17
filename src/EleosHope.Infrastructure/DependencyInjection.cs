@@ -1,4 +1,5 @@
 using EleosHope.Application.Abstractions;
+using EleosHope.Infrastructure.Email;
 using EleosHope.Infrastructure.Messaging;
 using EleosHope.Infrastructure.Persistence;
 using EleosHope.Infrastructure.Persistence.Auth;
@@ -40,6 +41,7 @@ public static class DependencyInjection
         services.AddScoped<ICommitmentRepository, CommitmentRepository>();
         services.AddScoped<IActorRepository, ActorRepository>();
         services.AddScoped<INotificationInbox, EfNotificationInbox>();
+        services.AddScoped<INotificationEmailSender, SmtpNotificationEmailSender>();
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
         services.AddScoped<IEventPublisher, OutboxEventPublisher>();
         services.AddScoped<IInboxStore, EfInboxStore>();
