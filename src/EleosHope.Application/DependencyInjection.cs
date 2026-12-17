@@ -1,5 +1,6 @@
 using EleosHope.Application.Features.Cases;
 using EleosHope.Application.Features.Coordination;
+using EleosHope.Application.Features.Notifications;
 using EleosHope.Application.Features.Providers;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -21,6 +22,8 @@ public static class DependencyInjection
         services.AddScoped<AcceptCommitmentHandler>();
         services.AddScoped<DeclineInvitationHandler>();
         services.AddScoped<ExpireCommitmentsHandler>();
+        services.AddScoped<ListMyNotificationsHandler>();
+        services.AddScoped<MarkNotificationsReadHandler>();
         return services;
     }
 }

@@ -286,3 +286,13 @@ implementaciones EF en Infrastructure**.
   cubre. Un volumen ya creado como root conserva ese ownership:
   recuperación sin perder datos = parar el api, `docker volume rm`
   solo de ese volumen (guarda claves, nunca datos) y recrear el api.
+
+- **El aviso espera, el agente recoge (2026-12-17)**: Eleos no puede
+  iniciar chat dentro del agente personal de otra persona, así que el
+  push directo no existe como canal: sin bandeja por actor ni
+  herramienta para listar pendientes, el proveedor nunca recibía el
+  `commitmentId` que `accept_commitment` exige. Regla: todo flujo que
+  espera respuesta de una persona necesita evento por outbox
+  (`CommitmentProposed`), bandeja persistente idempotente por evento
+  fuente y herramienta MCP de recogida; el canal externo (correo)
+  llega después y se enchufa en el mismo puerto.

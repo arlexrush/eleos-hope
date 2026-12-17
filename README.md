@@ -35,7 +35,7 @@ prefiere formulario o asistencia por texto/voz. La consola obligatoria
 es solo conexión, autenticación, registro y login; los formularios de
 reporte/recursos son opcionales. Eleos responde con la confirmación
 logística (`logistics`) y el agente se la comunica a la persona.
-Especificación canónica de consola v1.9: `GET /unirse/consola`.
+Especificación canónica de consola v1.10: `GET /unirse/consola`.
 El agente construye la consola en silencio, sin narrar el proceso;
 su primer mensaje ya es la interacción con la persona.
 Descubrimiento, registro de cliente, tokens y MCP son internos del

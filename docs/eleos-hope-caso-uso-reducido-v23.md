@@ -572,7 +572,7 @@ artefacto o interfaz. Sin compromiso confirmado no se promete ayuda:
 «reporte recibido, ayuda en gestión». Las páginas web de Eleos sirven
 solo para registro, login y consentimiento; con sesión activa la raíz
 muestra «Ya estás dentro» con identidad/rol y salida, sin botones de
-unirse/entrar. Especificación canónica de consola v1.9: silencio mientras el agente
+unirse/entrar. Especificación canónica de consola v1.10: silencio mientras el agente
 construye el artefacto —ningún texto narrando el proceso; su primer
 mensaje, con la consola lista, ya es la interacción (estado humano y
 pregunta reporte/recurso y formulario o asistencia por texto/voz), y
@@ -600,3 +600,26 @@ Ya dentro, el agente pregunta al usuario si tiene algún reporte que
 hacer o si quiere poner algún recurso a disposición de la red, y
 también si desea reportar por formulario o si desea que él lo asista
 por texto o voz haciendo las preguntas correspondientes.
+
+### Notificaciones slice 1 (implementado 2026-12-17)
+
+Eleos no puede iniciar un chat dentro del agente personal de otra
+persona: la conexión MCP la abre el agente de la persona. Por eso el
+aviso espera en Eleos y el agente lo recoge. Al reservar, el slice de
+coordinación publica `CommitmentProposed` por el outbox (caso,
+proveedor, actor proveedor, zona pública, cantidad, caducidad y
+tramos; sin ubicación exacta); el Worker, idempotente con su inbox,
+escribe el aviso en la bandeja por actor
+(`eleos.actor_notifications`, único por evento fuente, leído/no leído,
+caducidad alineada con la propuesta). Al aceptar se publica
+`CommitmentAccepted` y al rechazar `CommitmentDeclined`, ambos
+dirigidos al monitor que reportó el caso. La herramienta MCP
+`list_my_notifications` (scope `commitments:respond`, roles
+monitor/proveedor/coordinador, nunca `coordination:manage` para
+voluntarios) devuelve solo los avisos propios, con `commitmentId` y
+tramos para aceptar/rechazar; `mark_notifications_read` los marca
+leídos tras presentarlos. La consola v1.10 ordena al agente revisar
+avisos al conectar y periódicamente en sesión y presentarlos en
+lenguaje humano, sin endpoints de máquina visibles y con el silencio
+al construir intacto. Slice 2, cuando exista `eleoshope.org`: correo
+real enchufado en `INotificationChannel` sin tocar handlers.

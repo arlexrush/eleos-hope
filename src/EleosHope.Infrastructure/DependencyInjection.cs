@@ -39,6 +39,7 @@ public static class DependencyInjection
         services.AddScoped<IProviderRepository, ProviderRepository>();
         services.AddScoped<ICommitmentRepository, CommitmentRepository>();
         services.AddScoped<IActorRepository, ActorRepository>();
+        services.AddScoped<INotificationInbox, EfNotificationInbox>();
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
         services.AddScoped<IEventPublisher, OutboxEventPublisher>();
         services.AddScoped<IInboxStore, EfInboxStore>();

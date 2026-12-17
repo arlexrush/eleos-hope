@@ -5,6 +5,7 @@ using EleosHope.Domain.Coordination.Aggregates;
 using EleosHope.Domain.Coordination.Enums;
 using EleosHope.Domain.Identity.Aggregates;
 using EleosHope.Domain.Identity.Enums;
+using EleosHope.Domain.Notifications.Aggregates;
 using EleosHope.Domain.Providers.Aggregates;
 
 namespace EleosHope.Tests.Application;
@@ -121,4 +122,36 @@ internal sealed class FakeCurrentActor(Guid actorId, ActorRole role, params stri
     public Guid ActorId { get; } = actorId;
     public ActorRole Role { get; } = role;
     public IReadOnlyCollection<string> Scopes { get; } = scopes;
+}
+
+internal sealed class FakeNotificationInbox : INotificationInbox
+{
+    public List<ActorNotification> Store { get; } = [];
+    public Task<bool> AddAsync(ActorNotification notification, CancellationToken cancellationToken = default)
+    {
+        if (Store.Any(n => n.SourceEventId == notification.SourceEventId))
+            return Task.FromResult(false);
+        Store.Add(notification);
+        return Task.FromResult(true);
+    }
+    public Task<IReadOnlyList<ActorNotification>> ListForActorAsync(
+        Guid recipientActorId, bool includeRead, int limit,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<ActorNotification>>(Store
+            .Where(n => n.RecipientActorId == recipientActorId && (includeRead || !n.IsRead))
+            .OrderByDescending(n => n.CreatedAt).Take(limit).ToList());
+    public Task<int> MarkReadAsync(
+        Guid recipientActorId, IReadOnlyCollection<Guid> notificationIds,
+        DateTimeOffset now, CancellationToken cancellationToken = default)
+    {
+        var changed = 0;
+        foreach (var notice in Store.Where(n =>
+                     n.RecipientActorId == recipientActorId
+                     && notificationIds.Contains(n.Id) && !n.IsRead))
+        {
+            notice.MarkRead(now);
+            changed++;
+        }
+        return Task.FromResult(changed);
+    }
 }

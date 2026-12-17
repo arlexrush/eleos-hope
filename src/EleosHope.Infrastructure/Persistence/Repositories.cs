@@ -3,6 +3,7 @@ using EleosHope.Domain.Cases.Aggregates;
 using EleosHope.Domain.Coordination.Aggregates;
 using EleosHope.Domain.Coordination.Enums;
 using EleosHope.Domain.Identity.Aggregates;
+using EleosHope.Domain.Notifications.Aggregates;
 using EleosHope.Domain.Providers.Aggregates;
 using Microsoft.EntityFrameworkCore;
 
@@ -119,4 +120,46 @@ public sealed class ActorRepository(EleosHopeDbContext db) : IActorRepository
 
     public async Task AddAsync(Actor actor, CancellationToken cancellationToken = default) =>
         await db.Actors.AddAsync(actor, cancellationToken);
+}
+
+/// <summary>
+/// EF notification inbox: one notice per source event (unique index),
+/// newest first for the recipient actor only.
+/// </summary>
+public sealed class EfNotificationInbox(EleosHopeDbContext db) : INotificationInbox
+{
+    public async Task<bool> AddAsync(
+        ActorNotification notification, CancellationToken cancellationToken = default)
+    {
+        var exists = await db.ActorNotifications
+            .AnyAsync(n => n.SourceEventId == notification.SourceEventId, cancellationToken);
+        if (exists)
+            return false;
+        await db.ActorNotifications.AddAsync(notification, cancellationToken);
+        return true;
+    }
+
+    public async Task<IReadOnlyList<ActorNotification>> ListForActorAsync(
+        Guid recipientActorId, bool includeRead, int limit,
+        CancellationToken cancellationToken = default) =>
+        await db.ActorNotifications
+            .Where(n => n.RecipientActorId == recipientActorId
+                        && (includeRead || n.ReadAt == null))
+            .OrderByDescending(n => n.CreatedAt)
+            .Take(limit)
+            .ToListAsync(cancellationToken);
+
+    public async Task<int> MarkReadAsync(
+        Guid recipientActorId, IReadOnlyCollection<Guid> notificationIds,
+        DateTimeOffset now, CancellationToken cancellationToken = default)
+    {
+        var notices = await db.ActorNotifications
+            .Where(n => n.RecipientActorId == recipientActorId
+                        && notificationIds.Contains(n.Id)
+                        && n.ReadAt == null)
+            .ToListAsync(cancellationToken);
+        foreach (var notice in notices)
+            notice.MarkRead(now);
+        return notices.Count;
+    }
 }

@@ -1,5 +1,6 @@
 using EleosHope.Application.Abstractions;
 using EleosHope.Application.Common;
+using EleosHope.Application.IntegrationEvents;
 using EleosHope.Domain.Cases.Enums;
 using EleosHope.Domain.Coordination.Aggregates;
 using EleosHope.Domain.Coordination.Enums;
@@ -31,6 +32,7 @@ public sealed class ReserveResourceHandler(
     IProviderRepository providers,
     ICommitmentRepository commitments,
     IUnitOfWork unitOfWork,
+    IEventPublisher events,
     IClock clock,
     ICurrentActor current)
 {
@@ -75,6 +77,17 @@ public sealed class ReserveResourceHandler(
         }
 
         await commitments.AddAsync(commitment, cancellationToken);
+        // Outbox: publish before saving so the event row shares the
+        // transaction. The Worker turns it into a notice in the provider
+        // actor's inbox (commitment id + legs, public area only).
+        await events.PublishAsync(new CommitmentProposed(
+            Guid.NewGuid(), clock.UtcNow, commitment.Id, commitment.CaseId,
+            commitment.ProviderId, provider.ActorId,
+            careCase.PublicLocation.Area, commitment.ReservedQuantity,
+            commitment.ExpiresAt,
+            commitment.Legs.Select(l => new CommitmentLegEvent(
+                l.OwnerActorId, l.Description, l.DueAt)).ToList()),
+            cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         var summary = LogisticsConfirmation.Summarize(commitment, provider.DisplayName);
         var logistics = new LogisticsConfirmation(

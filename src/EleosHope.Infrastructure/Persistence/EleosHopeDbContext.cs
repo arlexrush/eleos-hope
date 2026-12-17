@@ -1,6 +1,7 @@
 using EleosHope.Domain.Cases.Aggregates;
 using EleosHope.Domain.Coordination.Aggregates;
 using EleosHope.Domain.Identity.Aggregates;
+using EleosHope.Domain.Notifications.Aggregates;
 using EleosHope.Domain.Providers.Aggregates;
 using Microsoft.EntityFrameworkCore;
 
@@ -19,6 +20,7 @@ public sealed class EleosHopeDbContext(DbContextOptions<EleosHopeDbContext> opti
     public DbSet<Provider> Providers => Set<Provider>();
     public DbSet<Commitment> Commitments => Set<Commitment>();
     public DbSet<Actor> Actors => Set<Actor>();
+    public DbSet<ActorNotification> ActorNotifications => Set<ActorNotification>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
     public DbSet<ProcessedMessage> ProcessedMessages => Set<ProcessedMessage>();
 

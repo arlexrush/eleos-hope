@@ -47,6 +47,7 @@ internal static class CommitmentResponder
 }
 
 public sealed class AcceptCommitmentHandler(
+    ICareCaseRepository cases,
     ICommitmentRepository commitments,
     IProviderRepository providers,
     IUnitOfWork unitOfWork,
@@ -69,8 +70,13 @@ public sealed class AcceptCommitmentHandler(
             await CommitmentCapacity.ReleaseReservedAsync(commitment, providers, cancellationToken);
         // Outbox: publish before saving so the event row shares the transaction.
         if (accepted.IsSuccess)
+        {
+            var careCase = await cases.GetByIdAsync(commitment.CaseId, cancellationToken);
             await events.PublishAsync(new CommitmentAccepted(
-                Guid.NewGuid(), now, commitment.Id, commitment.CaseId, commitment.ProviderId), cancellationToken);
+                Guid.NewGuid(), now, commitment.Id, commitment.CaseId, commitment.ProviderId,
+                careCase?.ReportedByActorId ?? Guid.Empty,
+                careCase?.PublicLocation.Area ?? string.Empty), cancellationToken);
+        }
         // Save even on expiry: the aggregate moved to Expired and that must persist.
         await unitOfWork.SaveChangesAsync(cancellationToken);
         if (accepted.IsFailure)
@@ -89,9 +95,12 @@ public sealed class AcceptCommitmentHandler(
 }
 
 public sealed class DeclineInvitationHandler(
+    ICareCaseRepository cases,
     ICommitmentRepository commitments,
     IProviderRepository providers,
     IUnitOfWork unitOfWork,
+    IEventPublisher events,
+    IClock clock,
     ICurrentActor current)
 {
     public async Task<Result<CommitmentResponse>> HandleAsync(
@@ -108,6 +117,13 @@ public sealed class DeclineInvitationHandler(
             return Result.Failure<CommitmentResponse>(declined.Error);
 
         await CommitmentCapacity.ReleaseReservedAsync(commitment, providers, cancellationToken);
+        // Outbox: the monitor is notified so coordination can mobilise
+        // another provider. Publish before saving (same transaction).
+        var careCase = await cases.GetByIdAsync(commitment.CaseId, cancellationToken);
+        await events.PublishAsync(new CommitmentDeclined(
+            Guid.NewGuid(), clock.UtcNow, commitment.Id, commitment.CaseId,
+            commitment.ProviderId, careCase?.ReportedByActorId ?? Guid.Empty,
+            careCase?.PublicLocation.Area ?? string.Empty), cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         var provider = await providers.GetByIdAsync(commitment.ProviderId, cancellationToken);
         var logistics = new LogisticsConfirmation(

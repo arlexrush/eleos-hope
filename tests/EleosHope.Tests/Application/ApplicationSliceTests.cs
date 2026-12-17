@@ -130,7 +130,7 @@ public class ApplicationSliceTests
         var events = new FakeEventPublisher();
 
         var reserve = new ReserveResourceHandler(
-            cases, providers, commitments, new FakeUnitOfWork(), new FakeClock(Now), Coordinator());
+            cases, providers, commitments, new FakeUnitOfWork(), events, new FakeClock(Now), Coordinator());
         var reserved = await reserve.HandleAsync(new ReserveResourceCommand(
             caseId, provider.Id, offer.Id, 2,
             [new CommitmentLegInput(_providerActorId, "Deliver 2 blankets", Now.AddHours(2))],
@@ -145,7 +145,7 @@ public class ApplicationSliceTests
         Assert.Equal(3, offer.Capacity.Available);
 
         var accept = new AcceptCommitmentHandler(
-            commitments, providers, new FakeUnitOfWork(), events, new FakeClock(Now),
+            cases, commitments, providers, new FakeUnitOfWork(), events, new FakeClock(Now),
             new FakeCurrentActor(_providerActorId, ActorRole.Provider, Scopes.CommitmentsRespond));
         var accepted = await accept.HandleAsync(new AcceptCommitmentCommand(reserved.Value.CommitmentId));
 
@@ -162,6 +162,14 @@ public class ApplicationSliceTests
         Assert.Equal("resources_confirmed", status.Value.Logistics.State);
         Assert.Equal(2, status.Value.Logistics.Commitments[0].ReservedQuantity);
         Assert.Single(events.Published.OfType<CommitmentAccepted>());
+        // Slice 1 notifications: proposal event for the provider actor,
+        // confirmation event addressed to the monitor who reported.
+        var proposed = Assert.Single(events.Published.OfType<CommitmentProposed>());
+        Assert.Equal(_providerActorId, proposed.ProviderActorId);
+        Assert.Equal("Benimaclet", proposed.PublicArea);
+        Assert.Equal("Deliver 2 blankets", proposed.Legs[0].Description);
+        var acceptedEvent = Assert.Single(events.Published.OfType<CommitmentAccepted>());
+        Assert.Equal(_monitorId, acceptedEvent.ReportedByActorId);
     }
 
     [Fact]

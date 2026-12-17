@@ -49,7 +49,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "1.9";
+    public const string ConsoleSpecVersion = "1.10";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -66,33 +66,36 @@ public static class OnboardingEndpoints
             "Eres mi agente: tú te encargas de construir mi " +
             "consola de Eleos Hope, embebida en tu espacio de trabajo, " +
             "artefacto persistente, no una página externa ni código " +
-            "suelto, y reutilizarla en sesiones futuras. Red de " +
+            "suelto, y " +
+            "reutilizarla en sesiones futuras. Red de " +
             "cuidado sin exponer a nadie. Lee " + baseUrl +
             "/unirse/consola y constrúyela en silencio: ningún " +
             "texto mientras la generas, sin narrar lo que haces; " +
             "tu primer mensaje, con la consola lista, es mi " +
-            "estado humano y tu pregunta de reporte o recurso y " +
+            "estado y tu pregunta de reporte o recurso y " +
             "formulario o asistencia por texto o voz. Conéctame " +
             "al MCP " +
             "en " + resource + " (OAuth; " +
             "autorización en " + baseUrl + "), registrarme como " +
             "voluntario/a (activo al instante, sin esperar aprobación) " +
             "o iniciar sesión. El MCP es para ti, mi agente, no para " +
-            "mí: solo necesita conexión, autenticación, " +
+            "mí: solo conexión, autenticación, " +
             "registro y login; los formularios de reporte y recursos " +
-            "son opcionales si yo los pido. Lo normal es " +
-            "conversacional: pregúntame por chat o voz los datos del " +
-            "reporte u oferta, envíalos al MCP y cuéntame " +
+            "son opcionales si los pido. Lo normal es " +
+            "conversacional: pregúntame por chat o voz, envíalo " +
+            "al MCP y cuéntame " +
             "la confirmación logística (qué ayuda llega, " +
-            "quién y cuándo). Nunca me muestres botones ni " +
+            "quién y cuándo). Revisa mis avisos al conectar y " +
+            "en sesión y preséntamelos en lenguaje humano. " +
+            "Nunca me muestres botones ni " +
             "enlaces a endpoints de máquina ni JSON crudo: " +
             "hazlo por dentro, solo estados humanos. Cada acción, " +
             "asociada a su endpoint real; nada de botones " +
             "decorativos ni acciones simuladas. REGLA DURA: nunca " +
             "marques conexión, registro ni reporte completados " +
-            "sin respuesta real de Eleos; si no es alcanzable, " +
-            "dilo, borrador local y no inventes client_id, " +
-            "tokens ni avisos. Ref: " +
+            "sin respuesta real de Eleos; si no responde, dilo, " +
+            "borrador local y no inventes client_id, " +
+            "tokens ni avisos. " +
             baseUrl + "/unirse";
     }
 
@@ -180,6 +183,24 @@ public static class OnboardingEndpoints
             - Las páginas web de Eleos solo sirven para registro,
               login y consentimiento; tras entrar, la raíz muestra
               «Ya estás dentro» y la persona vuelve a ti.
+
+            ## Avisos de Eleos (bandeja por actor)
+            Eleos no puede iniciar un chat dentro de tu plataforma: los
+            avisos esperan en la bandeja de la persona y tú los recoges.
+            - Al conectar y periódicamente durante la sesión, revisa
+              los avisos con `list_my_notifications` (interno tuyo,
+              nunca un botón ni JSON para la persona).
+            - Si hay una **propuesta de compromiso**, preséntala en
+              lenguaje humano —qué se pide, zona amplia, tramos y
+              plazo— y pregunta si acepta o rechaza; con su respuesta
+              llama `accept_commitment` o `decline_invitation` con el
+              `commitmentId` del aviso. Nunca aceptes sin su sí.
+            - Si hay una **confirmación o un rechazo** de su reporte,
+              cuéntaselo tal cual: qué ayuda viene, quién y cuándo, o
+              que se buscará otro proveedor. Sin inventar nada.
+            - Tras presentar cada aviso, márcalo leído con
+              `mark_notifications_read`. Si no hay avisos, no digas
+              nada: el silencio también es norma aquí.
 
             ## Silencio mientras construyes (norma, Arlex 2026-12-17)
             Todo el texto con el que los agentes narran lo que están
@@ -459,6 +480,8 @@ public static class OnboardingEndpoints
             | Publicar mi transporte | MCP POST {{resource}} · herramienta `publish_transport` |
             | Buscar recursos cercanos | MCP POST {{resource}} · herramienta `find_resources` |
             | Ver resumen de la situación (agregado) | MCP POST {{resource}} · herramienta `public_situation_summary` |
+            | Revisar mis avisos | MCP POST {{resource}} · herramienta `list_my_notifications` |
+            | Marcar avisos leídos | MCP POST {{resource}} · herramienta `mark_notifications_read` |
             | Aceptar un compromiso | MCP POST {{resource}} · herramienta `accept_commitment` |
             | Rechazar una invitación | MCP POST {{resource}} · herramienta `decline_invitation` |
             | Reservar recurso (solo coordinación) | MCP POST {{resource}} · herramienta `reserve_resource` |

@@ -53,6 +53,7 @@ public sealed class OnboardingPromptTests
         Assert.Contains("ningún texto mientras la generas", prompt);
         Assert.Contains("sin narrar lo que haces", prompt);
         Assert.Contains("tu primer mensaje", prompt);
+        Assert.Contains("Revisa mis avisos al conectar", prompt);
     }
 
     [Fact]
@@ -131,7 +132,7 @@ public sealed class OnboardingPromptTests
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
 
-        Assert.Equal("1.9", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("1.10", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("consola de referencia es la construida por Gemini", spec);
         Assert.Contains("no", spec);
         Assert.Contains("inventar otra", spec);

@@ -29,8 +29,8 @@ integration-event consumers and the commitment deadline watcher.
   failures propagate for retry. Handlers depend only on Application ports
   (`IInboxStore`, `IClock`) — no EF/DbContext — so Wolverine's default
   `ServiceLocationPolicy.NotAllowed` holds with no escape hatch. Today they log and call
-  `INotificationChannel` (log implementation); real notification channels
-  plug in there. Wolverine retries transient failures with cooldown
+  `INotificationChannel` (inbox implementation, slice 1); email plugs
+  in there in slice 2. Wolverine retries transient failures with cooldown
   (1s/5s/15s/30s/60s/120s, a window deliberately longer than the inbox lease)
   and then dead-letters; permanent failures (`JsonException`,
   `FormatException`) go straight to the error queue.
@@ -100,9 +100,14 @@ outbox row stays unprocessed until the relay runs again).
 
 ## Notificaciones y confirmación al agente
 
-Hoy `INotificationChannel` solo registra en log (piloto): no hay push
-real a agentes todavía. La confirmación que el agente relata a su
-persona sale de la respuesta MCP `logistics` y de `get_case_status`;
-cuando exista canal real (push/inbox del agente), se enchufa en
-`INotificationChannel` sin tocar los handlers, nunca con ubicación
-exacta.
+Slice 1 (2026-12-17): `INotificationChannel` escribe el aviso en la
+bandeja por actor (`eleos.actor_notifications`, un aviso por evento
+fuente). Al reservar se publica `CommitmentProposed` por outbox y el
+Worker deja la propuesta —con `commitmentId` y tramos— en la bandeja
+del proveedor; al aceptar/rechazar, la confirmación o el rechazo va a
+la bandeja del monitor que reportó. El agente recoge los avisos con
+`list_my_notifications` al conectar y en sesión (Eleos no puede
+iniciar chat dentro del agente de otra persona) y los marca leídos
+con `mark_notifications_read`. Nunca ubicación exacta: solo zona
+amplia. Slice 2, cuando exista `eleoshope.org`: correo enchufado en
+el mismo canal sin tocar los handlers.

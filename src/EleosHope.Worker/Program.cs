@@ -31,7 +31,7 @@ builder.Services.AddInfrastructure(postgres);
 // has no access tokens, so it acts as the coordinator itself. Without this
 // registration DI validation fails at startup in Development.
 builder.Services.AddSingleton<ICurrentActor, SystemCurrentActor>();
-builder.Services.AddSingleton<INotificationChannel, LogNotificationChannel>();
+builder.Services.AddScoped<INotificationChannel, InboxNotificationChannel>();
 builder.Services.AddHostedService<OutboxRelay>();
 builder.Services.AddHostedService<DeadlineWatcher>();
 
@@ -48,7 +48,9 @@ builder.UseWolverine(opts =>
     opts.UseRabbitMq(rabbitMq).AutoProvision();
     opts.PublishMessage<CaseReported>().ToRabbitQueue(queue);
     opts.PublishMessage<CapacityPublished>().ToRabbitQueue(queue);
+    opts.PublishMessage<CommitmentProposed>().ToRabbitQueue(queue);
     opts.PublishMessage<CommitmentAccepted>().ToRabbitQueue(queue);
+    opts.PublishMessage<CommitmentDeclined>().ToRabbitQueue(queue);
     opts.PublishMessage<CommitmentExpired>().ToRabbitQueue(queue);
     opts.PublishMessage<OutcomeRecorded>().ToRabbitQueue(queue);
     opts.ListenToRabbitQueue(queue);

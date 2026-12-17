@@ -1,5 +1,8 @@
 using EleosHope.Application.Abstractions;
 using EleosHope.Application.IntegrationEvents;
+using System.Text.Json;
+using EleosHope.Domain.Notifications.Aggregates;
+using EleosHope.Domain.Notifications.Enums;
 using EleosHope.Worker.Services;
 using Microsoft.Extensions.Options;
 
@@ -23,8 +26,9 @@ public sealed class InboxClaimInProgressException(Guid eventId)
 /// hook. No EF, no DbContext, no database details — those live behind the
 /// port in Infrastructure. Delivery is at-least-once; only a completed
 /// inbox claim suppresses a redelivery (see <see cref="IInboxStore"/>).
-/// For now the work is a structured log plus the notification hook; no
-/// external sends yet.
+/// Commitment events become notices in the recipient actor's inbox
+/// (provider for proposals, monitor for confirmations/declines) through
+/// <see cref="INotificationChannel"/>; the rest is a structured log.
 /// </summary>
 public static class IntegrationEventHandler
 {
@@ -33,45 +37,101 @@ public static class IntegrationEventHandler
         IClock clock, IOptions<WorkerOptions> options,
         ILogger<CaseReported> logger, CancellationToken cancellationToken) =>
         OnceAsync(inbox, message, clock, Lease(options), logger, cancellationToken, () =>
-            notifications.NotifyAsync("case-reported",
-                $"Case {message.CaseId} reported in {message.PublicArea}, urgency {message.Urgency}, {message.PeopleCount} people.",
-                cancellationToken));
+        {
+            logger.LogInformation(
+                "Case {CaseId} reported in {PublicArea}, urgency {Urgency}, {PeopleCount} people.",
+                message.CaseId, message.PublicArea, message.Urgency, message.PeopleCount);
+            return Task.CompletedTask;
+        });
 
     public static Task HandleAsync(
         CapacityPublished message, IInboxStore inbox, INotificationChannel notifications,
         IClock clock, IOptions<WorkerOptions> options,
         ILogger<CapacityPublished> logger, CancellationToken cancellationToken) =>
         OnceAsync(inbox, message, clock, Lease(options), logger, cancellationToken, () =>
-            notifications.NotifyAsync("capacity-published",
-                $"Provider {message.ProviderId} published {message.Available} x {message.Resource} until {message.ExpiresAt:u}.",
+        {
+            logger.LogInformation(
+                "Provider {ProviderId} published {Available} x {Resource} until {ExpiresAt:u}.",
+                message.ProviderId, message.Available, message.Resource, message.ExpiresAt);
+            return Task.CompletedTask;
+        });
+
+    /// <summary>Proposal notice for the provider actor, with commitment id and legs.</summary>
+    public static Task HandleAsync(
+        CommitmentProposed message, IInboxStore inbox, INotificationChannel notifications,
+        IClock clock, IOptions<WorkerOptions> options,
+        ILogger<CommitmentProposed> logger, CancellationToken cancellationToken) =>
+        OnceAsync(inbox, message, clock, Lease(options), logger, cancellationToken, () =>
+            notifications.NotifyAsync(ActorNotification.Create(
+                message.ProviderActorId, NotificationKind.CommitmentProposed, message.EventId,
+                message.CaseId, message.CommitmentId, message.PublicArea,
+                $"Eleos te propone un compromiso en {message.PublicArea}: " +
+                $"{message.ReservedQuantity} unidad(es) reservadas. " +
+                $"Acepta o rechaza antes de {message.ExpiresAt:u}.",
+                JsonSerializer.Serialize(message.Legs.Select(l => new
+                {
+                    ownerActorId = l.OwnerActorId,
+                    description = l.Description,
+                    dueAt = l.DueAt
+                })),
+                message.ReservedQuantity, clock.UtcNow, message.ExpiresAt),
                 cancellationToken));
 
+    /// <summary>Confirmation notice for the monitor who reported the case.</summary>
     public static Task HandleAsync(
         CommitmentAccepted message, IInboxStore inbox, INotificationChannel notifications,
         IClock clock, IOptions<WorkerOptions> options,
         ILogger<CommitmentAccepted> logger, CancellationToken cancellationToken) =>
         OnceAsync(inbox, message, clock, Lease(options), logger, cancellationToken, () =>
-            notifications.NotifyAsync("commitment-accepted",
-                $"Commitment {message.CommitmentId} accepted by provider {message.ProviderId} for case {message.CaseId}.",
-                cancellationToken));
+            message.ReportedByActorId == Guid.Empty
+                ? Task.CompletedTask
+                : notifications.NotifyAsync(ActorNotification.Create(
+                    message.ReportedByActorId, NotificationKind.CommitmentAccepted, message.EventId,
+                    message.CaseId, message.CommitmentId, message.PublicArea,
+                    $"Buenas noticias: un proveedor aceptó el compromiso para tu " +
+                    $"reporte en {message.PublicArea}. La ayuda está confirmada; " +
+                    "consulta el estado del caso para ver quién trae qué y para cuándo.",
+                    null, null, clock.UtcNow, null),
+                    cancellationToken));
+
+    /// <summary>Decline notice for the monitor; coordination mobilises another provider.</summary>
+    public static Task HandleAsync(
+        CommitmentDeclined message, IInboxStore inbox, INotificationChannel notifications,
+        IClock clock, IOptions<WorkerOptions> options,
+        ILogger<CommitmentDeclined> logger, CancellationToken cancellationToken) =>
+        OnceAsync(inbox, message, clock, Lease(options), logger, cancellationToken, () =>
+            message.ReportedByActorId == Guid.Empty
+                ? Task.CompletedTask
+                : notifications.NotifyAsync(ActorNotification.Create(
+                    message.ReportedByActorId, NotificationKind.CommitmentDeclined, message.EventId,
+                    message.CaseId, message.CommitmentId, message.PublicArea,
+                    $"El proveedor invitado no pudo aceptar el compromiso para tu " +
+                    $"reporte en {message.PublicArea}. La coordinación buscará otro proveedor.",
+                    null, null, clock.UtcNow, null),
+                    cancellationToken));
 
     public static Task HandleAsync(
         CommitmentExpired message, IInboxStore inbox, INotificationChannel notifications,
         IClock clock, IOptions<WorkerOptions> options,
         ILogger<CommitmentExpired> logger, CancellationToken cancellationToken) =>
         OnceAsync(inbox, message, clock, Lease(options), logger, cancellationToken, () =>
-            notifications.NotifyAsync("commitment-expired",
-                $"Commitment {message.CommitmentId} expired unanswered; capacity released, case {message.CaseId} needs a new invitation.",
-                cancellationToken));
+        {
+            logger.LogInformation(
+                "Commitment {CommitmentId} expired unanswered; capacity released, case {CaseId} needs a new invitation.",
+                message.CommitmentId, message.CaseId);
+            return Task.CompletedTask;
+        });
 
     public static Task HandleAsync(
         OutcomeRecorded message, IInboxStore inbox, INotificationChannel notifications,
         IClock clock, IOptions<WorkerOptions> options,
         ILogger<OutcomeRecorded> logger, CancellationToken cancellationToken) =>
         OnceAsync(inbox, message, clock, Lease(options), logger, cancellationToken, () =>
-            notifications.NotifyAsync("outcome-recorded",
-                $"Case {message.CaseId} outcome: {message.Outcome}.",
-                cancellationToken));
+        {
+            logger.LogInformation(
+                "Case {CaseId} outcome: {Outcome}.", message.CaseId, message.Outcome);
+            return Task.CompletedTask;
+        });
 
     private static TimeSpan Lease(IOptions<WorkerOptions> options) =>
         TimeSpan.FromSeconds(Math.Max(10, options.Value.InboxLeaseSeconds));
