@@ -51,6 +51,7 @@ foreach ($pair in @(
     if ($envDev[$pair[0]]) { Set-Item -Path "Env:$($pair[1])" -Value $envDev[$pair[0]] }
 }
 if ($envDev["LOG_LEVEL"]) { $env:Logging__LogLevel__Default = $envDev["LOG_LEVEL"] }
+$env:Logging__LogLevel__Microsoft.EntityFrameworkCore = if ($envDev["LOG_LEVEL_EF"]) { $envDev["LOG_LEVEL_EF"] } else { "Warning" }
 
 # 4) Verificacion visible antes de arrancar (sin mostrar claves)
 Write-Host "Base de datos  : $($envDev['POSTGRES_DB']) (usuario $($envDev['POSTGRES_USER']), puerto $postgresPort)"

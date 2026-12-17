@@ -10,6 +10,7 @@ using EleosHope.Infrastructure.Persistence.Auth;
 using EleosHope.McpTools;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using OpenIddict.Validation.AspNetCore;
@@ -67,7 +68,24 @@ builder.Services.AddInfrastructure(connectionString);
 builder.Services.AddEleosMcpTools();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentActor, ClaimsCurrentActor>();
-builder.Services.AddAntiforgery();
+// Persist DataProtection keys outside the container (volume via
+// DATA_PROTECTION_KEYS_PATH in .env): without this, every api recreate
+// invalidates antiforgery and auth cookies issued before it, which
+// surfaced as antiforgery failures on login/join forms via the tunnel.
+var dataProtection = builder.Services.AddDataProtection()
+    .SetApplicationName("EleosHope");
+var keysPath = builder.Configuration["DataProtection:KeysPath"];
+if (!string.IsNullOrWhiteSpace(keysPath))
+    dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+builder.Services.AddAntiforgery(options =>
+{
+    options.Cookie.Name = "eleoshope.antiforgery";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+        ? CookieSecurePolicy.SameAsRequest
+        : CookieSecurePolicy.Always;
+});
 
 // Identity: accounts only. Roles/mandates live in the domain Actor.
 builder.Services

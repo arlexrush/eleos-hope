@@ -16,6 +16,12 @@ RUN dotnet publish "$PROJECT" --configuration Release --no-restore \
       --output /app/publish
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
+# Npgsql probes libgssapi_krb5 at startup; without it every container
+# logs a noisy "Cannot load library" error. Install it (no Kerberos
+# use, just silences the probe).
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends libgssapi-krb5-2 \
+ && rm -rf /var/lib/apt/lists/*
 ARG ASSEMBLY
 ENV ASSEMBLY=$ASSEMBLY
 WORKDIR /app

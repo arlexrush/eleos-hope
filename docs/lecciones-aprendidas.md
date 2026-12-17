@@ -236,3 +236,17 @@ implementaciones EF en Infrastructure**.
   conversacional: el agente pregunta por chat o voz, envía al MCP y
   relata la confirmación logística (`logistics`) que Eleos responde;
   los formularios de reporte/recursos son opcionales.
+
+
+- **Antiforgery tras recrear el contenedor Api**: las claves de
+  DataProtection vivían solo en el filesystem del contenedor; cada
+  recreación invalidaba las cookies antiforgery (y de sesión) emitidas
+  antes, y los formularios de login/registro por el túnel fallaban con
+  antiforgery inválido. Regla: claves persistidas en volumen
+  (`DATA_PROTECTION_KEYS_PATH`, `SetApplicationName` fijo) y cookie
+  antiforgery Lax; nunca debilitar CSRF para «arreglarlo».
+- **Ruido de log EF Core**: el polling del outbox cada 2 s inundaba el
+  log con SQL. `LOG_LEVEL_EF=Warning` por defecto vía `.env` (Compose y
+  scripts); `Relayed`/`Handling` siguen en Information. La imagen
+  runtime instala `libgssapi-krb5-2` para silenciar la sonda de Npgsql,
+  y el warning EF 10103 se ignora en ambos DbContext.

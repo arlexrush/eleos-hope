@@ -31,7 +31,9 @@ public static class DependencyInjection
 
         // Identity + OpenIddict stores: same database, identity/openiddict schemas.
         services.AddDbContext<AuthDbContext>(options =>
-            options.UseNpgsql(connectionString));
+            options.UseNpgsql(connectionString)
+                .ConfigureWarnings(w => w.Ignore(
+                    CoreEventId.RowLimitingOperationWithoutOrderByWarning)));
 
         services.AddScoped<ICareCaseRepository, CareCaseRepository>();
         services.AddScoped<IProviderRepository, ProviderRepository>();

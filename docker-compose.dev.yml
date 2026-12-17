@@ -67,6 +67,9 @@ services:
       DOTNET_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
       ASPNETCORE_URLS: http://+:${API_INTERNAL_PORT:-5080}
       Logging__LogLevel__Default: ${LOG_LEVEL:-Information}
+      # EF Core SQL (outbox polling every 2s) stays out of the log by
+      # default; Relayed/Handling remain Information. Raise via .env.
+      Logging__LogLevel__Microsoft.EntityFrameworkCore: ${LOG_LEVEL_EF:-Warning}
       ConnectionStrings__EleosHope: Host=postgres;Port=5432;Database=${POSTGRES_DB:-eleoshope};Username=${POSTGRES_USER:-eleoshope};Password=${POSTGRES_PASSWORD:-change-me}
       Auth__BootstrapAdminEmail: ${AUTH_BOOTSTRAP_ADMIN_EMAIL:-admin@eleoshope.local}
       Auth__BootstrapAdminPassword: ${AUTH_BOOTSTRAP_ADMIN_PASSWORD:-change-me-admin}
@@ -84,8 +87,13 @@ services:
       Auth__Clients__0__DisplayName: ${AUTH_INSPECTOR_DISPLAY_NAME:-MCP Inspector (development)}
       Auth__Clients__0__RedirectUris__0: ${AUTH_INSPECTOR_REDIRECT_URI:-http://localhost:6274/oauth/callback}
       Security__KnownProxiesCsv: ${API_KNOWN_PROXIES:-172.31.77.10}
+      # DataProtection keys on a volume: antiforgery/auth cookies must
+      # survive api recreates (see Program.cs).
+      DataProtection__KeysPath: ${DATA_PROTECTION_KEYS_PATH:-/home/app/.aspnet/DataProtection-Keys}
       Cors__AllowedOriginsCsv: ${API_CORS_ORIGINS:-http://localhost:6274,http://127.0.0.1:6274}
     # No published port: only the Gateway reaches the Api.
+    volumes:
+      - api-data-protection-keys:/home/app/.aspnet/DataProtection-Keys
     depends_on:
       postgres:
         condition: service_healthy
@@ -113,6 +121,9 @@ services:
       # Wolverine assumes Production and demands pre-generated code.
       DOTNET_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
       Logging__LogLevel__Default: ${LOG_LEVEL:-Information}
+      # EF Core SQL (outbox polling every 2s) stays out of the log by
+      # default; Relayed/Handling remain Information. Raise via .env.
+      Logging__LogLevel__Microsoft.EntityFrameworkCore: ${LOG_LEVEL_EF:-Warning}
       ConnectionStrings__EleosHope: Host=postgres;Port=5432;Database=${POSTGRES_DB:-eleoshope};Username=${POSTGRES_USER:-eleoshope};Password=${POSTGRES_PASSWORD:-change-me}
       # RabbitMQ credentials travel inside a URI: keep them alphanumeric in
       # .env.dev or URL-encode special characters (@, #, /, ...).
@@ -185,3 +196,4 @@ networks:
 
 volumes:
   postgres-data:
+  api-data-protection-keys:
