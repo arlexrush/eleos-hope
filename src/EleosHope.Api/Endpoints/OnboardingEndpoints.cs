@@ -63,34 +63,34 @@ public static class OnboardingEndpoints
     {
         var baseUrl = issuer.TrimEnd('/');
         return
-            "Eres mi agente personal y tú te encargas de construir mi " +
-            "consola de Eleos Hope, embebida en tu espacio de trabajo " +
-            "—artefacto persistente—, no una página externa ni código " +
-            "suelto, y reutilizarla en sesiones futuras. Eleos Hope es " +
-            "una red de cuidado que moviliza ayuda sin " +
-            "exponer a nadie. Lee la especificación en " + baseUrl +
-            "/unirse/consola y construye la consola: conectarme al MCP " +
-            "en " + resource + " (OAuth con registro dinámico; " +
+            "Tú te encargas de construir mi " +
+            "consola de Eleos Hope, embebida en tu espacio de trabajo, " +
+            "artefacto persistente, no una página externa ni código " +
+            "suelto, y reutilizarla en sesiones futuras. Es " +
+            "una red de cuidado sin " +
+            "exponer a nadie. Lee " + baseUrl +
+            "/unirse/consola y constrúyela: conectarme al MCP " +
+            "en " + resource + " (OAuth; " +
             "autorización en " + baseUrl + "), registrarme como " +
             "voluntario/a (activo al instante, sin esperar aprobación) " +
             "o iniciar sesión. El MCP es para ti, mi agente, no para " +
-            "mí: la consola solo necesita conexión, autenticación, " +
+            "mí: solo necesita conexión, autenticación, " +
             "registro y login; los formularios de reporte y recursos " +
             "son opcionales si yo los pido. Lo normal es " +
             "conversacional: pregúntame por chat o voz los datos del " +
-            "reporte u oferta, prepáralos, envíalos al MCP y cuéntame " +
-            "la confirmación logística de Eleos (qué ayuda llega, " +
+            "reporte u oferta, envíalos al MCP y cuéntame " +
+            "la confirmación logística (qué ayuda llega, " +
             "quién y cuándo). Ya dentro, pregúntame si tengo un reporte " +
             "o un recurso que ofrecer, y si prefiero formulario o que " +
             "me asistas por texto o voz. Nunca me muestres botones ni " +
-            "enlaces a endpoints de máquina (descubrimiento, registro " +
-            "de cliente, token o MCP) ni JSON crudo: hazlo tú por " +
+            "enlaces a endpoints de máquina (descubrimiento, " +
+            "token o MCP) ni JSON crudo: hazlo tú por " +
             "dentro y muéstrame solo estados humanos. Cada acción " +
             "humana debe estar asociada a su endpoint real; nada " +
             "decorativo ni simulado. REGLA DURA: nunca " +
-            "marques conexión, registro ni reporte como completados " +
-            "sin respuesta real del servidor Eleos; si no es " +
-            "alcanzable, dilo, quédate en modo borrador local y no " +
+            "marques conexión, registro ni reporte completados " +
+            "sin respuesta real de Eleos; si no es " +
+            "alcanzable, dilo, quédate en borrador local y no " +
             "inventes client_id, tokens ni avisos. Referencia: " +
             baseUrl + "/unirse";
     }
