@@ -310,7 +310,7 @@ public static class AccountEndpoints
         }
 
         var result = await signIn.PasswordSignInAsync(
-            email.Trim(), password, isPersistent: false, lockoutOnFailure: true);
+            email.Trim(), password, isPersistent: true, lockoutOnFailure: true);
         if (!result.Succeeded)
             return Results.Unauthorized();
         var safeReturn = ReturnUrlPolicy.Sanitize(returnUrl);

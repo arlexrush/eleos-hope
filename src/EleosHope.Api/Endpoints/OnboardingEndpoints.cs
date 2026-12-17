@@ -49,7 +49,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "1.6";
+    public const string ConsoleSpecVersion = "1.7";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -67,7 +67,7 @@ public static class OnboardingEndpoints
             "consola de Eleos Hope, embebida en tu espacio de trabajo " +
             "—artefacto persistente—, no una página externa ni código " +
             "suelto, y reutilizarla en sesiones futuras. Eleos Hope es " +
-            "una red de cuidado en Valencia que moviliza ayuda sin " +
+            "una red de cuidado que moviliza ayuda sin " +
             "exponer a nadie. Lee la especificación en " + baseUrl +
             "/unirse/consola y construye la consola: conectarme al MCP " +
             "en " + resource + " (OAuth con registro dinámico; " +
@@ -80,7 +80,10 @@ public static class OnboardingEndpoints
             "conversacional: pregúntame por chat o voz los datos del " +
             "reporte u oferta, prepáralos, envíalos al MCP y cuéntame " +
             "la confirmación logística de Eleos (qué ayuda llega, " +
-            "quién y cuándo). Cada botón debe estar asociado a su " +
+            "quién y cuándo). Ya dentro, pregúntame si tengo un reporte " +
+            "o un recurso que ofrecer, y si prefiero formulario o que " +
+            "me asistas por texto o voz. Cada botón debe estar " +
+            "asociado a su " +
             "endpoint o URL real de la especificación; nada de botones " +
             "decorativos ni acciones simuladas. REGLA DURA: nunca " +
             "marques conexión, registro ni reporte como completados " +
@@ -174,6 +177,28 @@ public static class OnboardingEndpoints
             - Las páginas web de Eleos solo sirven para registro,
               login y consentimiento; tras entrar, la raíz muestra
               «Ya estás dentro» y la persona vuelve a ti.
+
+            ## Flujo inicial y sesión persistente (norma)
+            El caso de uso, tal cual (Arlex, 2026-12-17):
+            1. El QR lleva a la página /unirse y la persona elige su
+               agente.
+            2. El agente monta el artefacto de conexión: conecta el
+               servidor MCP y da de alta, autentica y loguea al usuario
+               (registro/login en la página segura de Eleos).
+            3. **Una vez logueado, no debería loguearse otra vez
+               nunca.** La conexión es persistente: token de acceso
+               corto con refresh token rotativo de larga duración y
+               cookie de sesión persistente. Reutiliza la conexión
+               entre sesiones sin pedir login de nuevo; solo se vuelve
+               a pedir ante revocación o expiración real (cierre de
+               sesión explícito, suspensión o refresh caducado sin uso).
+            4. Ya dentro, pregunta a la persona si tiene algún reporte
+               que hacer o si quiere poner algún recurso a disposición
+               de la red.
+            5. Y pregúntale también si desea reportar/ofrecer por
+               formulario o si desea que la asistas por texto o voz
+               haciendo las preguntas correspondientes. Su elección
+               manda; si no elige, ofrece la asistencia conversacional.
 
             ## Conexión
             - Servidor MCP (Streamable HTTP): {{resource}}
@@ -759,7 +784,7 @@ public static class OnboardingEndpoints
             if (isForm)
             {
                 // Continue the OAuth flow the agent started, if any.
-                await signIn.SignInAsync(user, isPersistent: false);
+                await signIn.SignInAsync(user, isPersistent: true);
                 var safeReturn = ReturnUrlPolicy.Sanitize(returnUrl);
                 if (safeReturn != "/")
                     return Results.Redirect(safeReturn);

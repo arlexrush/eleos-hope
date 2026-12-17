@@ -572,4 +572,20 @@ artefacto o interfaz. Sin compromiso confirmado no se promete ayuda:
 «reporte recibido, ayuda en gestión». Las páginas web de Eleos sirven
 solo para registro, login y consentimiento; con sesión activa la raíz
 muestra «Ya estás dentro» con identidad/rol y salida, sin botones de
-unirse/entrar. Especificación canónica de consola v1.6.
+unirse/entrar. Especificación canónica de consola v1.7.
+
+
+### Flujo inicial y sesión persistente (precisión de Arlex, 2026-12-17)
+
+El flujo inicial se mantiene: el QR lleva a la página `/unirse` y la
+persona elige el agente; el agente monta el artefacto de conexión para
+conectar el MCP server y dar de alta, autenticar y loguear al usuario.
+Una vez logueado, no debería loguearse otra vez nunca: sesión
+persistente con refresh token rotativo de larga duración (90 días sin
+uso) y cookie persistente deslizante de 30 días; la consola reutiliza
+la conexión entre sesiones sin pedir login de nuevo, salvo revocación
+o expiración real (cierre explícito, suspensión o refresh caducado).
+Ya dentro, el agente pregunta al usuario si tiene algún reporte que
+hacer o si quiere poner algún recurso a disposición de la red, y
+también si desea reportar por formulario o si desea que él lo asista
+por texto o voz haciendo las preguntas correspondientes.

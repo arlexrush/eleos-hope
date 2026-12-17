@@ -90,7 +90,11 @@ builder.Services.ConfigureApplicationCookie(options =>
         ? CookieSecurePolicy.SameAsRequest
         : CookieSecurePolicy.Always;
     options.LoginPath = "/account/login";
-    options.ExpireTimeSpan = TimeSpan.FromHours(8);
+    // Persistent session (Arlex, 2026-12-17): once logged in, the person
+    // should not have to log in again. 30-day sliding cookie; the agent
+    // connection itself lives on the rotating refresh token below.
+    options.ExpireTimeSpan = TimeSpan.FromDays(30);
+    options.SlidingExpiration = true;
 });
 
 // OpenIddict: authorization server (auth.eleoshope.org) + local validation.
@@ -127,7 +131,11 @@ builder.Services.AddOpenIddict()
             global::EleosHope.Application.Abstractions.Scopes.SituationReadAggregate);
 
         options.SetAccessTokenLifetime(TimeSpan.FromMinutes(15));
-        options.SetRefreshTokenLifetime(TimeSpan.FromDays(14));
+        // Rotating refresh token (OpenIddict rotates on every use):
+        // the console reuses its connection across sessions and only
+        // asks for login again on real revocation/expiry (90 days
+        // without use, suspension, or explicit sign-out).
+        options.SetRefreshTokenLifetime(TimeSpan.FromDays(90));
         options.SetAuthorizationCodeLifetime(TimeSpan.FromMinutes(5));
 
         if (builder.Environment.IsDevelopment())

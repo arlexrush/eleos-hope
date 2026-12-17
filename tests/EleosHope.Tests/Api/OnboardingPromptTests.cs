@@ -42,6 +42,9 @@ public sealed class OnboardingPromptTests
         Assert.Contains("formularios de reporte y recursos son opcionales", prompt);
         Assert.Contains("por chat o", prompt);
         Assert.Contains("confirmación logística", prompt);
+        Assert.Contains("pregúntame si tengo un reporte", prompt);
+        Assert.Contains("formulario o que", prompt);
+        Assert.Contains("me asistas por texto o voz", prompt);
     }
 
     [Fact]
@@ -90,6 +93,15 @@ public sealed class OnboardingPromptTests
         Assert.Contains("Confirmación logística", spec);
         Assert.Contains("logistics", spec);
         Assert.Contains("Ya estás dentro", spec);
+        // Initial flow + persistent session (Arlex, 2026-12-17).
+        Assert.Contains("Flujo inicial y sesión persistente", spec);
+        Assert.Contains("El QR lleva a la página /unirse", spec);
+        Assert.Contains("no debería loguearse otra vez", spec);
+        Assert.Contains("refresh token rotativo", spec);
+        Assert.Contains("sin pedir login de nuevo", spec);
+        Assert.Contains("si tiene algún reporte", spec);
+        Assert.Contains("poner algún recurso a disposición", spec);
+        Assert.Contains("asistas por texto o voz", spec);
     }
 
     [Fact]
@@ -97,7 +109,7 @@ public sealed class OnboardingPromptTests
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
 
-        Assert.Equal("1.6", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("1.7", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("consola de referencia es la construida por Gemini", spec);
         Assert.Contains("no", spec);
         Assert.Contains("inventar otra", spec);
