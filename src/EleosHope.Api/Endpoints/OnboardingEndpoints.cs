@@ -86,8 +86,8 @@ public static class OnboardingEndpoints
             "enlaces a endpoints de máquina (descubrimiento, " +
             "token o MCP) ni JSON crudo: hazlo tú por " +
             "dentro y muéstrame solo estados humanos. Cada acción " +
-            "humana debe estar asociada a su endpoint real; nada " +
-            "decorativo ni simulado. REGLA DURA: nunca " +
+            "humana debe estar asociada a su endpoint real; nada de " +
+            "botones decorativos ni acciones simuladas. REGLA DURA: nunca " +
             "marques conexión, registro ni reporte completados " +
             "sin respuesta real de Eleos; si no es " +
             "alcanzable, dilo, quédate en borrador local y no " +
