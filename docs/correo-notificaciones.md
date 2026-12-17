@@ -19,7 +19,7 @@ Cambiar de entorno es cambiar valores en el `.env`, nunca código:
 | Variable | Develop (pruebas, túnel) | Producción (dominio) |
 |---|---|---|
 | `EMAIL_ENABLED` | `true` para probar | `true` |
-| `EMAIL_SMTP_HOST` | p. ej. `smtp-relay.brevo.com` | el del proveedor elegido |
+| `EMAIL_SMTP_HOST` | Outlook de Arlex: `smtp-mail.outlook.com` (personal) o `smtp.office365.com` (empresarial) | el del proveedor elegido |
 | `EMAIL_SMTP_PORT` | `587` | `587` |
 | `EMAIL_USE_SSL` | `true` | `true` |
 | `EMAIL_SMTP_USER` | usuario del servicio | usuario del servicio |
@@ -30,9 +30,17 @@ Cambiar de entorno es cambiar valores en el `.env`, nunca código:
 
 ## Probar en develop
 
-1. Cuenta de envío de pruebas: una cuenta existente con contraseña de
-   aplicación (Gmail/Outlook) o un servicio gratuito con dominio de
-   pruebas (Brevo, Resend). Verifica el remitente en ese servicio.
+1. Cuenta de envío de pruebas: el Outlook (Microsoft 365) de Arlex,
+   con contraseña de aplicación de Microsoft en su `.env.dev` real,
+   nunca por chat. Ojo, patrón ya probado en kynakee-platform: el
+   buzón personal Hotmail/Outlook rechaza autenticación por
+   contraseña; allí el envío va con MailKit + OAuth2 (SASL XOAUTH2,
+   STARTTLS obligatorio en `smtp-mail.outlook.com:587`, MSAL con
+   consentimiento delegado, permiso `SMTP.Send`, tenant `consumers`,
+   caché de tokens cifrada fuera del repo). Si Microsoft rechaza la
+   contraseña de aplicación en Eleos, el siguiente paso es portar ese
+   mismo transporte OAuth2 de Kynakee; el canal y la bandeja no
+   cambian, solo la autenticación SMTP.
 2. Rellena las variables `EMAIL_*` en tu `.env.dev` real (nunca en el
    repo) y pon `EMAIL_ENABLED=true`.
 3. Recrea el Worker:
