@@ -19,7 +19,9 @@ public sealed class CaseTools(
         "The exact location is only visible to the coordinator and the assigned provider; " +
         "the public area is a neighbourhood-level name. Include resources already at the " +
         "scene (your presence, water, food, phone...) so Eleos only mobilises what is missing. " +
-        "Never include photos, names or identifying data of the person affected.")]
+        "Never include photos, names or identifying data of the person affected. " +
+        "The response carries a logistics confirmation (state, summary, next steps): " +
+        "relay it to your person; commitments appear later via get_case_status.")]
     public async Task<string> CreateCase(
         [Description("Exact latitude of the situation.")] double latitude,
         [Description("Exact longitude of the situation.")] double longitude,
@@ -64,7 +66,9 @@ public sealed class CaseTools(
 
     [McpServerTool(Name = "get_case_status"), Description(
         "Read the status of a case you reported (or any case if you coordinate). " +
-        "Returns the public view and remaining needs; never the exact location.")]
+        "Returns the public view, remaining needs and the logistics confirmation: " +
+        "commitments with provider name, reserved quantity and legs (who does what, " +
+        "by when) so you can tell your person what help arrives. Never the exact location.")]
     public async Task<string> GetCaseStatus(
         [Description("Case id.")] Guid caseId,
         CancellationToken cancellationToken = default) =>

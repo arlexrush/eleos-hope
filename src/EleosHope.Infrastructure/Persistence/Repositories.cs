@@ -55,6 +55,14 @@ public sealed class CommitmentRepository(EleosHopeDbContext db) : ICommitmentRep
     public async Task AddAsync(Commitment commitment, CancellationToken cancellationToken = default) =>
         await db.Commitments.AddAsync(commitment, cancellationToken);
 
+    public async Task<IReadOnlyList<Commitment>> ListByCaseIdAsync(
+        Guid caseId, CancellationToken cancellationToken = default) =>
+        await db.Commitments
+            .Include(c => c.Legs)
+            .Where(c => c.CaseId == caseId)
+            .OrderBy(c => c.ExpiresAt)
+            .ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyList<Commitment>> ListExpiredProposedAsync(
         DateTimeOffset now, int limit, CancellationToken cancellationToken = default) =>
         await db.Commitments

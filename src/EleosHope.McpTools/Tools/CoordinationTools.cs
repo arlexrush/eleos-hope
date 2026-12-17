@@ -14,7 +14,8 @@ public sealed class CoordinationTools(
     [McpServerTool(Name = "reserve_resource"), Description(
         "Coordinator: reserve provider capacity for a case and propose the commitment with " +
         "its logistics legs (who does what, by when). The provider still has to accept; " +
-        "capacity is released if they decline or the commitment expires.")]
+        "capacity is released if they decline or the commitment expires. The response " +
+        "carries the logistics confirmation with the proposed legs.")]
     public async Task<string> ReserveResource(
         [Description("Case id.")] Guid caseId,
         [Description("Provider id owning the offer.")] Guid providerId,
@@ -32,7 +33,8 @@ public sealed class CoordinationTools(
     }
 
     [McpServerTool(Name = "accept_commitment"), Description(
-        "Accept a commitment proposed to your provider profile before it expires.")]
+        "Accept a commitment proposed to your provider profile before it expires. " +
+        "The response confirms the logistics operation (legs and deadlines) to relay.")]
     public async Task<string> AcceptCommitment(
         [Description("Commitment id.")] Guid commitmentId,
         CancellationToken cancellationToken = default) =>

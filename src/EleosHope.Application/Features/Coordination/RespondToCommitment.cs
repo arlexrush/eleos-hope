@@ -12,7 +12,9 @@ public sealed record AcceptCommitmentCommand(Guid CommitmentId);
 
 public sealed record DeclineInvitationCommand(Guid CommitmentId);
 
-public sealed record CommitmentResponse(Guid CommitmentId, CommitmentStatus Status);
+public sealed record CommitmentResponse(
+    Guid CommitmentId, CommitmentStatus Status, Guid CaseId,
+    LogisticsConfirmation Logistics);
 
 /// <summary>Shared gate: only the invited provider (or an administrator) may respond.</summary>
 internal static class CommitmentResponder
@@ -73,7 +75,16 @@ public sealed class AcceptCommitmentHandler(
         await unitOfWork.SaveChangesAsync(cancellationToken);
         if (accepted.IsFailure)
             return Result.Failure<CommitmentResponse>(accepted.Error);
-        return Result.Success(new CommitmentResponse(commitment.Id, commitment.Status));
+        var provider = await providers.GetByIdAsync(commitment.ProviderId, cancellationToken);
+        var logistics = new LogisticsConfirmation(
+            "resources_confirmed",
+            "Commitment accepted: the legs below are the logistics " +
+            "operation to bring the resources to the site.",
+            ["Carry out each leg by its deadline.",
+             "Record the outcome with record_outcome when done."],
+            [LogisticsConfirmation.Summarize(commitment, provider?.DisplayName)]);
+        return Result.Success(new CommitmentResponse(
+            commitment.Id, commitment.Status, commitment.CaseId, logistics));
     }
 }
 
@@ -98,7 +109,15 @@ public sealed class DeclineInvitationHandler(
 
         await CommitmentCapacity.ReleaseReservedAsync(commitment, providers, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return Result.Success(new CommitmentResponse(commitment.Id, commitment.Status));
+        var provider = await providers.GetByIdAsync(commitment.ProviderId, cancellationToken);
+        var logistics = new LogisticsConfirmation(
+            "declined",
+            "Invitation declined and reserved capacity released. " +
+            "Coordination must mobilise another provider for this case.",
+            ["No further action for this provider."],
+            [LogisticsConfirmation.Summarize(commitment, provider?.DisplayName)]);
+        return Result.Success(new CommitmentResponse(
+            commitment.Id, commitment.Status, commitment.CaseId, logistics));
     }
 }
 

@@ -553,3 +553,23 @@ correo al suspender/reactivar y confirmación de email del voluntario.
   `X-Forwarded-Host` solo desde el Gateway conocido y solo si coincide
   con el host configurado; nunca se anuncia `api:5080` ni `localhost`
   cuando la base pública está puesta.
+
+
+## Modelo de experiencia de usuario (2026-12-17)
+
+Decisión de Arlex: **el MCP es para los agentes, no para los humanos**.
+La interfaz obligatoria del artefacto conector es solo conexión,
+autenticación, registro y login; los formularios de reporte y de oferta
+de recursos son opcionales, solo si la persona los desea. El flujo
+principal es conversacional: el agente pregunta por chat o por voz
+todos los datos del reporte o de la oferta, los prepara y los envía al
+servidor MCP; Eleos responde con la confirmación logística
+(`logistics`: estado, resumen, próximos pasos y compromisos con
+proveedor, cantidad reservada y tramos —quién hace qué y para cuándo,
+incluida la cadena de transporte—) y el agente se lo hace saber o se lo
+muestra a la persona como mejor considere, si hace falta con otro
+artefacto o interfaz. Sin compromiso confirmado no se promete ayuda:
+«reporte recibido, ayuda en gestión». Las páginas web de Eleos sirven
+solo para registro, login y consentimiento; con sesión activa la raíz
+muestra «Ya estás dentro» con identidad/rol y salida, sin botones de
+unirse/entrar. Especificación canónica de consola v1.6.

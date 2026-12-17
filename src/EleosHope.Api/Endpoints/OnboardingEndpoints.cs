@@ -49,7 +49,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "1.5";
+    public const string ConsoleSpecVersion = "1.6";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -64,28 +64,29 @@ public static class OnboardingEndpoints
         var baseUrl = issuer.TrimEnd('/');
         return
             "Eres mi agente personal y tú te encargas de construir mi " +
-            "consola de Eleos Hope: debe quedar embebida en tu espacio de " +
-            "trabajo —artefacto/canvas persistente de esta conversación—, " +
-            "no una página externa ni código suelto, y reutilizarla en " +
-            "sesiones futuras. Quiero unirme a Eleos Hope, red de cuidado " +
-            "en Valencia que detecta personas en situación de calle o " +
-            "mayores abandonados y moviliza ayuda sin exponerlas. Lee la " +
-            "especificación en " + baseUrl + "/unirse/consola y construye " +
-            "esa consola con guía paso a paso: conectarme al MCP de Eleos " +
+            "consola de Eleos Hope, embebida en tu espacio de trabajo " +
+            "—artefacto persistente—, no una página externa ni código " +
+            "suelto, y reutilizarla en sesiones futuras. Eleos Hope es " +
+            "una red de cuidado en Valencia que moviliza ayuda sin " +
+            "exponer a nadie. Lee la especificación en " + baseUrl +
+            "/unirse/consola y construye la consola: conectarme al MCP " +
             "en " + resource + " (OAuth con registro dinámico; " +
-            "autorización en " + baseUrl + "), registrarme como voluntario/a " +
-            "(activo al instante, sin esperar aprobación) " +
-            "o iniciar sesión, georreferenciarme solo con mi consentimiento, " +
-            "reportar casos sin exponer a nadie y publicar mis recursos. " +
-            "Actualízala solo si la especificación cambia. Cada botón o " +
-            "funcionalidad de la consola debe estar asociado a su " +
+            "autorización en " + baseUrl + "), registrarme como " +
+            "voluntario/a (activo al instante, sin esperar aprobación) " +
+            "o iniciar sesión. El MCP es para ti, mi agente, no para " +
+            "mí: la consola solo necesita conexión, autenticación, " +
+            "registro y login; los formularios de reporte y recursos " +
+            "son opcionales si yo los pido. Lo normal es " +
+            "conversacional: pregúntame por chat o voz los datos del " +
+            "reporte u oferta, prepáralos, envíalos al MCP y cuéntame " +
+            "la confirmación logística de Eleos (qué ayuda llega, " +
+            "quién y cuándo). Cada botón debe estar asociado a su " +
             "endpoint o URL real de la especificación; nada de botones " +
-            "decorativos ni acciones simuladas. REGLA DURA: " +
-            "nunca marques conexión, registro ni reporte como " +
-            "completados sin respuesta real del servidor Eleos; si no es " +
-            "alcanzable, dilo claramente, quédate en modo borrador local y " +
-            "no inventes client_id, tokens ni avisos. Pregúntame lo " +
-            "imprescindible y no compartas datos sensibles. Referencia: " +
+            "decorativos ni acciones simuladas. REGLA DURA: nunca " +
+            "marques conexión, registro ni reporte como completados " +
+            "sin respuesta real del servidor Eleos; si no es " +
+            "alcanzable, dilo, quédate en modo borrador local y no " +
+            "inventes client_id, tokens ni avisos. Referencia: " +
             baseUrl + "/unirse";
     }
 
@@ -142,6 +143,38 @@ public static class OnboardingEndpoints
               el chat ni por la consola; al terminar, la persona vuelve
               a la consola.
 
+            ## Modelo de experiencia (norma, Arlex 2026-12-17)
+            **El MCP es para los agentes, no para los humanos.** La
+            persona no opera el servidor: te habla a ti, su agente, y tú
+            operas Eleos por MCP.
+            - **Interfaz obligatoria mínima** de la consola: conexión,
+              autenticación, registro y login. Nada más es obligatorio.
+            - **Formularios opcionales**: el formulario de reporte y el
+              de oferta de recursos solo se muestran si la persona lo
+              desea; nunca son el camino principal ni un requisito.
+            - **Flujo principal conversacional**: tú preguntas a la
+              persona, por chat o por voz, todos los datos del reporte
+              o de la oferta (situación, zona, urgencia, necesidades,
+              recursos ya presentes, consentimiento; o qué ofrece,
+              horario y radio), los preparas y los envías al servidor
+              MCP con la herramienta correspondiente.
+            - **Confirmación logística**: Eleos responde con la
+              confirmación de la operación (`logistics` en
+              `create_case`, `get_case_status`, `reserve_resource` y
+              `accept_commitment`): estado, resumen, próximos pasos y
+              compromisos con proveedor, cantidad reservada y tramos
+              (quién hace qué y para cuándo, incluida la cadena de
+              transporte). Tú se lo haces saber o se lo muestras a la
+              persona como mejor consideres —mensaje, voz, tarjeta u
+              otro artefacto/interfaz— sin inventar nada que el
+              servidor no haya confirmado.
+            - Si aún no hay compromiso confirmado, dilo tal cual
+              («reporte recibido, ayuda en gestión»); nunca prometas
+              recursos que Eleos no haya confirmado.
+            - Las páginas web de Eleos solo sirven para registro,
+              login y consentimiento; tras entrar, la raíz muestra
+              «Ya estás dentro» y la persona vuelve a ti.
+
             ## Conexión
             - Servidor MCP (Streamable HTTP): {{resource}}
             - Autorización OAuth 2.1: {{baseUrl}} (registro dinámico de
@@ -155,6 +188,7 @@ public static class OnboardingEndpoints
               estado tal cual lo responda el servidor.
 
             ## Guía paso a paso (secciones de la consola)
+            Obligatorias, en este orden:
             1. **Conectar MCP y OAuth**: estado real de la conexión.
             2. **Registro / inicio de sesión**: enlace a la página segura
                de Eleos; al registrarse queda activa al instante.
@@ -162,11 +196,14 @@ public static class OnboardingEndpoints
                la persona esté de servicio; interruptor claro de
                activar/pausar. La posición exacta es solo para el
                coordinador; la vista pública se agrega por zona.
-            4. **Reportar caso**: situación, zona, urgencia, necesidades y
-               recursos ya presentes en el lugar, sin exponer a la persona
-               afectada (ver protocolo de dignidad).
-            5. **Mis recursos**: lo que la persona puede aportar —tiempo,
-               comida, mantas, ducha, transporte— con horarios y radio.
+            Opcionales, solo si la persona lo desea (el flujo normal es
+            conversacional, ver modelo de experiencia):
+            4. **Formulario de reporte**: situación, zona, urgencia,
+               necesidades y recursos ya presentes, sin exponer a la
+               persona afectada (ver protocolo de dignidad).
+            5. **Formulario de recursos**: lo que la persona puede
+               aportar —tiempo, comida, mantas, ducha, transporte— con
+               horarios y radio.
 
             ## Protocolo de dignidad
             - Nunca fotos, nombres ni ubicación exacta de personas en
@@ -549,6 +586,25 @@ public static class OnboardingEndpoints
     {
         var safeReturn = WebUtility.HtmlEncode(ReturnUrlPolicy.Sanitize(returnUrl));
         var tokens = antiforgery.GetAndStoreTokens(context);
+        // Already signed in: no registration form as if there were no
+        // session; say so and offer continue/logout.
+        if (context.User.Identity?.IsAuthenticated == true)
+        {
+            var signedInBody = $$"""
+                <section class="card center">
+                  <h2>Ya estás dentro</h2>
+                  <p class="muted">Tu sesión está activa; ya eres parte
+                  de Eleos Hope.</p>
+                  <div class="actions"><a class="btn" href="{{safeReturn}}">Continuar</a></div>
+                  <form method="post" action="/account/logout">
+                    <input type="hidden" name="__RequestVerificationToken" value="{{tokens.RequestToken}}" />
+                    <div class="actions"><button type="submit" class="secondary">Cerrar sesión</button></div>
+                  </form>
+                </section>
+                """;
+            return Results.Content(
+                PageShell.Wrap("Ya estás dentro", signedInBody), "text/html; charset=utf-8");
+        }
         var body = $$"""
             <section class="card">
               <div class="page-icon"><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5"/><path d="M18.5 5v6M15.5 8h6"/></svg></div></div>

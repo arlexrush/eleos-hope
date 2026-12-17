@@ -8,6 +8,7 @@ using EleosHope.Application.Abstractions;
 using EleosHope.Infrastructure;
 using EleosHope.Infrastructure.Persistence.Auth;
 using EleosHope.McpTools;
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
@@ -210,17 +211,28 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "EleosHope.Api" }));
-// Landing page so a successful browser login does not redirect to a 404.
-app.MapGet("/", () => Results.Content(
-    EleosHope.Api.Endpoints.PageShell.Wrap("Eleos Hope",
-        "<section class=\"card center\"><div class=\"icon coral\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 20.5C7 16.5 3.5 13.3 3.5 9.6 3.5 7 5.5 5 8 5c1.7 0 3.2.9 4 2.3C12.8 5.9 14.3 5 16 5c2.5 0 4.5 2 4.5 4.6 0 3.7-3.5 6.9-8.5 10.9z\"/></svg></div>" +
-        "<h2>Red de cuidado en Valencia</h2>" +
-        "<p class=\"muted\">Detecta, avisa y acompaña. Sin exponer a nadie.</p>" +
-        "<div class=\"actions\">" +
-        "<a class=\"btn\" href=\"/unirse\">Unirme a la red</a>" +
-        "<a class=\"btn secondary\" href=\"/account/login\">Entrar</a></div>" +
-        "<p class=\"small muted\"><a href=\"/health\">Estado del servicio</a></p></section>"),
-    "text/html; charset=utf-8"));
+// Session-aware root: signed-in people see "Ya estás dentro" (the MCP
+// server is for agents; humans operate through their agent), anonymous
+// visitors see join/login. Also the post-login redirect target.
+app.MapGet("/", async (HttpContext context, IAntiforgery antiforgery,
+    IActorRepository actors, CancellationToken cancellationToken) =>
+{
+    var signedIn = context.User.Identity?.IsAuthenticated == true;
+    string? displayName = null, role = null, token = null;
+    if (signedIn)
+    {
+        token = antiforgery.GetAndStoreTokens(context).RequestToken;
+        var subject = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var actor = subject is null
+            ? null
+            : await actors.GetBySubjectIdAsync(subject, cancellationToken);
+        displayName = actor?.DisplayName ?? context.User.Identity?.Name;
+        role = actor?.Role.ToString();
+    }
+    return Results.Content(
+        HomePage.Build(signedIn, displayName, role, token),
+        "text/html; charset=utf-8");
+});
 app.MapAccountEndpoints();
 app.MapOnboardingEndpoints();
 app.MapAuthorizationEndpoints();

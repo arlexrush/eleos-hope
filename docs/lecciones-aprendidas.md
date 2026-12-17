@@ -225,3 +225,14 @@ implementaciones EF en Infrastructure**.
   Api redirija o enlace debe existir también como ruta del Gateway
   (`GATEWAY_ROUTE_ROOT_PATH=/`), y la lista de rutas se revisa contra
   los redirects y enlaces de las páginas, no solo contra los endpoints.
+
+
+- **Páginas web que contradicen la sesión**: tras loguearse por el
+  túnel, la raíz seguía mostrando «Unirme a la red / Entrar» como si no
+  hubiera sesión. Regla (Arlex, 2026-12-17): el MCP es para los
+  agentes, no para los humanos; las páginas web solo sirven para
+  registro, login y consentimiento, y con sesión activa muestran «Ya
+  estás dentro» con identidad/rol y salida. La operación es
+  conversacional: el agente pregunta por chat o voz, envía al MCP y
+  relata la confirmación logística (`logistics`) que Eleos responde;
+  los formularios de reporte/recursos son opcionales.

@@ -37,6 +37,11 @@ public sealed class OnboardingPromptTests
         Assert.Contains("asociado a su endpoint o URL real", prompt);
         Assert.Contains("botones decorativos ni acciones simuladas", prompt);
         Assert.DoesNotContain("solicitante", prompt);
+        // Conversational UX model (Arlex, 2026-12-17): MCP is for agents.
+        Assert.Contains("El MCP es para ti, mi agente, no para mí", prompt);
+        Assert.Contains("formularios de reporte y recursos son opcionales", prompt);
+        Assert.Contains("por chat o", prompt);
+        Assert.Contains("confirmación logística", prompt);
     }
 
     [Fact]
@@ -72,6 +77,19 @@ public sealed class OnboardingPromptTests
         Assert.Contains("herramienta `publish_capacity`", spec);
         Assert.Contains("No expuestos al voluntario", spec);
         Assert.Contains("próximamente", spec);
+        // Conversational UX model is the norm (Arlex, 2026-12-17).
+        Assert.Contains("Modelo de experiencia", spec);
+        Assert.Contains("El MCP es para los agentes, no para los humanos", spec);
+        Assert.Contains("Interfaz obligatoria mínima", spec);
+        Assert.Contains("conexión,", spec);
+        Assert.Contains("autenticación, registro y login", spec);
+        Assert.Contains("Formularios opcionales", spec);
+        Assert.Contains("solo se muestran si la persona lo", spec);
+        Assert.Contains("Flujo principal conversacional", spec);
+        Assert.Contains("por chat o por voz", spec);
+        Assert.Contains("Confirmación logística", spec);
+        Assert.Contains("logistics", spec);
+        Assert.Contains("Ya estás dentro", spec);
     }
 
     [Fact]
@@ -79,7 +97,7 @@ public sealed class OnboardingPromptTests
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
 
-        Assert.Equal("1.5", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("1.6", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("consola de referencia es la construida por Gemini", spec);
         Assert.Contains("no", spec);
         Assert.Contains("inventar otra", spec);
@@ -182,5 +200,29 @@ public sealed class OnboardingPromptTests
         Assert.True(production.IsAllowedForwardedHost("auth.eleoshope.org"));
         Assert.True(production.IsAllowedForwardedHost("mcp.eleoshope.org"));
         Assert.False(production.IsAllowedForwardedHost("localhost:5090"));
+    }
+
+    [Fact]
+    public void HomePage_SignedIn_ShowsAlreadyInWithoutJoinOrLogin()
+    {
+        var html = HomePage.Build(true, "Arlex", "Administrator", "token-123");
+
+        Assert.Contains("Ya estás dentro", html);
+        Assert.Contains("Arlex", html);
+        Assert.Contains("Administración", html);
+        Assert.Contains("/account/logout", html);
+        Assert.Contains("Cerrar sesión", html);
+        Assert.DoesNotContain("Unirme a la red", html);
+        Assert.DoesNotContain("/account/login", html);
+    }
+
+    [Fact]
+    public void HomePage_Anonymous_ShowsJoinAndLogin()
+    {
+        var html = HomePage.Build(false, null, null, null);
+
+        Assert.Contains("Unirme a la red", html);
+        Assert.Contains("/account/login", html);
+        Assert.DoesNotContain("Ya estás dentro", html);
     }
 }

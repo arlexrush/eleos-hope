@@ -18,7 +18,9 @@ public sealed record ReserveResourceCommand(
     IReadOnlyList<CommitmentLegInput> Legs,
     DateTimeOffset ExpiresAt);
 
-public sealed record ReserveResourceResponse(Guid CommitmentId, CommitmentStatus Status, DateTimeOffset ExpiresAt);
+public sealed record ReserveResourceResponse(
+    Guid CommitmentId, CommitmentStatus Status, DateTimeOffset ExpiresAt,
+    LogisticsConfirmation Logistics);
 
 /// <summary>
 /// Coordinator reserves provider capacity for a case and proposes the
@@ -74,6 +76,16 @@ public sealed class ReserveResourceHandler(
 
         await commitments.AddAsync(commitment, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return Result.Success(new ReserveResourceResponse(commitment.Id, commitment.Status, commitment.ExpiresAt));
+        var summary = LogisticsConfirmation.Summarize(commitment, provider.DisplayName);
+        var logistics = new LogisticsConfirmation(
+            "resources_proposed",
+            "Capacity reserved and commitment proposed. It is confirmed " +
+            "only when the provider accepts before the deadline; legs say " +
+            "who does what and by when.",
+            ["Wait for the provider to accept or decline.",
+             "If it expires, capacity is released and another provider must be mobilised."],
+            [summary]);
+        return Result.Success(new ReserveResourceResponse(
+            commitment.Id, commitment.Status, commitment.ExpiresAt, logistics));
     }
 }

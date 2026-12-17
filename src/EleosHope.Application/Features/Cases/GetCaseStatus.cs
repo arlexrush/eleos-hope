@@ -8,16 +8,25 @@ namespace EleosHope.Application.Features.Cases;
 
 public sealed record GetCaseStatusQuery(Guid CaseId);
 
-/// <summary>Status for the owner/coordinator. No exact location in this projection.</summary>
+/// <summary>
+/// Status for the owner/coordinator, including the logistics
+/// confirmation (commitments and legs) the agent relays to its person.
+/// No exact location in this projection.
+/// </summary>
 public sealed record CaseStatusResponse(
     Guid CaseId,
     CaseStatus Status,
     PublicCaseView PublicView,
     IReadOnlyList<NeedInput> RemainingNeeds,
     int ObservationCount,
-    string? Outcome);
+    string? Outcome,
+    LogisticsConfirmation Logistics);
 
-public sealed class GetCaseStatusHandler(ICareCaseRepository cases, ICurrentActor current)
+public sealed class GetCaseStatusHandler(
+    ICareCaseRepository cases,
+    ICommitmentRepository commitments,
+    IProviderRepository providers,
+    ICurrentActor current)
 {
     public async Task<Result<CaseStatusResponse>> HandleAsync(
         GetCaseStatusQuery query, CancellationToken cancellationToken = default)
@@ -40,8 +49,18 @@ public sealed class GetCaseStatusHandler(ICareCaseRepository cases, ICurrentActo
         var remaining = careCase.RemainingNeeds()
             .Select(n => new NeedInput(n.Type, n.Quantity, n.Note))
             .ToList();
+
+        var summaries = new List<CommitmentSummary>();
+        foreach (var commitment in await commitments.ListByCaseIdAsync(query.CaseId, cancellationToken))
+        {
+            var provider = await providers.GetByIdAsync(commitment.ProviderId, cancellationToken);
+            summaries.Add(LogisticsConfirmation.Summarize(commitment, provider?.DisplayName));
+        }
+        var logistics = LogisticsConfirmation.ForCase(
+            careCase.Status == CaseStatus.Closed, summaries);
+
         return Result.Success(new CaseStatusResponse(
             careCase.Id, careCase.Status, careCase.ToPublicView(),
-            remaining, careCase.Observations.Count, careCase.Outcome));
+            remaining, careCase.Observations.Count, careCase.Outcome, logistics));
     }
 }

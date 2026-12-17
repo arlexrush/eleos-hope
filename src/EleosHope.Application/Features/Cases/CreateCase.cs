@@ -27,11 +27,15 @@ public sealed record CreateCaseCommand(
     string? UrgencyReason = null,
     string? ConsentNote = null);
 
-/// <summary>Case id plus the public view; the exact location never leaves the server here.</summary>
+/// <summary>
+/// Case id, public view and the logistics confirmation the agent relays
+/// to its person; the exact location never leaves the server here.
+/// </summary>
 public sealed record CreateCaseResponse(
     Guid CaseId,
     PublicCaseView PublicView,
-    IReadOnlyList<NeedInput> RemainingNeeds);
+    IReadOnlyList<NeedInput> RemainingNeeds,
+    LogisticsConfirmation Logistics);
 
 public sealed class CreateCaseHandler(
     ICareCaseRepository cases,
@@ -100,6 +104,16 @@ public sealed class CreateCaseHandler(
         var remaining = careCase.RemainingNeeds()
             .Select(n => new NeedInput(n.Type, n.Quantity, n.Note))
             .ToList();
-        return Result.Success(new CreateCaseResponse(careCase.Id, careCase.ToPublicView(), remaining));
+        var logistics = new LogisticsConfirmation(
+            "received",
+            "Report received by Eleos. Resources already at the scene are " +
+            "counted; coordination mobilises only the remaining needs. No " +
+            "commitment is confirmed yet.",
+            ["Tell the person the report arrived and help is being arranged.",
+             "Stay with the person if it is safe and they consent.",
+             "Check get_case_status for commitments, who brings what and by when."],
+            []);
+        return Result.Success(new CreateCaseResponse(
+            careCase.Id, careCase.ToPublicView(), remaining, logistics));
     }
 }
