@@ -228,7 +228,8 @@ El override publica el Gateway también en `10.77.0.2:5090`, que es donde apunta
 
 ## Paso 5: verificación final
 
-1. `https://mcp.eleoshope.org/.well-known/oauth-protected-resource` responde el JSON de descubrimiento con `https://auth.eleoshope.org/` como servidor de autorización.
+1. `https://mcp.eleoshope.org/.well-known/oauth-protected-resource` responde el JSON de descubrimiento (verificación técnica interna;
+nunca se muestra a la persona como botón ni JSON) con `https://auth.eleoshope.org/` como servidor de autorización.
 2. `https://mcp.eleoshope.org/unirse` muestra la página gráfica de incorporación.
 3. Desde Muse (u otro agente), pegar el mensaje de `/unirse`: el agente descubre OAuth, registra su cliente dinámicamente, la persona se registra como voluntaria activa al instante y la consola embebida opera contra el servidor real.
 4. En el PC, el Worker registra el evento del primer caso de prueba; en la VM, Caddy no muestra errores de conexión al túnel.
@@ -248,3 +249,7 @@ Cuando Eleos se despliegue en la VM, el proxy cambia el destino de `10.77.0.2:50
    sin pedir login (refresh rotativo; solo revocación/expiración real).
 3. Ya dentro, el agente pregunta reporte o recurso, y formulario o
    asistencia por texto/voz.
+4. Ningún botón/enlace a descubrimiento, registro de cliente, token
+   o MCP, ni JSON crudo en la consola: son pasos internos del agente;
+   la UI solo muestra estados humanos («Conectando…», «Autoriza a tu
+   agente», «Ya estás dentro»).

@@ -572,7 +572,13 @@ artefacto o interfaz. Sin compromiso confirmado no se promete ayuda:
 «reporte recibido, ayuda en gestión». Las páginas web de Eleos sirven
 solo para registro, login y consentimiento; con sesión activa la raíz
 muestra «Ya estás dentro» con identidad/rol y salida, sin botones de
-unirse/entrar. Especificación canónica de consola v1.7.
+unirse/entrar. Especificación canónica de consola v1.8: el descubrimiento
+OAuth/MCP, el registro de cliente, los tokens y las llamadas MCP son
+internos del agente; prohibido exponerlos como botones/enlaces al
+humano o mostrar JSON crudo (defecto visto en Claude el 2026-12-17:
+botón «Ver descubrimiento»). La UI solo muestra estados y acciones
+humanas; si el agente no puede enchufar el MCP desde su chat, lo dice
+en lenguaje humano y guía a los ajustes del agente.
 
 
 ### Flujo inicial y sesión persistente (precisión de Arlex, 2026-12-17)

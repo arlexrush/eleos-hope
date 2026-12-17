@@ -74,7 +74,8 @@ dotnet run --project src/EleosHope.Api --urls http://localhost:5080
    el formulario web (`GET /account/login`, con token antiforgery) y se
    acepta el consentimiento.
 
-   Metadatos para descubrimiento del cliente:
+   Metadatos para descubrimiento del cliente (internos del agente;
+nunca se exponen como botón/enlace al humano ni como JSON en la UI):
    `GET /.well-known/oauth-protected-resource` (RFC 9728) y
    `GET /.well-known/openid-configuration` (OpenIddict).
 

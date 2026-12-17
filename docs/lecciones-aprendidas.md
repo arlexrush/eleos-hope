@@ -250,3 +250,14 @@ implementaciones EF en Infrastructure**.
   scripts); `Relayed`/`Handling` siguen en Information. La imagen
   runtime instala `libgssapi-krb5-2` para silenciar la sonda de Npgsql,
   y el warning EF 10103 se ignora en ambos DbContext.
+
+- **Descubrimiento expuesto al humano (2026-12-17)**: la consola v1.7
+  construida por Claude tenía botón «Ver descubrimiento» que abría
+  `/.well-known/oauth-protected-resource` y mostraba JSON crudo. Causa:
+  el mapa botón→endpoint listaba el descubrimiento como botón. Regla
+  (consola v1.8): descubrimiento, registro de cliente, tokens y MCP
+  son contrato interno del agente, nunca botones/enlaces ni JSON para
+  la persona; la UI solo muestra estados humanos («Conectando…»,
+  «Autoriza a tu agente», «Ya estás dentro»). Si el agente no puede
+  enchufar el MCP desde su chat, lo dice en lenguaje humano y guía a
+  los ajustes del agente.

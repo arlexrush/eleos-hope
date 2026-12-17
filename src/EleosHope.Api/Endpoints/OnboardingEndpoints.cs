@@ -49,7 +49,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "1.7";
+    public const string ConsoleSpecVersion = "1.8";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -82,10 +82,12 @@ public static class OnboardingEndpoints
             "la confirmación logística de Eleos (qué ayuda llega, " +
             "quién y cuándo). Ya dentro, pregúntame si tengo un reporte " +
             "o un recurso que ofrecer, y si prefiero formulario o que " +
-            "me asistas por texto o voz. Cada botón debe estar " +
-            "asociado a su " +
-            "endpoint o URL real de la especificación; nada de botones " +
-            "decorativos ni acciones simuladas. REGLA DURA: nunca " +
+            "me asistas por texto o voz. Nunca me muestres botones ni " +
+            "enlaces a endpoints de máquina (descubrimiento, registro " +
+            "de cliente, token o MCP) ni JSON crudo: hazlo tú por " +
+            "dentro y muéstrame solo estados humanos. Cada acción " +
+            "humana debe estar asociada a su endpoint real; nada " +
+            "decorativo ni simulado. REGLA DURA: nunca " +
             "marques conexión, registro ni reporte como completados " +
             "sin respuesta real del servidor Eleos; si no es " +
             "alcanzable, dilo, quédate en modo borrador local y no " +
@@ -178,6 +180,27 @@ public static class OnboardingEndpoints
               login y consentimiento; tras entrar, la raíz muestra
               «Ya estás dentro» y la persona vuelve a ti.
 
+            ## Endpoints de máquina: nunca interfaz humana (norma)
+            El descubrimiento OAuth/MCP, el registro dinámico de
+            cliente, la obtención/renovación de tokens y las llamadas
+            MCP son pasos internos tuyos, el agente. **Prohibido**
+            exponer a la persona botones o enlaces a
+            `/.well-known/*`, `/connect/register`, `/connect/token` o
+            `/mcp`, y prohibido mostrarle JSON crudo o respuestas de
+            máquina. Nunca crees un botón «Ver descubrimiento» ni
+            equivalente. Haz esos pasos por dentro y muestra solo
+            estados y acciones humanas: «Conectando…», «Autoriza a tu
+            agente» (abriendo la página segura de consentimiento),
+            «Ya estás dentro», registro, login y cerrar sesión; y, si
+            la persona lo desea, reporte o recurso.
+            Si no puedes conectar el MCP desde este chat porque el
+            conector no está enchufado en tu plataforma, dilo en
+            lenguaje humano —«Todavía no puedo conectarme a Eleos
+            desde este chat»— y guía a la persona a añadir/enchufar
+            el conector MCP de Eleos en los ajustes de su agente,
+            sin mandarla a ver JSON ni a operar endpoints. Mientras
+            tanto, borrador local etiquetado, sin simular conexión.
+
             ## Flujo inicial y sesión persistente (norma)
             El caso de uso, tal cual (Arlex, 2026-12-17):
             1. El QR lleva a la página /unirse y la persona elige su
@@ -214,7 +237,10 @@ public static class OnboardingEndpoints
 
             ## Guía paso a paso (secciones de la consola)
             Obligatorias, en este orden:
-            1. **Conectar MCP y OAuth**: estado real de la conexión.
+            1. **Conectar mi agente**: estado humano real («Conectando…»,
+               «Autoriza a tu agente», «Ya estás dentro»); el
+               descubrimiento, registro de cliente y tokens ocurren
+               por dentro, nunca como botones ni JSON.
             2. **Registro / inicio de sesión**: enlace a la página segura
                de Eleos; al registrarse queda activa al instante.
             3. **Ubicación**: solo con consentimiento explícito y mientras
@@ -372,26 +398,36 @@ public static class OnboardingEndpoints
               mismo texto breve accesible; la consola y sus botones
               funcionan siempre sin el 3D.
 
-            ## Mapa obligatorio: botón → endpoint o URL
-            Cada funcionalidad o botón expuesto en la UI/UX debe estar
-            asociado a su correspondiente endpoint o URL real de esta
-            tabla (decisión de Arlex, 2026-12-16). Ningún botón sin
+            ## Mapa obligatorio: acción humana → endpoint o URL
+            Cada acción humana expuesta en la UI/UX debe estar
+            asociada a su correspondiente endpoint o URL real
+            (decisión de Arlex, 2026-12-16). Ningún botón sin
             endpoint real asociado: si una funcionalidad no tiene
             endpoint, no se expone, o se marca «próximamente» sin
-            simular acción. Cada botón declara su destino y el estado
-            solo cambia con la respuesta real del servidor (refuerza la
-            regla anti-simulación). Las URLs salen de la configuración
-            de Eleos; en producción apuntan a los dominios públicos.
+            simular acción. El estado solo cambia con la respuesta
+            real del servidor (refuerza la regla anti-simulación).
+            Las URLs salen de la configuración de Eleos; en
+            producción apuntan a los dominios públicos. Este mapa es
+            tu contrato interno como agente: **no muestres la tabla
+            ni los endpoints de máquina a la persona**.
 
-            | Botón / funcionalidad | Endpoint o URL |
+            Acciones humanas (las únicas que la UI muestra):
+            | Acción humana | Endpoint o URL |
             |---|---|
-            | Conectar mi agente (descubrimiento) | GET {{resourceBase}}/.well-known/oauth-protected-resource |
-            | Conectar mi agente (registro del cliente) | POST {{baseUrl}}/connect/register |
-            | Entrar / autorizar mi agente | GET {{baseUrl}}/connect/authorize (página segura; consentimiento POST a la misma URL) |
-            | Obtener/renovar token (agente, no botón) | POST {{baseUrl}}/connect/token |
+            | Autoriza a tu agente | GET {{baseUrl}}/connect/authorize (página segura; consentimiento POST a la misma URL) |
             | Registrarme como voluntario/a | GET/POST {{baseUrl}}/account/join |
             | Iniciar sesión | GET/POST {{baseUrl}}/account/login |
             | Cerrar sesión | POST {{baseUrl}}/account/logout |
+            | Ayuda / cómo funciona | GET {{baseUrl}}/unirse |
+
+            Contrato interno del agente (nunca botones ni enlaces
+            para la persona; sin JSON crudo en la UI):
+            | Paso interno del agente | Endpoint o URL |
+            |---|---|
+            | Descubrimiento OAuth/MCP | GET {{resourceBase}}/.well-known/oauth-protected-resource |
+            | Registro dinámico de cliente | POST {{baseUrl}}/connect/register |
+            | Obtener/renovar token | POST {{baseUrl}}/connect/token |
+            | Especificación de esta consola | GET {{baseUrl}}/unirse/consola |
             | Reportar caso | MCP POST {{resource}} · herramienta `create_case` |
             | Añadir observación a un caso | MCP POST {{resource}} · herramienta `add_observation` |
             | Ver estado de mi caso | MCP POST {{resource}} · herramienta `get_case_status` |
@@ -404,8 +440,6 @@ public static class OnboardingEndpoints
             | Rechazar una invitación | MCP POST {{resource}} · herramienta `decline_invitation` |
             | Reservar recurso (solo coordinación) | MCP POST {{resource}} · herramienta `reserve_resource` |
             | Estoy de servicio / georreferenciarme | Sin endpoint todavía: no exponer como acción real; marcar «próximamente» y guardar solo borrador local con consentimiento |
-            | Ayuda / cómo funciona | GET {{baseUrl}}/unirse |
-            | Especificación de esta consola | GET {{baseUrl}}/unirse/consola |
 
             No expuestos al voluntario (solo coordinación, nunca como
             botones en su consola): `GET {{baseUrl}}/api/actors`,

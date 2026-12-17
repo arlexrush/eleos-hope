@@ -34,7 +34,11 @@ public sealed class OnboardingPromptTests
         Assert.Contains("no una página externa ni código suelto", prompt);
         Assert.Contains("reutilizarla en sesiones futuras", prompt);
         Assert.Contains("sin esperar aprobación", prompt);
-        Assert.Contains("asociado a su endpoint o URL real", prompt);
+        Assert.Contains("asociada a su endpoint real", prompt);
+        Assert.Contains("Nunca me muestres botones ni", prompt);
+        Assert.Contains("endpoints de máquina", prompt);
+        Assert.Contains("JSON crudo", prompt);
+        Assert.Contains("estados humanos", prompt);
         Assert.Contains("botones decorativos ni acciones simuladas", prompt);
         Assert.DoesNotContain("solicitante", prompt);
         // Conversational UX model (Arlex, 2026-12-17): MCP is for agents.
@@ -72,7 +76,14 @@ public sealed class OnboardingPromptTests
         Assert.Contains("create_case", spec);
         Assert.Contains("112", spec);
         // Every button maps to a real endpoint or URL (Arlex, 2026-12-16).
-        Assert.Contains("Mapa obligatorio: botón → endpoint o URL", spec);
+        Assert.Contains("Mapa obligatorio: acción humana → endpoint o URL", spec);
+        Assert.Contains("Endpoints de máquina: nunca interfaz humana", spec);
+        Assert.Contains("Nunca crees un botón «Ver descubrimiento»", spec);
+        Assert.Contains("Contrato interno del agente", spec);
+        Assert.Contains("no muestres la tabla", spec);
+        Assert.Contains("Todavía no puedo conectarme a Eleos", spec);
+        Assert.Contains("ajustes de su agente", spec);
+        Assert.DoesNotContain("| Conectar mi agente (descubrimiento)", spec);
         Assert.Contains("Ningún botón sin", spec);
         Assert.Contains("POST https://auth.eleoshope.org/connect/register", spec);
         Assert.Contains("GET/POST https://auth.eleoshope.org/account/join", spec);
@@ -109,7 +120,7 @@ public sealed class OnboardingPromptTests
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
 
-        Assert.Equal("1.7", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("1.8", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("consola de referencia es la construida por Gemini", spec);
         Assert.Contains("no", spec);
         Assert.Contains("inventar otra", spec);
