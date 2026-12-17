@@ -272,3 +272,17 @@ implementaciones EF en Infrastructure**.
   texto/voz). Si la plataforma impone algún texto mínimo, una sola
   frase breve humana sin detalle técnico; los errores reales sí se
   comunican, en lenguaje humano y solo lo necesario para actuar.
+
+- **Volumen nuevo + usuario no-root = ownership (2026-12-17)**: el
+  volumen `api-data-protection-keys` se montó en
+  `/home/app/.aspnet/DataProtection-Keys`, directorio que no existía
+  en la imagen; Docker creó el volumen como root y el usuario `app`
+  no pudo escribir la primera clave DataProtection: login roto con
+  `Permission denied` / `CryptographicException`, y la sesión MCP
+  rechazada tras recrear el Api. Regla: todo directorio que reciba un
+  volumen nombrado debe existir en la imagen con ownership del usuario
+  runtime (`mkdir` + `chown $APP_UID` antes de `USER`), porque un
+  volumen nuevo hereda el ownership del directorio de la imagen que
+  cubre. Un volumen ya creado como root conserva ese ownership:
+  recuperación sin perder datos = parar el api, `docker volume rm`
+  solo de ese volumen (guarda claves, nunca datos) y recrear el api.

@@ -26,6 +26,17 @@ ARG ASSEMBLY
 ENV ASSEMBLY=$ASSEMBLY
 WORKDIR /app
 COPY --from=build /app/publish ./
+# DataProtection keys directory, owned by the non-root runtime user.
+# The api mounts the named volume api-data-protection-keys here
+# (DATA_PROTECTION_KEYS_PATH); a fresh named volume inherits the
+# ownership of the image directory it covers, so this directory must
+# exist in the image with app ownership. Without it the volume is
+# created root-owned and login dies with "Permission denied" writing
+# the first key. A volume already created root-owned keeps that
+# ownership: remove it once (docker volume rm) so it is recreated
+# from this image; it holds only DataProtection keys, never data.
+RUN mkdir -p /home/app/.aspnet/DataProtection-Keys \
+ && chown -R $APP_UID /home/app/.aspnet
 # Run as the image's non-root user.
 USER $APP_UID
 ENTRYPOINT ["sh", "-c", "exec dotnet ${ASSEMBLY}.dll"]

@@ -88,7 +88,13 @@ services:
       Auth__Clients__0__RedirectUris__0: ${AUTH_INSPECTOR_REDIRECT_URI:-http://localhost:6274/oauth/callback}
       Security__KnownProxiesCsv: ${API_KNOWN_PROXIES:-172.31.77.10}
       # DataProtection keys on a volume: antiforgery/auth cookies must
-      # survive api recreates (see Program.cs).
+      # survive api recreates (see Program.cs). The mount path below
+      # must stay equal to this path, and the Dockerfile creates it
+      # owned by the non-root app user so a fresh volume is writable.
+      # A volume created before that fix is root-owned and login fails
+      # with "Permission denied": remove only that volume once
+      # (docker volume rm <project>_api-data-protection-keys) and
+      # recreate the api; it holds keys only, never application data.
       DataProtection__KeysPath: ${DATA_PROTECTION_KEYS_PATH:-/home/app/.aspnet/DataProtection-Keys}
       Cors__AllowedOriginsCsv: ${API_CORS_ORIGINS:-http://localhost:6274,http://127.0.0.1:6274}
     # No published port: only the Gateway reaches the Api.
