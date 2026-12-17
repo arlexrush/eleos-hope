@@ -63,7 +63,7 @@ public static class OnboardingEndpoints
     {
         var baseUrl = issuer.TrimEnd('/');
         return
-            "Tú te encargas de construir mi " +
+            "Eres mi agente: tú te encargas de construir mi " +
             "consola de Eleos Hope, embebida en tu espacio de trabajo, " +
             "artefacto persistente, no una página externa ni código " +
             "suelto, y reutilizarla en sesiones futuras. Es " +
