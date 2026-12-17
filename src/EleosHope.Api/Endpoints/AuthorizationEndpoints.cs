@@ -72,6 +72,9 @@ public static class AuthorizationEndpoints
             <section class="card">
               <div class="page-icon"><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C7 16.5 3.5 13.3 3.5 9.6 3.5 7 5.5 5 8 5c1.7 0 3.2.9 4 2.3C12.8 5.9 14.3 5 16 5c2.5 0 4.5 2 4.5 4.6 0 3.7-3.5 6.9-8.5 10.9z"/></svg></div></div>
               <h2 class="center">Autorizar tu agente</h2>
+              <p class="center muted">Ya estás dentro; solo falta
+              autorizar a tu agente una vez. No tendrás que loguearte
+              otra vez: la conexión queda persistente.</p>
               <p>{WebUtility.HtmlEncode(user.DisplayName)}
                  <span class="badge">{actor.Role}</span></p>
               {(actor.IsApproved ? "" : "<p class=\"notice warn\"><strong>Tu cuenta está suspendida.</strong> " +

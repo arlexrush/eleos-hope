@@ -109,3 +109,17 @@ Herramientas: `create_case`, `add_observation`, `get_case_status`,
   HttpOnly/Secure/SameSite solo para el flujo de autorización.
 - `X-Forwarded-*` solo de `Security:KnownProxies` (Gateway/proxy); sin
   proxies conocidos configurados, el middleware ni se activa.
+
+
+## Sesión persistente y confirmación logística
+
+Una vez logueada, la persona no debería loguearse otra vez: cookie
+persistente deslizante de 30 días y refresh token rotativo de 90 días
+sin uso; solo revocación/expiración real pide login de nuevo. Con
+sesión activa, `/`, `/account/login` y `/account/join` muestran «Ya
+estás dentro» sin botones de unirse/entrar. Las respuestas MCP
+`create_case`, `get_case_status`, `reserve_resource` y
+`accept_commitment`/`decline_invitation` llevan `logistics` (estado,
+resumen, próximos pasos y compromisos con proveedor, cantidad y
+tramos) para que el agente informe a su persona; nunca ubicación
+exacta ni datos de contacto de la persona afectada.

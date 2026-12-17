@@ -238,3 +238,13 @@ Si algo falla, aislar por capas: DNS resuelve a la VM → Caddy sirve TLS → `p
 ## Paso a producción
 
 Cuando Eleos se despliegue en la VM, el proxy cambia el destino de `10.77.0.2:5090` (Gateway local) al contenedor Gateway de Eleos en la VM; el Api sigue sin puertos publicados. La URL pública no cambia y ningún monitor reconfigura su conector. El túnel puede retirarse o quedarse para administración.
+
+
+## Verificación del modelo de UX tras conectar
+
+1. `/unirse` carga y el agente elegido monta el artefacto de conexión.
+2. Registro/login una sola vez; al terminar, la raíz muestra «Ya estás
+   dentro» y en sesiones siguientes la consola reutiliza la conexión
+   sin pedir login (refresh rotativo; solo revocación/expiración real).
+3. Ya dentro, el agente pregunta reporte o recurso, y formulario o
+   asistencia por texto/voz.

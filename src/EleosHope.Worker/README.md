@@ -96,3 +96,13 @@ shows the `eleos.integration-events` queue; because the Worker consumes from
 the same queue, messages flow through and the queue returns to zero. Stop the
 Worker, create another case, and the message waits in the queue (and the
 outbox row stays unprocessed until the relay runs again).
+
+
+## Notificaciones y confirmación al agente
+
+Hoy `INotificationChannel` solo registra en log (piloto): no hay push
+real a agentes todavía. La confirmación que el agente relata a su
+persona sale de la respuesta MCP `logistics` y de `get_case_status`;
+cuando exista canal real (push/inbox del agente), se enchufa en
+`INotificationChannel` sin tocar los handlers, nunca con ubicación
+exacta.
