@@ -25,7 +25,7 @@ public static class HomePage
         var who = string.IsNullOrWhiteSpace(displayName) ? "" :
             "<p class=\"muted\">" + WebUtility.HtmlEncode(displayName) +
             (string.IsNullOrWhiteSpace(role) ? "" :
-                " · " + WebUtility.HtmlEncode(RoleLabel(role))) + "</p>";
+                " · " + RoleLabel(role)) + "</p>"; // label is a known constant, no encoding needed
         return PageShell.Wrap("Ya estás dentro",
             "<section class=\"card center\">" + HeartIcon +
             "<h2>Ya estás dentro</h2>" + who +
