@@ -305,3 +305,15 @@ se relanza para que los reintentos del Worker reentreguen sin duplicar
 el aviso. El entorno (túnel de pruebas o dominio eleoshope.org) se
 cambia solo en el `.env`: remitente, credenciales SMTP y base pública
 de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.
+
+- **Correo Outlook personal: OAuth2, no contraseña (2026-12-18)**:
+  el buzón Hotmail/Outlook personal rechaza autenticación por
+  contraseña y contraseña de aplicación. Transporte portado de
+  Kynakee: MailKit + SASL XOAUTH2, STARTTLS obligatorio, MSAL
+  consentimiento delegado una vez (herramienta
+  `tools/EleosHope.MailAuthorization`, código de dispositivo),
+  adquisición silenciosa en el Worker, scope `SMTP.Send`, tenant
+  `consumers`, caché de tokens cifrada AES-GCM fuera del repo con
+  clave solo en el `.env`. Antes de proponer una contraseña SMTP,
+  comprobar la política de autenticación básica del proveedor y el
+  transporte ya probado en el proyecto hermano.

@@ -150,6 +150,17 @@ services:
       Email__FromAddress: ${EMAIL_FROM_ADDRESS:-}
       Email__FromName: ${EMAIL_FROM_NAME:-Eleos Hope}
       Email__PublicBaseUrl: ${EMAIL_PUBLIC_BASE_URL:-}
+      # OAuth2 transport (Outlook personal, Kynakee registration reused):
+      # EMAIL_AUTH_MODE=OAuth2 + client id/username/cache key in .env.dev;
+      # the encrypted token cache lives in the mail-oauth-cache volume.
+      Email__AuthMode: ${EMAIL_AUTH_MODE:-Password}
+      Email__OAuthClientId: ${EMAIL_OAUTH_CLIENT_ID:-}
+      Email__OAuthTenantId: ${EMAIL_OAUTH_TENANT_ID:-consumers}
+      Email__OAuthUsername: ${EMAIL_OAUTH_USERNAME:-}
+      Email__OAuthCachePath: ${EMAIL_OAUTH_CACHE_PATH:-/home/app/.eleos/mail-oauth/mail.cache}
+      Email__OAuthCacheKey: ${EMAIL_OAUTH_CACHE_KEY:-}
+    volumes:
+      - mail-oauth-cache:/home/app/.eleos/mail-oauth
     depends_on:
       postgres:
         condition: service_healthy
@@ -214,3 +225,4 @@ networks:
 volumes:
   postgres-data:
   api-data-protection-keys:
+  mail-oauth-cache:

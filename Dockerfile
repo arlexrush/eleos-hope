@@ -35,8 +35,8 @@ COPY --from=build /app/publish ./
 # the first key. A volume already created root-owned keeps that
 # ownership: remove it once (docker volume rm) so it is recreated
 # from this image; it holds only DataProtection keys, never data.
-RUN mkdir -p /home/app/.aspnet/DataProtection-Keys \
- && chown -R $APP_UID /home/app/.aspnet
+RUN mkdir -p /home/app/.aspnet/DataProtection-Keys /home/app/.eleos/mail-oauth \
+ && chown -R $APP_UID /home/app/.aspnet /home/app/.eleos
 # Run as the image's non-root user.
 USER $APP_UID
 ENTRYPOINT ["sh", "-c", "exec dotnet ${ASSEMBLY}.dll"]

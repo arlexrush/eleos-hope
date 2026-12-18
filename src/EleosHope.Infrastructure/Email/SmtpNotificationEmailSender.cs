@@ -24,6 +24,7 @@ public sealed class SmtpNotificationEmailSender(
     IActorRepository actors,
     AuthDbContext authDb,
     IOptions<EmailOptions> options,
+    OAuthMailSession oauth,
     ILogger<SmtpNotificationEmailSender> logger) : INotificationEmailSender
 {
     public async Task<bool> SendAsync(
@@ -66,15 +67,33 @@ public sealed class SmtpNotificationEmailSender(
         };
         message.To.Add(address);
 
-        using var smtp = new SmtpClient(email.SmtpHost, email.SmtpPort)
+        if (string.Equals(email.AuthMode, "OAuth2", StringComparison.OrdinalIgnoreCase))
         {
-            EnableSsl = email.UseSsl,
-            DeliveryMethod = SmtpDeliveryMethod.Network,
-        };
-        if (!string.IsNullOrWhiteSpace(email.SmtpUser))
-            smtp.Credentials = new NetworkCredential(email.SmtpUser, email.SmtpPassword);
-
-        await smtp.SendMailAsync(message, cancellationToken);
+            // Kynakee-proven transport: MailKit, mandatory STARTTLS,
+            // SASL XOAUTH2 with a silently acquired MSAL token. No
+            // password authentication, no non-TLS fallback.
+            var token = await oauth.GetAccessTokenAsync(cancellationToken);
+            using var client = new MailKit.Net.Smtp.SmtpClient { Timeout = 60_000 };
+            using var mime = MimeKit.MimeMessage.CreateFromMailMessage(message);
+            await client.ConnectAsync(email.SmtpHost, email.SmtpPort,
+                MailKit.Security.SecureSocketOptions.StartTls, cancellationToken);
+            await client.AuthenticateAsync(
+                new MailKit.Security.SaslMechanismOAuth2(email.OAuthUsername!, token),
+                cancellationToken);
+            await client.SendAsync(mime, cancellationToken);
+            await client.DisconnectAsync(true, cancellationToken);
+        }
+        else
+        {
+            using var smtp = new SmtpClient(email.SmtpHost, email.SmtpPort)
+            {
+                EnableSsl = email.UseSsl,
+                DeliveryMethod = SmtpDeliveryMethod.Network,
+            };
+            if (!string.IsNullOrWhiteSpace(email.SmtpUser))
+                smtp.Credentials = new NetworkCredential(email.SmtpUser, email.SmtpPassword);
+            await smtp.SendMailAsync(message, cancellationToken);
+        }
         logger.LogInformation(
             "Notification email [{Kind}] sent for actor {RecipientActorId}.",
             notification.Kind, notification.RecipientActorId);

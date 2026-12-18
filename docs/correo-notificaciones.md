@@ -30,17 +30,30 @@ Cambiar de entorno es cambiar valores en el `.env`, nunca código:
 
 ## Probar en develop
 
-1. Cuenta de envío de pruebas: el Outlook (Microsoft 365) de Arlex,
-   con contraseña de aplicación de Microsoft en su `.env.dev` real,
-   nunca por chat. Ojo, patrón ya probado en kynakee-platform: el
-   buzón personal Hotmail/Outlook rechaza autenticación por
-   contraseña; allí el envío va con MailKit + OAuth2 (SASL XOAUTH2,
-   STARTTLS obligatorio en `smtp-mail.outlook.com:587`, MSAL con
-   consentimiento delegado, permiso `SMTP.Send`, tenant `consumers`,
-   caché de tokens cifrada fuera del repo). Si Microsoft rechaza la
-   contraseña de aplicación en Eleos, el siguiente paso es portar ese
-   mismo transporte OAuth2 de Kynakee; el canal y la bandeja no
-   cambian, solo la autenticación SMTP.
+1. Transporte OAuth2 portado de Kynakee (2026-12-18): el buzón
+   personal Hotmail/Outlook rechaza autenticación por contraseña, así
+   que el Worker envía con MailKit + SASL XOAUTH2, STARTTLS
+   obligatorio en `smtp-mail.outlook.com:587`, MSAL con consentimiento
+   delegado, permiso `https://outlook.office.com/SMTP.Send`, tenant
+   `consumers`, reutilizando el mismo registro de aplicación de
+   Microsoft que Kynakee (sin secreto de cliente). La caché de tokens
+   va cifrada AES-GCM en el volumen `mail-oauth-cache`; la clave
+   (base64 de 32 bytes) vive solo en el `.env` real. Sin fallback a
+   contraseña ni a TLS opcional cuando `EMAIL_AUTH_MODE=OAuth2`.
+   Variables: `EMAIL_AUTH_MODE`, `EMAIL_OAUTH_CLIENT_ID`,
+   `EMAIL_OAUTH_TENANT_ID`, `EMAIL_OAUTH_USERNAME` (el buzón, también
+   `EMAIL_FROM_ADDRESS`), `EMAIL_OAUTH_CACHE_PATH`,
+   `EMAIL_OAUTH_CACHE_KEY`.
+   Consentimiento inicial (una vez, titular del buzón): generar la
+   clave, rellenar el `.env.dev` real y ejecutar en el host
+   `dotnet run --project tools/EleosHope.MailAuthorization -- authorize`
+   con esas variables en el entorno y `EMAIL_OAUTH_CACHE_PATH`
+   apuntando a un archivo `mail.cache` local; abrir la página de
+   Microsoft, introducir el código y entrar con el buzón configurado.
+   Después copiar ese `mail.cache` al volumen del Worker
+   (`docker compose --env-file .env.dev -f docker-compose.dev.yml --profile app cp <mail.cache> worker:/home/app/.eleos/mail-oauth/mail.cache`)
+   y recrear el Worker. La herramienta no envía correo ni imprime
+   tokens. Si se revoca el consentimiento, repetir la autorización.
 2. Rellena las variables `EMAIL_*` en tu `.env.dev` real (nunca en el
    repo) y pon `EMAIL_ENABLED=true`.
 3. Recrea el Worker:

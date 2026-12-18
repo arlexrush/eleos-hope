@@ -23,6 +23,16 @@ public sealed class EmailOptions
     public string FromName { get; set; } = "Eleos Hope";
     /// <summary>Public base for links in the mail (tunnel in develop, domain in production).</summary>
     public string PublicBaseUrl { get; set; } = string.Empty;
+    /// <summary>Password (default) or OAuth2 (Outlook personal mailbox,
+    /// MailKit XOAUTH2 + MSAL, the Kynakee-proven transport).</summary>
+    public string AuthMode { get; set; } = "Password";
+    public string? OAuthClientId { get; set; }
+    public string OAuthTenantId { get; set; } = "consumers";
+    public string? OAuthUsername { get; set; }
+    /// <summary>Encrypted MSAL token cache file (outside the repo).</summary>
+    public string? OAuthCachePath { get; set; }
+    /// <summary>Base64 32-byte AES-GCM key for the token cache, .env only.</summary>
+    public string? OAuthCacheKey { get; set; }
 }
 
 /// <summary>
