@@ -47,6 +47,15 @@ public static class EnumParsing
         var text = value.Trim();
         if (text.Contains(',') || long.TryParse(text, out _))
             return false;
+        // ActorRole carries legacy aliases ("Coordinator" ->
+        // Eleos_Coordinador) that are no longer enum names; the domain
+        // parser owns them so old invitations/claims keep working.
+        if (typeof(TEnum) == typeof(Domain.Identity.Enums.ActorRole))
+        {
+            var ok = Domain.Identity.Enums.ActorRoleExtensions.TryParse(text, out var role);
+            parsed = (TEnum)(object)role;
+            return ok;
+        }
         return Enum.TryParse(text, ignoreCase: true, out parsed) && Enum.IsDefined(parsed);
     }
 }

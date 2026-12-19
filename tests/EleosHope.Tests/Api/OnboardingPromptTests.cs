@@ -159,10 +159,10 @@ public sealed class OnboardingPromptTests
         Assert.Contains("#e8836b", spec);
         Assert.Contains("Patrones por tarea", spec);
         Assert.Contains("Estoy de servicio", spec);
-        Assert.Contains("Microcopys", spec);
+        Assert.Contains("Microcopy exacto", spec);
         Assert.Contains("borrador local", spec);
         Assert.Contains("Movimiento, animación y 3D didáctico", spec);
-        Assert.Contains("mini-juego guiado", spec);
+        Assert.Contains("Mini-juego 3D didáctico guiado", spec);
         Assert.Contains("arrastrar para girar", spec);
         Assert.Contains("prefers-reduced-motion", spec);
         Assert.Contains("nunca simula progreso", spec);

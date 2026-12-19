@@ -70,33 +70,28 @@ public static class OnboardingEndpoints
             "consola de Eleos Hope, embebida en tu espacio de trabajo, " +
             "artefacto persistente, no una página externa ni código " +
             "suelto, y " +
-            "reutilizarla en sesiones futuras. Red de " +
-            "cuidado sin exponer a nadie. Lee " + baseUrl +
+            "reutilizarla en sesiones futuras, sin exponer a nadie. Lee " + baseUrl +
             "/unirse/consola y constrúyela en silencio: ningún " +
             "texto mientras la generas, sin narrar lo que haces; " +
-            "tu primer mensaje, con la consola lista, es mi " +
+            "tu primer mensaje es mi " +
             "estado y tu pregunta de reporte o recurso y " +
             "formulario o asistencia por texto o voz. Conéctame " +
             "al MCP " +
-            "en " + resource + " (OAuth; " +
-            "autorización en " + baseUrl + "), registrarme como " +
-            "voluntario/a (activo al instante, sin esperar aprobación, " +
-            "con los dos atributos por defecto: monitor y proveedor; " +
-            "puedo reportar y ofrecer recursos, sin elegir uno) " +
+            "en " + resource + " (OAuth), registrarme como " +
+            "voluntario/a (activo al instante, sin esperar aprobación; " +
+            "monitor y proveedor por defecto, sin elegir uno) " +
             "o iniciar sesión. El MCP es para ti, mi agente, no para " +
             "mí: solo conexión, autenticación, " +
             "registro y login; los formularios de reporte y recursos " +
-            "son opcionales si los pido. Lo normal es " +
-            "conversacional: pregúntame por chat o voz, envíalo " +
-            "al MCP y cuéntame " +
-            "la confirmación logística (qué ayuda llega, " +
-            "quién y cuándo). Revisa mis avisos al conectar y " +
-            "en sesión y preséntamelos en lenguaje humano. " +
+            "son opcionales si los pido. Normal: pregúntame por chat o " +
+            "voz, envíalo al MCP y dame la confirmación logística " +
+            "(qué, quién, cuándo). Revisa mis avisos al conectar y " +
+            "preséntamelos en lenguaje humano. " +
             "Nunca me muestres botones ni " +
             "enlaces a endpoints de máquina ni JSON crudo: " +
-            "hazlo por dentro, solo estados humanos. Sigue su " +
-            "sistema de diseño cerrado y su checklist visual, " +
-            "sin inventar otro diseño. Cada acción, " +
+            "solo estados humanos. Sigue su " +
+            "sistema de diseño cerrado y su checklist visual. " +
+            "Cada acción, " +
             "asociada a su endpoint real; nada de botones " +
             "decorativos ni acciones simuladas. REGLA DURA: nunca " +
             "marques conexión, registro ni reporte completados " +
@@ -293,8 +288,8 @@ public static class OnboardingEndpoints
               software que coordina (reserva, busca recursos, suspende o
               reactiva, invita), no un rol al que una persona se registra;
               el administrador es la llave del propietario. Ninguno de los
-              dos se concede al registrarse. Esto es voluntariado y nadie
-              espera aprobación. Solo Eleos_Coordinador puede suspenderla
+              dos se concede al registrarse. Esto es voluntariado:
+              nadie espera aprobación. Solo Eleos_Coordinador puede suspenderla
               después ante abuso; la consola muestra el
               estado tal cual lo responda el servidor.
 
@@ -343,8 +338,8 @@ public static class OnboardingEndpoints
             No es una inspiración: son tokens, medidas, orden y textos
             exactos. Si tu plataforma no permite un valor exacto, usa el
             equivalente más cercano y conserva proporciones, orden y
-            microcopy. Principio rector: **gráfico antes que texto**;
-            una acción principal por tarjeta; alegría sobria y digna,
+            microcopy. Principio rector: **gráfico antes que texto**.
+            Una acción principal por tarjeta; alegría sobria y digna,
             sin frivolidad ante el sufrimiento ni imágenes de personas
             vulnerables; estados solo si el servidor los confirmó.
 
