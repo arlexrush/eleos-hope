@@ -1020,6 +1020,13 @@ public static class OnboardingEndpoints
             await providers.AddAsync(providerResult.Value, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
+            // Detach both contexts from the now-completed transaction
+            // before SignInAsync touches Identity again: EF would
+            // otherwise run its queries inside the finished
+            // NpgsqlTransaction and throw "This NpgsqlTransaction has
+            // completed" after the account was already created.
+            await authDb.Database.UseTransactionAsync(null, cancellationToken);
+            await domainDb.Database.UseTransactionAsync(null, cancellationToken);
 
             if (isForm)
             {
