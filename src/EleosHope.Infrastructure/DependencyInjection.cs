@@ -31,10 +31,15 @@ public static class DependencyInjection
             optionsLifetime: ServiceLifetime.Singleton);
 
         // Identity + OpenIddict stores: same database, identity/openiddict schemas.
+        // Singleton options too: the notification email sender depends on
+        // this context and is reached from Wolverine handlers in the Worker,
+        // so scoped options (an opaque factory) break handler codegen under
+        // ServiceLocationPolicy.NotAllowed, exactly as with the main context.
         services.AddDbContext<AuthDbContext>(options =>
             options.UseNpgsql(connectionString)
                 .ConfigureWarnings(w => w.Ignore(
-                    CoreEventId.RowLimitingOperationWithoutOrderByWarning)));
+                    CoreEventId.RowLimitingOperationWithoutOrderByWarning)),
+            optionsLifetime: ServiceLifetime.Singleton);
 
         services.AddScoped<ICareCaseRepository, CareCaseRepository>();
         services.AddScoped<IProviderRepository, ProviderRepository>();

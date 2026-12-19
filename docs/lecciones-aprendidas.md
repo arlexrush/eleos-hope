@@ -317,3 +317,21 @@ de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.
   clave solo en el `.env`. Antes de proponer una contraseña SMTP,
   comprobar la política de autenticación básica del proveedor y el
   transporte ya probado en el proyecto hermano.
+
+- **Todo DbContext alcanzable desde un handler Wolverine necesita
+  opciones singleton (2026-12-19)**: el primer aviso real
+  (`CommitmentProposed`, 2026-12-19 00:58) llegó al Worker por
+  RabbitMQ pero Wolverine no pudo construir el handler
+  (`InvalidServiceLocationException`, `ServiceLocationPolicy.NotAllowed`):
+  la cadena `INotificationChannel` -> `SmtpNotificationEmailSender` ->
+  `AuthDbContext` terminaba en `DbContextOptions<AuthDbContext>`
+  registrado como factory opaca scoped. El DbContext principal ya se
+  había corregido con `optionsLifetime: ServiceLifetime.Singleton`,
+  pero el de Identity quedó fuera porque entonces ningún handler lo
+  alcanzaba; el fallo solo apareció cuando el correo de avisos lo puso
+  en la cadena. Regla: al registrar un DbContext nuevo, o al enchufar
+  una dependencia nueva en un handler, comprobar que toda la cadena es
+  construible sin service location; en la práctica, opciones singleton
+  para todo DbContext del Worker. El sobre fallido queda en la cola de
+  error: tras el arreglo hay que provocar un aviso nuevo, no asumir
+  reentrega automática.
