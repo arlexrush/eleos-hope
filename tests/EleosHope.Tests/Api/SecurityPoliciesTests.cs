@@ -37,7 +37,9 @@ public sealed class SecurityPoliciesTests
     [InlineData("coordinator", true)]
     [InlineData("999", false)]
     [InlineData("1", false)]
-    [InlineData("Provider, Coordinator", false)]
+    [InlineData("Provider, Eleos_Coordinador", false)]
+    [InlineData("Volunteer", true)]
+    [InlineData("EleosCoordinador", true)]
     [InlineData("SuperAdmin", false)]
     [InlineData("", false)]
     [InlineData(null, false)]
@@ -71,9 +73,9 @@ public sealed class SecurityPoliciesTests
     {
         // Registration activates at once: mandate scopes reach the token.
         var actor = Actor.RegisterVolunteer(
-            "subject-volunteer", "Voluntaria", ActorRole.Monitor, null, null,
+            "subject-volunteer", "Voluntaria", null, null,
             DateTimeOffset.UtcNow).Value;
-        actor.GrantMandate("personal-agent", RoleScopes.For(ActorRole.Monitor),
+        actor.GrantMandate("personal-agent", RoleScopes.For(actor.Role),
             DateTimeOffset.UtcNow);
         var granted = ScopePolicy.IntersectWithMandate(
             ["openid", "offline_access", Scopes.CasesReport, Scopes.SituationReadAggregate],
@@ -89,8 +91,8 @@ public sealed class SecurityPoliciesTests
         // Eleos scopes and authorize fails with invalid_scope.
         var now = DateTimeOffset.UtcNow;
         var actor = Actor.RegisterVolunteer(
-            "subject-suspended", "Voluntario", ActorRole.Monitor, null, null, now).Value;
-        actor.GrantMandate("personal-agent", RoleScopes.For(ActorRole.Monitor), now);
+            "subject-suspended", "Voluntario", null, null, now).Value;
+        actor.GrantMandate("personal-agent", RoleScopes.For(actor.Role), now);
         actor.Suspend(Guid.NewGuid(), now.AddHours(1));
         var granted = ScopePolicy.IntersectWithMandate(
             ["openid", "offline_access", Scopes.CasesReport, Scopes.SituationReadAggregate],
@@ -129,7 +131,7 @@ public sealed class SecurityPoliciesTests
     {
         var handler = new FindResourcesHandler(
             new FakeProviderRepository(), new FakeClock(DateTimeOffset.UtcNow),
-            new FakeCurrentActor(Guid.NewGuid(), ActorRole.Coordinator, Scopes.CoordinationManage));
+            new FakeCurrentActor(Guid.NewGuid(), ActorRole.EleosCoordinador, Scopes.CoordinationManage));
         var result = await handler.HandleAsync(
             new FindResourcesQuery((ResourceType)(-1), 39.47, -0.37));
         Assert.True(result.IsFailure);

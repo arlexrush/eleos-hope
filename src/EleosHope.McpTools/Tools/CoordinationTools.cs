@@ -12,7 +12,7 @@ public sealed class CoordinationTools(
     DeclineInvitationHandler declineInvitation)
 {
     [McpServerTool(Name = "reserve_resource"), Description(
-        "Coordinator: reserve provider capacity for a case and propose the commitment with " +
+        "Eleos_Coordinador: reserve provider capacity for a case and propose the commitment with " +
         "its logistics legs (who does what, by when). The provider still has to accept; " +
         "capacity is released if they decline or the commitment expires. The response " +
         "carries the logistics confirmation with the proposed legs.")]

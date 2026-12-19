@@ -335,3 +335,31 @@ de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.
   para todo DbContext del Worker. El sobre fallido queda en la cola de
   error: tras el arreglo hay que provocar un aviso nuevo, no asumir
   reentrega automática.
+
+## Doble atributo voluntario y Eleos_Coordinador (2026-12-19)
+
+- **Monitor y proveedor no son roles excluyentes**: son atributos
+  combinables (`ActorRole` como flags, `Volunteer = Monitor|Provider`).
+  Toda persona se registra con ambos por defecto; no ofrecer nada es
+  simplemente no publicar oferta, y el perfil de proveedor se crea
+  vacío en el alta. La cuenta principal de Arlex, registrada solo como
+  monitor y sin perfil, no pudo publicar capacidad en la primera prueba
+  del aviso: ese hueco es el que cierra este slice. Cuentas existentes:
+  migración de datos idempotente (rol a `Volunteer`, perfil vacío si
+  falta, scopes del mandato activo a la unión, nunca
+  `coordination:manage`).
+- **Eleos_Coordinador es el software, no un usuario**: el rol
+  coordinador se renombra a `Eleos_Coordinador` (C# `EleosCoordinador`,
+  persistido/visible con guion bajo vía conversor EF; el legado
+  `Coordinator` sigue leyéndose y la migración lo reescribe).
+  `Administrator` queda como llave del propietario/bootstrap. Ninguno
+  de los dos se concede al registrarse ni se fusiona con el voluntario.
+- **Sistema de diseño cerrado entre agentes (2026-12-19)**: decir
+  «reproduce la consola de Gemini» no basta para que Muse, Gemini,
+  ChatGPT y Claude generen lo mismo. La especificación canónica v1.12
+  fija tokens con valores exactos, escala tipográfica, espaciado,
+  radios, sombras, ancho máximo, orden fijo de secciones, microcopy
+  literal, animaciones con duraciones/curva únicas, mini-juego con
+  fallback y una checklist de aceptación visual verificable en silencio
+  antes de entregar. Lo verificable converge; lo adjetivo («bonito»,
+  «parecido») diverge.

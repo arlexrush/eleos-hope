@@ -41,7 +41,7 @@ public sealed class ListMyNotificationsHandler(
         ListMyNotificationsQuery query, CancellationToken cancellationToken = default)
     {
         var authorized = Authorization.Require(current, Scopes.CommitmentsRespond,
-            ActorRole.Monitor, ActorRole.Provider, ActorRole.Coordinator);
+            ActorRole.Monitor, ActorRole.Provider, ActorRole.EleosCoordinador);
         if (authorized.IsFailure)
             return Result.Failure<ListMyNotificationsResponse>(authorized.Error);
 
@@ -85,7 +85,7 @@ public sealed class MarkNotificationsReadHandler(
         MarkNotificationsReadCommand command, CancellationToken cancellationToken = default)
     {
         var authorized = Authorization.Require(current, Scopes.CommitmentsRespond,
-            ActorRole.Monitor, ActorRole.Provider, ActorRole.Coordinator);
+            ActorRole.Monitor, ActorRole.Provider, ActorRole.EleosCoordinador);
         if (authorized.IsFailure)
             return Result.Failure<int>(authorized.Error);
 

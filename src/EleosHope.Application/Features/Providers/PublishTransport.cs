@@ -31,7 +31,7 @@ public sealed class PublishTransportHandler(
         PublishTransportCommand command, CancellationToken cancellationToken = default)
     {
         var authorized = Authorization.Require(current, Scopes.CapacityPublish,
-            ActorRole.Provider, ActorRole.Monitor, ActorRole.Coordinator);
+            ActorRole.Provider, ActorRole.Monitor, ActorRole.EleosCoordinador);
         if (authorized.IsFailure)
             return Result.Failure<PublishTransportResponse>(authorized.Error);
 
@@ -46,7 +46,7 @@ public sealed class PublishTransportHandler(
         var provider = await providers.GetByIdAsync(command.ProviderId, cancellationToken);
         if (provider is null)
             return Result.Failure<PublishTransportResponse>(ApplicationErrors.NotFound("Provider"));
-        if (provider.ActorId != current.ActorId && !Authorization.IsCoordinatorOrAdmin(current))
+        if (provider.ActorId != current.ActorId && !Authorization.IsEleosCoordinadorOrAdmin(current))
             return Result.Failure<PublishTransportResponse>(
                 ApplicationErrors.Forbidden("Transport can only be published for your own provider."));
 

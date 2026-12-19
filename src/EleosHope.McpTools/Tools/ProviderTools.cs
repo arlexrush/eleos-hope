@@ -66,7 +66,7 @@ public sealed class ProviderTools(
 
     [McpServerTool(Name = "find_resources"), Description(
         "Find fresh, available capacity of one resource type near a point, nearest first. " +
-        "Coordinator tool: use it to build a response for a case.")]
+        "Eleos_Coordinador tool: the coordinating software uses it to build a response for a case.")]
     public async Task<string> FindResources(
         [Description("Resource type to look for.")] string resource,
         [Description("Latitude of the case (exact location stays server-side).")] double latitude,

@@ -31,7 +31,7 @@ public sealed class PublishCapacityHandler(
         PublishCapacityCommand command, CancellationToken cancellationToken = default)
     {
         var authorized = Authorization.Require(current, Scopes.CapacityPublish,
-            ActorRole.Provider, ActorRole.Monitor, ActorRole.Coordinator);
+            ActorRole.Provider, ActorRole.Monitor, ActorRole.EleosCoordinador);
         if (authorized.IsFailure)
             return Result.Failure<PublishCapacityResponse>(authorized.Error);
 
@@ -42,7 +42,7 @@ public sealed class PublishCapacityHandler(
         var provider = await providers.GetByIdAsync(command.ProviderId, cancellationToken);
         if (provider is null)
             return Result.Failure<PublishCapacityResponse>(ApplicationErrors.NotFound("Provider"));
-        if (provider.ActorId != current.ActorId && !Authorization.IsCoordinatorOrAdmin(current))
+        if (provider.ActorId != current.ActorId && !Authorization.IsEleosCoordinadorOrAdmin(current))
             return Result.Failure<PublishCapacityResponse>(
                 ApplicationErrors.Forbidden("Capacity can only be published for your own provider."));
 

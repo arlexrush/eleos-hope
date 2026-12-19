@@ -42,7 +42,7 @@ public sealed class GetCaseStatusHandler(
         var careCase = await cases.GetByIdAsync(query.CaseId, cancellationToken);
         if (careCase is null)
             return Result.Failure<CaseStatusResponse>(ApplicationErrors.NotFound("Case"));
-        if (careCase.ReportedByActorId != current.ActorId && !Authorization.IsCoordinatorOrAdmin(current))
+        if (careCase.ReportedByActorId != current.ActorId && !Authorization.IsEleosCoordinadorOrAdmin(current))
             return Result.Failure<CaseStatusResponse>(
                 ApplicationErrors.Forbidden("Only the reporting monitor or a coordinator can read this case."));
 

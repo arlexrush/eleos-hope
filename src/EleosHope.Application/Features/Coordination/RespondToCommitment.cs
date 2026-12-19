@@ -27,7 +27,7 @@ internal static class CommitmentResponder
         CancellationToken cancellationToken)
     {
         var authorized = Authorization.Require(current, Scopes.CommitmentsRespond,
-            ActorRole.Provider, ActorRole.Monitor, ActorRole.Coordinator);
+            ActorRole.Provider, ActorRole.Monitor, ActorRole.EleosCoordinador);
         if (authorized.IsFailure)
             return Result.Failure<Commitment>(authorized.Error);
 
@@ -38,7 +38,7 @@ internal static class CommitmentResponder
         var provider = await providers.GetByIdAsync(commitment.ProviderId, cancellationToken);
         if (provider is null)
             return Result.Failure<Commitment>(ApplicationErrors.NotFound("Provider"));
-        if (provider.ActorId != current.ActorId && current.Role != ActorRole.Administrator)
+        if (provider.ActorId != current.ActorId && !current.Role.Has(ActorRole.Administrator))
             return Result.Failure<Commitment>(
                 ApplicationErrors.Forbidden("Only the invited provider can respond to this commitment."));
 

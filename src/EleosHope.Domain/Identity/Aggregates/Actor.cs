@@ -49,36 +49,54 @@ public sealed class Actor : AggregateRoot<Guid>
             return Result.Failure<Actor>(new Error("actor.subject", "Subject id is required."));
         if (string.IsNullOrWhiteSpace(displayName))
             return Result.Failure<Actor>(new Error("actor.name", "Display name is required."));
-        if (!Enum.IsDefined(role))
+        if (!role.IsValidRole())
             return Result.Failure<Actor>(new Error("actor.role", "Unknown actor role."));
+        // Invitations issued before the double attribute may still say
+        // Monitor or Provider alone: the actor joins with both.
         return Result.Success(new Actor(
-            Guid.NewGuid(), subjectId.Trim(), displayName.Trim(), role, organization, zone));
+            Guid.NewGuid(), subjectId.Trim(), displayName.Trim(), role.Normalize(), organization, zone));
     }
 
     /// <summary>
-    /// Public onboarding (QR): a volunteer joins as Monitor or Provider
-    /// and is active immediately — volunteering waits for no approval
-    /// (Arlex, 2026-12-16). The caller grants the personal-agent mandate
+    /// Public onboarding (QR): a volunteer joins with both attributes,
+    /// monitor and provider, by default (Arlex, 2026-12-19) — there is
+    /// no monitor-or-provider choice to make, and nobody self-assigns
+    /// Eleos_Coordinador/Administrator here. Active immediately: volunteering
+    /// waits for no approval (Arlex, 2026-12-16). The caller creates the
+    /// (empty) provider profile and grants the personal-agent mandate
     /// in the same unit of work; abuse is handled by Suspend afterwards.
     /// </summary>
     public static Result<Actor> RegisterVolunteer(
-        string subjectId, string displayName, ActorRole requestedRole,
+        string subjectId, string displayName,
         string? organization, string? zone, DateTimeOffset now)
     {
         if (string.IsNullOrWhiteSpace(subjectId))
             return Result.Failure<Actor>(new Error("actor.subject", "Subject id is required."));
         if (string.IsNullOrWhiteSpace(displayName))
             return Result.Failure<Actor>(new Error("actor.name", "Display name is required."));
-        if (requestedRole is not (ActorRole.Monitor or ActorRole.Provider))
-            return Result.Failure<Actor>(new Error(
-                "actor.role", "Volunteers can only join as Monitor or Provider."));
         return Result.Success(new Actor(
-            Guid.NewGuid(), subjectId.Trim(), displayName.Trim(), requestedRole,
+            Guid.NewGuid(), subjectId.Trim(), displayName.Trim(), ActorRole.Volunteer,
             organization, zone, ActorApprovalStatus.Approved, now));
     }
 
     /// <summary>
-    /// Coordinator action after the fact: suspend an active actor on
+    /// Backfill for accounts registered before the double attribute:
+    /// a legacy Monitor-only or Provider-only actor gains both
+    /// attributes. Privileged roles are untouched. Returns true when
+    /// the role changed, so callers know to persist and to create the
+    /// provider profile if it is missing.
+    /// </summary>
+    public bool EnsureVolunteerAttributes()
+    {
+        var normalized = Role.Normalize();
+        if (normalized == Role)
+            return false;
+        Role = normalized;
+        return true;
+    }
+
+    /// <summary>
+    /// Eleos_Coordinador action after the fact: suspend an active actor on
     /// abuse. Revokes every active mandate, so tokens lose all Eleos
     /// scopes at the next authorize/refresh intersection.
     /// </summary>

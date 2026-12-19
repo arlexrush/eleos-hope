@@ -18,7 +18,7 @@ public sealed class ActorConfiguration : IEntityTypeConfiguration<Actor>
         builder.Property(a => a.SubjectId).HasMaxLength(200).IsRequired();
         builder.HasIndex(a => a.SubjectId).IsUnique();
         builder.Property(a => a.DisplayName).HasMaxLength(200).IsRequired();
-        builder.Property(a => a.Role).HasConversion<string>().HasMaxLength(32).IsRequired();
+        builder.Property(a => a.Role).HasConversion(ActorRoleConversion.Converter).HasMaxLength(32).IsRequired();
         builder.Property(a => a.Organization).HasMaxLength(200);
         builder.Property(a => a.Zone).HasMaxLength(200);
         builder.Property(a => a.ApprovalStatus).HasConversion<string>().HasMaxLength(32)

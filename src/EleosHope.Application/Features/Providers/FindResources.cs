@@ -47,7 +47,7 @@ public sealed class FindResourcesHandler(
         FindResourcesQuery query, CancellationToken cancellationToken = default)
     {
         var authorized = Authorization.Require(current, Scopes.CoordinationManage,
-            ActorRole.Monitor, ActorRole.Provider, ActorRole.Coordinator);
+            ActorRole.Monitor, ActorRole.Provider, ActorRole.EleosCoordinador);
         if (authorized.IsFailure)
             return Result.Failure<IReadOnlyList<ResourceCandidate>>(authorized.Error);
 

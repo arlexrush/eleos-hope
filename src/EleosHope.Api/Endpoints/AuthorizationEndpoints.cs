@@ -2,6 +2,7 @@ using System.Net;
 using System.Security.Claims;
 using EleosHope.Api.Security;
 using EleosHope.Application.Abstractions;
+using EleosHope.Domain.Identity.Enums;
 using EleosHope.Infrastructure.Persistence.Auth;
 using Microsoft.AspNetCore;
 using Microsoft.AspNetCore.Authentication;
@@ -76,9 +77,9 @@ public static class AuthorizationEndpoints
               autorizar a tu agente una vez. No tendrás que loguearte
               otra vez: la conexión queda persistente.</p>
               <p>{WebUtility.HtmlEncode(user.DisplayName)}
-                 <span class="badge">{actor.Role}</span></p>
+                 <span class="badge">{HomePage.RoleLabel(actor.Role.ToPersistedName())}</span></p>
               {(actor.IsApproved ? "" : "<p class=\"notice warn\"><strong>Tu cuenta está suspendida.</strong> " +
-                  "Habla con un coordinador de Eleos Hope para reactivarla.</p>")}
+                  "Habla con Eleos Hope para reactivarla.</p>")}
               <p class="center">Tu agente <strong>{WebUtility.HtmlEncode(request.ClientId)}</strong>
                  pide estos permisos:</p>
               <p><code>{scopes}</code></p>
@@ -177,7 +178,7 @@ public static class AuthorizationEndpoints
             roleType: EleosClaims.Role);
         identity.AddClaim(new Claim(Claims.Subject, user.Id.ToString()));
         identity.AddClaim(new Claim(EleosClaims.ActorId, actor.Id.ToString()));
-        identity.AddClaim(new Claim(EleosClaims.Role, actor.Role.ToString()));
+        identity.AddClaim(new Claim(EleosClaims.Role, actor.Role.ToPersistedName()));
         identity.AddClaim(new Claim(Claims.Name, user.DisplayName));
         if (user.Email is not null)
             identity.AddClaim(new Claim(Claims.Email, user.Email));
@@ -264,7 +265,7 @@ public static class AuthorizationEndpoints
         {
             foreach (var stale in identity.FindAll(EleosClaims.Role).ToList())
                 identity.RemoveClaim(stale);
-            var roleClaim = new Claim(EleosClaims.Role, actor.Role.ToString());
+            var roleClaim = new Claim(EleosClaims.Role, actor.Role.ToPersistedName());
             roleClaim.SetDestinations(Destinations.AccessToken);
             identity.AddClaim(roleClaim);
         }

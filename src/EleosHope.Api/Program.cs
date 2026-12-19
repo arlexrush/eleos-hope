@@ -5,6 +5,7 @@ using EleosHope.Api.Endpoints;
 using EleosHope.Api.Security;
 using EleosHope.Application;
 using EleosHope.Application.Abstractions;
+using EleosHope.Domain.Identity.Enums;
 using EleosHope.Infrastructure;
 using EleosHope.Infrastructure.Persistence.Auth;
 using EleosHope.McpTools;
@@ -253,7 +254,7 @@ app.MapGet("/", async (HttpContext context, IAntiforgery antiforgery,
             ? null
             : await actors.GetBySubjectIdAsync(subject, cancellationToken);
         displayName = actor?.DisplayName ?? context.User.Identity?.Name;
-        role = actor?.Role.ToString();
+        role = actor?.Role.ToPersistedName();
     }
     return Results.Content(
         HomePage.Build(signedIn, displayName, role, token),

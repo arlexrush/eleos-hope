@@ -48,7 +48,7 @@ public sealed class CreateCaseHandler(
         CreateCaseCommand command, CancellationToken cancellationToken = default)
     {
         var authorized = Authorization.Require(current, Scopes.CasesReport,
-            ActorRole.Monitor, ActorRole.Provider, ActorRole.Coordinator);
+            ActorRole.Monitor, ActorRole.Provider, ActorRole.EleosCoordinador);
         if (authorized.IsFailure)
             return Result.Failure<CreateCaseResponse>(authorized.Error);
 

@@ -24,7 +24,7 @@ public sealed record ReserveResourceResponse(
     LogisticsConfirmation Logistics);
 
 /// <summary>
-/// Coordinator reserves provider capacity for a case and proposes the
+/// Eleos_Coordinador (the coordinating software) reserves provider capacity for a case and proposes the
 /// commitment with its logistics legs. The provider still has to accept.
 /// </summary>
 public sealed class ReserveResourceHandler(
@@ -39,7 +39,7 @@ public sealed class ReserveResourceHandler(
     public async Task<Result<ReserveResourceResponse>> HandleAsync(
         ReserveResourceCommand command, CancellationToken cancellationToken = default)
     {
-        var authorized = Authorization.Require(current, Scopes.CoordinationManage, ActorRole.Coordinator);
+        var authorized = Authorization.Require(current, Scopes.CoordinationManage, ActorRole.EleosCoordinador);
         if (authorized.IsFailure)
             return Result.Failure<ReserveResourceResponse>(authorized.Error);
 

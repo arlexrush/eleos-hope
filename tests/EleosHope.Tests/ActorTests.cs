@@ -24,7 +24,11 @@ public class ActorTests
         // Volunteering waits for no approval (Arlex, 2026-12-16).
         var now = DateTimeOffset.UtcNow;
         var actor = Actor.RegisterVolunteer(
-            "subject-3", "Voluntaria", ActorRole.Monitor, "Iglesia local", "Benimàmet", now).Value;
+            "subject-3", "Voluntaria", "Iglesia local", "Benimàmet", now).Value;
+        // Double attribute by default: monitor and provider at once.
+        Assert.Equal(ActorRole.Volunteer, actor.Role);
+        Assert.True(actor.Role.Has(ActorRole.Monitor));
+        Assert.True(actor.Role.Has(ActorRole.Provider));
         Assert.Equal(ActorApprovalStatus.Approved, actor.ApprovalStatus);
         Assert.True(actor.IsApproved);
         var mandate = actor.GrantMandate("personal-agent", ["cases:report"], now);
@@ -32,15 +36,22 @@ public class ActorTests
         Assert.True(mandate.Value.Allows("cases:report"));
     }
 
-    [Theory]
-    [InlineData(ActorRole.Coordinator)]
-    [InlineData(ActorRole.Administrator)]
-    public void Volunteer_CannotSelfAssignPrivilegedRole(ActorRole role)
+    [Fact]
+    public void Volunteer_NeverGetsPrivilegedRolesByDefault()
     {
-        var result = Actor.RegisterVolunteer(
-            "subject-4", "Voluntario", role, null, null, DateTimeOffset.UtcNow);
-        Assert.True(result.IsFailure);
-        Assert.Equal("actor.role", result.Error.Code);
+        var actor = Actor.RegisterVolunteer(
+            "subject-4", "Voluntario", null, null, DateTimeOffset.UtcNow).Value;
+        Assert.False(actor.Role.Has(ActorRole.EleosCoordinador));
+        Assert.False(actor.Role.Has(ActorRole.Administrator));
+    }
+
+    [Theory]
+    [InlineData(ActorRole.Monitor)]
+    [InlineData(ActorRole.Provider)]
+    public void LegacySingleAttribute_NormalizesToVolunteer(ActorRole legacy)
+    {
+        var actor = Actor.Register("subject-legacy", "Legacy", legacy).Value;
+        Assert.Equal(ActorRole.Volunteer, actor.Role);
     }
 
     [Fact]
@@ -49,7 +60,7 @@ public class ActorTests
         var now = DateTimeOffset.UtcNow;
         var coordinatorId = Guid.NewGuid();
         var actor = Actor.RegisterVolunteer(
-            "subject-5", "Proveedora", ActorRole.Provider, null, "Mislata", now).Value;
+            "subject-5", "Proveedora", null, "Mislata", now).Value;
         var mandate = actor.GrantMandate("personal-agent", ["capacity:publish"], now).Value;
 
         Assert.True(actor.Suspend(coordinatorId, now.AddHours(1)).IsSuccess);

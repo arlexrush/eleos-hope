@@ -25,7 +25,7 @@ public class ApplicationSliceTests
         new(_monitorId, ActorRole.Monitor, Scopes.CasesReport, Scopes.CasesReadOwn);
 
     private FakeCurrentActor Coordinator() =>
-        new(_coordinatorId, ActorRole.Coordinator, Scopes.CoordinationManage, Scopes.CasesReport);
+        new(_coordinatorId, ActorRole.EleosCoordinador, Scopes.CoordinationManage, Scopes.CasesReport);
 
     private async Task<(FakeCareCaseRepository Cases, Guid CaseId)> SeedCaseAsync()
     {

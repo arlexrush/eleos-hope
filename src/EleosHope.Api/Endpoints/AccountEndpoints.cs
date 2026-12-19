@@ -18,7 +18,10 @@ namespace EleosHope.Api.Endpoints;
 /// <summary>
 /// Invitation-only registration and cookie login for the authorize flow.
 /// The role/organization/zone of a new actor come from the invitation,
-/// never from the request body.
+/// never from the request body. Volunteer invitations carry both
+/// attributes (monitor and provider); Eleos_Coordinador (the coordinating
+/// software itself) and Administrator (the owner's bootstrap key) are
+/// separate privileged roles an invitation may grant explicitly.
 /// </summary>
 public static class AccountEndpoints
 {
@@ -33,7 +36,7 @@ public static class AccountEndpoints
 
     public static void MapAccountEndpoints(this WebApplication app)
     {
-        // Coordinator/admin only: scope policy + role claim checked in handler.
+        // Eleos_Coordinador/admin only: scope policy + role claim checked in handler.
         app.MapPost("/api/invitations", CreateInvitationAsync)
             .RequireAuthorization(new Microsoft.AspNetCore.Authorization.AuthorizeAttribute
             {
@@ -69,10 +72,13 @@ public static class AccountEndpoints
         IClock clock,
         CancellationToken cancellationToken)
     {
-        if (current.Role is not (ActorRole.Coordinator or ActorRole.Administrator))
+        if (!current.Role.IsEleosCoordinadorOrAdministrator())
             return Results.Forbid();
-        if (!EnumParsing.TryParseDefined<ActorRole>(request.Role, out var role))
+        if (!ActorRoleExtensions.TryParse(request.Role, out var requestedRole))
             return Results.BadRequest(new { error = "app.validation", message = $"Unknown role '{request.Role}'." });
+        // Legacy invitations naming Monitor or Provider alone now mean
+        // the double volunteer attribute; privileged roles stay distinct.
+        var role = requestedRole.Normalize();
 
         var token = Base64Url(RandomNumberGenerator.GetBytes(32));
         var now = clock.UtcNow;
@@ -96,7 +102,7 @@ public static class AccountEndpoints
         {
             invitation.Id,
             token,
-            role = role.ToString(),
+            role = role.ToPersistedName(),
             invitation.ExpiresAt
         });
     }
@@ -118,7 +124,7 @@ public static class AccountEndpoints
             .AsNoTracking()
             .FirstOrDefaultAsync(i => i.TokenHash == hash, cancellationToken);
         if (invitation is null || !invitation.IsUsable(now)
-            || !Enum.IsDefined(invitation.Role))
+            || !invitation.Role.IsValidRole())
             return Results.BadRequest(new { error = "invitation.invalid", message = "Invitation is invalid, used or expired." });
         if (invitation.Email is not null
             && !string.Equals(invitation.Email, request.Email.Trim(), StringComparison.OrdinalIgnoreCase))
@@ -183,7 +189,7 @@ public static class AccountEndpoints
                 return Results.BadRequest(new { error = actorResult.Error.Code, message = actorResult.Error.Message });
             }
             var actor = actorResult.Value;
-            var mandate = actor.GrantMandate("personal-agent", RoleScopes.For(invitation.Role), now);
+            var mandate = actor.GrantMandate("personal-agent", RoleScopes.For(actor.Role), now);
             if (mandate.IsFailure)
             {
                 await transaction.RollbackAsync(cancellationToken);
@@ -191,10 +197,12 @@ public static class AccountEndpoints
             }
             await actors.AddAsync(actor, cancellationToken);
 
-            // Provider profile at onboarding for roles that publish capacity,
-            // so publish_capacity/publish_transport work from day one.
+            // Provider profile at onboarding for every volunteer (both
+            // attributes by default, empty until they publish) and for
+            // coordinators, so publish_capacity/publish_transport work
+            // from day one with no extra step.
             Guid? providerId = null;
-            if (invitation.Role is ActorRole.Provider or ActorRole.Coordinator)
+            if (actor.Role.IsVolunteer() || actor.Role.Has(ActorRole.EleosCoordinador))
             {
                 var providerResult = Provider.Register(
                     actor.Id, ProviderKind.Person,
@@ -218,8 +226,8 @@ public static class AccountEndpoints
                 userId = user.Id,
                 actorId = actor.Id,
                 providerId,
-                role = invitation.Role.ToString(),
-                scopes = RoleScopes.For(invitation.Role)
+                role = actor.Role.ToPersistedName(),
+                scopes = RoleScopes.For(actor.Role)
             });
         }
         catch (DbUpdateException)

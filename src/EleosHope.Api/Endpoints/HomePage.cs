@@ -39,11 +39,17 @@ public static class HomePage
             "<p class=\"small muted\"><a href=\"/health\">Estado del servicio</a></p></section>");
     }
 
-    private static string RoleLabel(string role) => role switch
+    public static string RoleLabel(string role) => role switch
     {
+        "Volunteer" => "Voluntario/a · monitor y proveedor",
+        // Legacy rows before the double attribute/backfill.
         "Monitor" => "Monitor/a",
         "Provider" => "Proveedor/a",
-        "Coordinator" => "Coordinación",
+        // Eleos_Coordinador is the coordinating software itself, not a
+        // human role; Administrator is the owner's bootstrap key.
+        "Eleos_Coordinador" => "Eleos_Coordinador",
+        "EleosCoordinador" => "Eleos_Coordinador",
+        "Coordinator" => "Eleos_Coordinador",
         "Administrator" => "Administración",
         _ => role,
     };
