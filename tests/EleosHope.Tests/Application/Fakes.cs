@@ -83,6 +83,10 @@ internal sealed class FakeActorRepository : IActorRepository
         int take = 50, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<Actor>>(Store.Values
             .OrderByDescending(a => a.RequestedAt).Take(take).ToList());
+    public Task<IReadOnlyList<Actor>> ListOnDutyAsync(
+        DateTimeOffset now, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<Actor>>(Store.Values
+            .Where(a => a.IsOnDutyAt(now)).ToList());
     public Task AddAsync(Actor actor, CancellationToken cancellationToken = default)
     {
         Store[actor.Id] = actor;

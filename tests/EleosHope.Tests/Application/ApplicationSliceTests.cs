@@ -107,7 +107,7 @@ public class ApplicationSliceTests
             Assert.True(published.IsSuccess);
         }
 
-        var find = new FindResourcesHandler(providers, new FakeClock(Now), Coordinator());
+        var find = new FindResourcesHandler(providers, new FakeActorRepository(), new FakeClock(Now), Coordinator());
         var result = await find.HandleAsync(new FindResourcesQuery(ResourceType.Blanket, 39.4699, -0.3763));
 
         Assert.True(result.IsSuccess);

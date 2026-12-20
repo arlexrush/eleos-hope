@@ -16,7 +16,14 @@ public sealed record PublishCapacityCommand(
     int TotalCapacity,
     DateTimeOffset AvailableFrom,
     DateTimeOffset AvailableUntil,
-    DateTimeOffset ExpiresAt);
+    DateTimeOffset ExpiresAt,
+    // Offer location (Arlex, 2026-12-20): textual address + point so
+    // logistics can compute distance to the case. Optional but asked
+    // for; when given without a NodeId, a provider node is created.
+    string? Address = null,
+    double? Latitude = null,
+    double? Longitude = null,
+    double RadiusKm = 10);
 
 public sealed record PublishCapacityResponse(Guid OfferId, int Available, DateTimeOffset ExpiresAt);
 
@@ -59,8 +66,22 @@ public sealed class PublishCapacityHandler(
         if (window.IsFailure)
             return Result.Failure<PublishCapacityResponse>(window.Error);
 
+        var nodeId = command.NodeId;
+        if (nodeId is null && command.Latitude is { } lat && command.Longitude is { } lon)
+        {
+            var center = GeoPoint.Create(lat, lon);
+            if (center.IsFailure)
+                return Result.Failure<PublishCapacityResponse>(center.Error);
+            var area = ServiceArea.Create(center.Value, command.RadiusKm);
+            if (area.IsFailure)
+                return Result.Failure<PublishCapacityResponse>(area.Error);
+            var address = string.IsNullOrWhiteSpace(command.Address)
+                ? null : command.Address.Trim();
+            nodeId = provider.AddNode(address ?? provider.DisplayName, area.Value, address).Id;
+        }
+
         var offer = provider.PublishCapacity(
-            command.NodeId, command.Resource, capacity.Value,
+            nodeId, command.Resource, capacity.Value,
             new Schedule(window.Value), now, command.ExpiresAt);
 
         // Outbox: publish before saving so the event row shares the transaction.

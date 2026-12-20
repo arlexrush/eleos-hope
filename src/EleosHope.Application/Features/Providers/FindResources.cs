@@ -40,6 +40,7 @@ internal sealed class AvailableCapacitySpecification(
 
 public sealed class FindResourcesHandler(
     IProviderRepository providers,
+    IActorRepository actors,
     IClock clock,
     ICurrentActor current)
 {
@@ -66,11 +67,18 @@ public sealed class FindResourcesHandler(
         var specification = new AvailableCapacitySpecification(query.Resource, query.MinQuantity, now);
         var all = await providers.ListAsync(cancellationToken);
 
+        // Logistics fallback (Arlex, 2026-12-20): an offer without a
+        // located node uses the provider's consented on-duty position
+        // for distance, so mobile providers still sort by proximity.
+        var dutyByActor = (await actors.ListOnDutyAsync(now, cancellationToken))
+            .ToDictionary(a => a.Id);
+
         var candidates = new List<ResourceCandidate>();
         foreach (var provider in all)
         foreach (var offer in provider.CapacityOffers.Where(specification.IsSatisfiedBy))
         {
-            var distance = DistanceTo(provider, offer, point.Value);
+            var distance = DistanceTo(provider, offer, point.Value)
+                ?? DutyDistanceTo(provider, dutyByActor, point.Value);
             // A node with a declared service area only serves inside it;
             // offers without a node have no declared area and stay eligible.
             if (distance is { } km && NodeOf(provider, offer) is { } node && km > node.Area.RadiusKm)
@@ -97,5 +105,14 @@ public sealed class FindResourcesHandler(
     private static double? DistanceTo(Provider provider, CapacityOffer offer, GeoPoint point) =>
         NodeOf(provider, offer) is { } node
             ? GeoDistance.KilometresBetween(node.Area.Center, point)
+            : null;
+
+    private static double? DutyDistanceTo(
+        Provider provider,
+        IReadOnlyDictionary<Guid, EleosHope.Domain.Identity.Aggregates.Actor> dutyByActor,
+        GeoPoint point) =>
+        dutyByActor.TryGetValue(provider.ActorId, out var actor)
+        && actor.DutyLatitude is { } lat && actor.DutyLongitude is { } lon
+            ? GeoDistance.KilometresBetween(GeoPoint.Create(lat, lon).Value, point)
             : null;
 }

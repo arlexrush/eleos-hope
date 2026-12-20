@@ -656,7 +656,8 @@ public static class OnboardingEndpoints
             | Aceptar un compromiso | MCP POST {{resource}} · herramienta `accept_commitment` |
             | Rechazar una invitación | MCP POST {{resource}} · herramienta `decline_invitation` |
             | Reservar recurso (solo Eleos_Coordinador) | MCP POST {{resource}} · herramienta `reserve_resource` |
-            | Estoy de servicio / georreferenciarme | Sin endpoint todavía: no exponer como acción real; marcar «próximamente» y guardar solo borrador local con consentimiento |
+            | Estoy de servicio / georreferenciarme | MCP POST {{resource}} · herramienta `update_my_location` (solo con consentimiento explícito de la persona y mientras está de servicio; expira sola) |
+            | Dejar de compartir mi ubicación | MCP POST {{resource}} · herramienta `stop_sharing_location` |
 
             No expuestos al voluntario (solo Eleos_Coordinador, nunca como
             botones en su consola): `GET {{baseUrl}}/api/actors`,

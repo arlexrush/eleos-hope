@@ -1,6 +1,7 @@
 using EleosHope.Application.Features.Cases;
 using EleosHope.Application.Features.Coordination;
 using EleosHope.Application.Features.Notifications;
+using EleosHope.Application.Features.Presence;
 using EleosHope.Application.Features.Providers;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -24,6 +25,9 @@ public static class DependencyInjection
         services.AddScoped<ExpireCommitmentsHandler>();
         services.AddScoped<ListMyNotificationsHandler>();
         services.AddScoped<MarkNotificationsReadHandler>();
+        services.AddScoped<UpdateMyLocationHandler>();
+        services.AddScoped<StopSharingLocationHandler>();
+        services.AddScoped<ListOnDutyLocationsHandler>();
         return services;
     }
 }

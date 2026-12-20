@@ -47,5 +47,7 @@ public interface IActorRepository
     Task<Actor?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<Actor?> GetBySubjectIdAsync(string subjectId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Actor>> ListRecentActorsAsync(int take = 50, CancellationToken cancellationToken = default);
+    /// <summary>Actors currently sharing an unexpired on-duty location. Coordinator-only data.</summary>
+    Task<IReadOnlyList<Actor>> ListOnDutyAsync(DateTimeOffset now, CancellationToken cancellationToken = default);
     Task AddAsync(Actor actor, CancellationToken cancellationToken = default);
 }

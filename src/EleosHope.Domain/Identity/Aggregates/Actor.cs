@@ -3,6 +3,7 @@ using EleosHope.Domain.Identity.Enums;
 using EleosHope.Domain.Identity.Events;
 using EleosHope.Domain.SharedKernel.Base;
 using EleosHope.Domain.SharedKernel.Results;
+using EleosHope.Domain.SharedKernel.ValueObjects;
 
 namespace EleosHope.Domain.Identity.Aggregates;
 
@@ -40,6 +41,45 @@ public sealed class Actor : AggregateRoot<Guid>
     public DateTimeOffset? DecidedAt { get; private set; }
     public Guid? DecidedByActorId { get; private set; }
     public bool IsApproved => ApprovalStatus == ActorApprovalStatus.Approved;
+
+    // On-duty location (Arlex, 2026-12-20): exact position shared only
+    // with explicit consent and only while on duty. It expires on its
+    // own, StopSharingLocation clears it, and only Eleos_Coordinador
+    // ever reads the exact point; public views aggregate by zone.
+    public double? DutyLatitude { get; private set; }
+    public double? DutyLongitude { get; private set; }
+    public DateTimeOffset? DutyLocationConsentedAt { get; private set; }
+    public DateTimeOffset? DutyLocationUpdatedAt { get; private set; }
+    public DateTimeOffset? DutyLocationExpiresAt { get; private set; }
+
+    public bool IsOnDutyAt(DateTimeOffset now) =>
+        DutyLatitude is not null && DutyLongitude is not null
+        && DutyLocationExpiresAt is { } expires && expires > now;
+
+    public Result ShareDutyLocation(GeoPoint point, DateTimeOffset now, TimeSpan ttl)
+    {
+        if (!IsApproved)
+            return Result.Failure(new Error(
+                "actor.not_approved", "Actor is not active; location cannot be shared."));
+        if (ttl <= TimeSpan.Zero || ttl > TimeSpan.FromHours(12))
+            return Result.Failure(new Error(
+                "actor.duty_ttl", "On-duty location must expire within 12 hours."));
+        DutyLatitude = point.Latitude;
+        DutyLongitude = point.Longitude;
+        DutyLocationConsentedAt ??= now;
+        DutyLocationUpdatedAt = now;
+        DutyLocationExpiresAt = now + ttl;
+        return Result.Success();
+    }
+
+    public void StopSharingLocation()
+    {
+        DutyLatitude = null;
+        DutyLongitude = null;
+        DutyLocationConsentedAt = null;
+        DutyLocationUpdatedAt = null;
+        DutyLocationExpiresAt = null;
+    }
     public IReadOnlyCollection<AgentMandate> Mandates => _mandates.AsReadOnly();
 
     public static Result<Actor> Register(
@@ -110,6 +150,7 @@ public sealed class Actor : AggregateRoot<Guid>
         DecidedAt = now;
         foreach (var mandate in _mandates.Where(m => m.IsActive))
             mandate.Revoke(now);
+        StopSharingLocation();
         return Result.Success();
     }
 

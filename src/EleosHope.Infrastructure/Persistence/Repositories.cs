@@ -118,6 +118,14 @@ public sealed class ActorRepository(EleosHopeDbContext db) : IActorRepository
             .Take(take)
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<Actor>> ListOnDutyAsync(
+        DateTimeOffset now, CancellationToken cancellationToken = default) =>
+        await db.Actors
+            .Where(a => a.DutyLatitude != null && a.DutyLongitude != null
+                && a.DutyLocationExpiresAt > now)
+            .OrderByDescending(a => a.DutyLocationUpdatedAt)
+            .ToListAsync(cancellationToken);
+
     public async Task AddAsync(Actor actor, CancellationToken cancellationToken = default) =>
         await db.Actors.AddAsync(actor, cancellationToken);
 }

@@ -41,9 +41,9 @@ public sealed class Provider : AggregateRoot<Guid>
         return Result.Success(new Provider(Guid.NewGuid(), actorId, kind, displayName.Trim()));
     }
 
-    public ProviderNode AddNode(string name, ServiceArea area)
+    public ProviderNode AddNode(string name, ServiceArea area, string? address = null)
     {
-        var node = new ProviderNode(Guid.NewGuid(), name, area);
+        var node = new ProviderNode(Guid.NewGuid(), name, area, address);
         _nodes.Add(node);
         return node;
     }

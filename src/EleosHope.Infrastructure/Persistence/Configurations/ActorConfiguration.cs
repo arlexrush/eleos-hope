@@ -27,6 +27,13 @@ public sealed class ActorConfiguration : IEntityTypeConfiguration<Actor>
         builder.Property(a => a.DecidedAt);
         builder.Property(a => a.DecidedByActorId);
         builder.HasIndex(a => a.ApprovalStatus);
+        // On-duty location: exact point, consent and expiry (coordinator-only).
+        builder.Property(a => a.DutyLatitude);
+        builder.Property(a => a.DutyLongitude);
+        builder.Property(a => a.DutyLocationConsentedAt);
+        builder.Property(a => a.DutyLocationUpdatedAt);
+        builder.Property(a => a.DutyLocationExpiresAt);
+        builder.HasIndex(a => a.DutyLocationExpiresAt);
 
         builder.HasMany(a => a.Mandates).WithOne()
             .HasForeignKey("ActorId").OnDelete(DeleteBehavior.Cascade);

@@ -130,7 +130,7 @@ public sealed class SecurityPoliciesTests
     public async Task FindResources_RejectsUndefinedResourceType()
     {
         var handler = new FindResourcesHandler(
-            new FakeProviderRepository(), new FakeClock(DateTimeOffset.UtcNow),
+            new FakeProviderRepository(), new FakeActorRepository(), new FakeClock(DateTimeOffset.UtcNow),
             new FakeCurrentActor(Guid.NewGuid(), ActorRole.EleosCoordinador, Scopes.CoordinationManage));
         var result = await handler.HandleAsync(
             new FindResourcesQuery((ResourceType)(-1), 39.47, -0.37));

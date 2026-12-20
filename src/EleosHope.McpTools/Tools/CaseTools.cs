@@ -15,7 +15,9 @@ public sealed class CaseTools(
 {
     [McpServerTool(Name = "create_case"), Description(
         "Report a person in a street situation or another situation needing social care. " +
-        "Geolocate and characterise the situation as well as possible before calling. " +
+        "Geolocate and characterise the situation as well as possible before calling: " +
+        "when the report is made from a mobile phone, coordinates come from the " +
+        "phone GPS/geolocation service with the monitor consent; never invent them. " +
         "The exact location is only visible to the coordinator and the assigned provider; " +
         "the public area is a neighbourhood-level name. Include resources already at the " +
         "scene (your presence, water, food, phone...) so Eleos only mobilises what is missing. " +

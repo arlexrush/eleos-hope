@@ -245,6 +245,21 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<double?>("DutyLatitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<DateTimeOffset?>("DutyLocationConsentedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("DutyLocationExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("DutyLocationUpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<double?>("DutyLongitude")
+                        .HasColumnType("double precision");
+
                     b.Property<string>("Organization")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
@@ -269,6 +284,8 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ApprovalStatus");
+
+                    b.HasIndex("DutyLocationExpiresAt");
 
                     b.HasIndex("SubjectId")
                         .IsUnique();
@@ -434,6 +451,10 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
 
                     b.Property<string>("Name")
                         .IsRequired()

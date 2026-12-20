@@ -31,12 +31,17 @@ public sealed class ProviderTools(
         [Description("Available until (ISO 8601).")] DateTimeOffset availableUntil,
         [Description("When this offer expires if not confirmed again (ISO 8601).")] DateTimeOffset expiresAt,
         [Description("Optional node id when the capacity sits at a specific place.")] Guid? nodeId = null,
+        [Description("Textual address where the offer is located; ask your person for it so logistics can place the offer.")] string? address = null,
+        [Description("Latitude of the offer's place.")] double? latitude = null,
+        [Description("Longitude of the offer's place.")] double? longitude = null,
+        [Description("Service radius in km around the offer (default 10).")] double radiusKm = 10,
         CancellationToken cancellationToken = default)
     {
         var command = new PublishCapacityCommand(
             providerId, nodeId,
             ToolSupport.ParseEnum<ResourceType>(resource, "resource"),
-            totalCapacity, availableFrom, availableUntil, expiresAt);
+            totalCapacity, availableFrom, availableUntil, expiresAt,
+            address, latitude, longitude, radiusKm);
         return ToolSupport.Ok(await publishCapacity.HandleAsync(command, cancellationToken));
     }
 

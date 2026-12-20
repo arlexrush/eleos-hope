@@ -45,6 +45,7 @@ public sealed class ProviderNodeConfiguration : IEntityTypeConfiguration<Provide
         builder.HasKey(n => n.Id);
         builder.Property(n => n.Id).ValueGeneratedNever();
         builder.Property(n => n.Name).HasMaxLength(200).IsRequired();
+        builder.Property(n => n.Address).HasMaxLength(300);
 
         builder.OwnsOne(n => n.Area, area => OwnedValueObjects.ConfigureServiceArea(area, "area"));
         builder.Navigation(n => n.Area).IsRequired();
