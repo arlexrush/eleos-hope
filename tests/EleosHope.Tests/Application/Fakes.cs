@@ -54,6 +54,11 @@ internal sealed class FakeCommitmentRepository : ICommitmentRepository
         Guid caseId, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<Commitment>>(
             Store.Values.Where(c => c.CaseId == caseId).ToList());
+    public Task<IReadOnlyList<Commitment>> ListAcceptedByProviderIdAsync(
+        Guid providerId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<Commitment>>(
+            Store.Values.Where(c => c.ProviderId == providerId
+                && c.Status == CommitmentStatus.Accepted).ToList());
     public Task<IReadOnlyList<Commitment>> ListExpiredProposedAsync(
         DateTimeOffset now, int limit, CancellationToken cancellationToken = default) =>
         Task.FromResult(ListSnapshot ?? (IReadOnlyList<Commitment>)Store.Values
@@ -87,6 +92,13 @@ internal sealed class FakeActorRepository : IActorRepository
         DateTimeOffset now, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<Actor>>(Store.Values
             .Where(a => a.IsOnDutyAt(now)).ToList());
+    public Task<Actor?> GetByTelegramLinkCodeHashAsync(
+        string codeHash, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Store.Values.FirstOrDefault(
+            a => a.TelegramLinkCodeHash == codeHash));
+    public Task<Actor?> GetByTelegramChatIdAsync(
+        long chatId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Store.Values.FirstOrDefault(a => a.TelegramChatId == chatId));
     public Task AddAsync(Actor actor, CancellationToken cancellationToken = default)
     {
         Store[actor.Id] = actor;

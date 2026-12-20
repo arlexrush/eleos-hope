@@ -160,6 +160,9 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTimeOffset?>("NearbyAlertSentAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid>("OfferId")
                         .HasColumnType("uuid");
 
@@ -277,6 +280,19 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<long?>("TelegramChatId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset?>("TelegramLinkCodeExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TelegramLinkCodeHash")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<DateTimeOffset?>("TelegramLinkedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Zone")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
@@ -289,6 +305,12 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("SubjectId")
                         .IsUnique();
+
+                    b.HasIndex("TelegramChatId")
+                        .IsUnique()
+                        .HasFilter("\"TelegramChatId\" IS NOT NULL");
+
+                    b.HasIndex("TelegramLinkCodeHash");
 
                     b.ToTable("actors", "eleos");
                 });

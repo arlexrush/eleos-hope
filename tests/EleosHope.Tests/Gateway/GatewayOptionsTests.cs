@@ -33,7 +33,7 @@ public sealed class GatewayOptionsTests
         Assert.Equal(30, options.RateLimitWindowSeconds);
 
         var routes = options.BuildRoutes();
-        Assert.Equal(8, routes.Count);
+        Assert.Equal(9, routes.Count);
         // The root route serves the Api landing page: login redirects
         // to "/" by default and must never land on a Gateway 404.
         Assert.Equal("/", routes.Single(route => route.RouteId == "root").Match.Path);
@@ -43,6 +43,9 @@ public sealed class GatewayOptionsTests
         Assert.Equal(["auth.eleoshope.org"], connect.Match.Hosts);
         // ...while the public routes match any host.
         Assert.Null(routes.Single(route => route.RouteId == "mcp").Match.Hosts);
+        // Telegram webhook is public on any host; the secret header gates it.
+        Assert.Equal("/telegram/{**catch-all}",
+            routes.Single(route => route.RouteId == "telegram").Match.Path);
 
         var cluster = Assert.Single(options.BuildClusters());
         Assert.Equal("http://api:5080/", cluster.Destinations!["primary"].Address);

@@ -5,5 +5,7 @@ public enum NotificationKind
 {
     CommitmentProposed,
     CommitmentAccepted,
-    CommitmentDeclined
+    CommitmentDeclined,
+    /// <summary>Accepted resource entered the nearby radius of the case.</summary>
+    ResourceNearby
 }

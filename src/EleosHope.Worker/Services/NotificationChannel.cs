@@ -9,7 +9,8 @@ namespace EleosHope.Worker.Services;
 /// via <c>list_my_notifications</c> (Eleos cannot start a chat inside
 /// another person's agent). Slice 2 adds email on the same channel:
 /// develop sends from a test account with tunnel links, production from
-/// @eleoshope.org, switched only by .env. Never include exact locations
+/// @eleoshope.org, switched only by .env. Slice 3 adds Telegram on the
+/// same channel for actors who linked their chat. Never include exact locations
 /// or identifying data of the person affected.
 /// </summary>
 public interface INotificationChannel
@@ -24,6 +25,7 @@ public interface INotificationChannel
 public sealed class InboxNotificationChannel(
     INotificationInbox inbox,
     INotificationEmailSender email,
+    INotificationTelegramSender telegram,
     IUnitOfWork unitOfWork,
     ILogger<InboxNotificationChannel> logger) : INotificationChannel
 {
@@ -39,19 +41,36 @@ public sealed class InboxNotificationChannel(
             "Notification [{Kind}] for actor {RecipientActorId}: {Summary} (added: {Added})",
             notification.Kind, notification.RecipientActorId, notification.Summary, added);
 
+        // Out-of-agent wake-up channels, email and Telegram alike: a
+        // failure in one is logged and rethrown so Wolverine cooldown
+        // retries redeliver the event; the inbox dedupes, so the notice
+        // is never lost or duplicated, and each channel is retried
+        // until it lands or the message dead-letters. A disabled or
+        // unlinked channel returns false and breaks nothing.
+        Exception? failure = null;
         try
         {
             await email.SendAsync(notification, cancellationToken);
         }
         catch (Exception ex)
         {
-            // Logged, then rethrown: Wolverine cooldown retries redeliver
-            // the event, the inbox dedupes, and the mail is retried until
-            // it lands or the message dead-letters.
             logger.LogError(ex,
                 "Notification email [{Kind}] for actor {RecipientActorId} failed; Worker will retry.",
                 notification.Kind, notification.RecipientActorId);
-            throw;
+            failure = ex;
         }
+        try
+        {
+            await telegram.SendAsync(notification, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex,
+                "Notification Telegram [{Kind}] for actor {RecipientActorId} failed; Worker will retry.",
+                notification.Kind, notification.RecipientActorId);
+            failure ??= ex;
+        }
+        if (failure is not null)
+            throw failure;
     }
 }

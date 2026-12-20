@@ -62,9 +62,16 @@ public class EmailNotificationTests
         """[{"ownerActorId":"00000000-0000-0000-0000-000000000001","description":"Entregar 2 mantas","dueAt":"2026-12-17T22:00:00Z"}]""",
         2, Now, Now.AddHours(3));
 
+    private sealed class FakeTelegram : INotificationTelegramSender
+    {
+        public Task<bool> SendAsync(ActorNotification notification, CancellationToken ct = default) =>
+            Task.FromResult(false);
+    }
+
     private static InboxNotificationChannel Channel(
         FakeInbox inbox, FakeEmail email, FakeUnitOfWork uow) =>
-        new(inbox, email, uow, NullLogger<InboxNotificationChannel>.Instance);
+        new(inbox, email, new FakeTelegram(), uow,
+            NullLogger<InboxNotificationChannel>.Instance);
 
     [Fact]
     public async Task Notice_lands_in_inbox_and_email_is_sent()

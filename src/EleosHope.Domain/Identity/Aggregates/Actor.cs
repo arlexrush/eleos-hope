@@ -80,6 +80,61 @@ public sealed class Actor : AggregateRoot<Guid>
         DutyLocationUpdatedAt = null;
         DutyLocationExpiresAt = null;
     }
+    // Telegram notification channel (Arlex, 2026-12-20): the actor links
+    // their own Telegram chat with a one-time code issued through their
+    // agent; only the code hash is stored. The chat id is the delivery
+    // address for notices and the identity behind Acepto/No puedo button
+    // answers, which are the person's own explicit yes/no.
+    public long? TelegramChatId { get; private set; }
+    public DateTimeOffset? TelegramLinkedAt { get; private set; }
+    public string? TelegramLinkCodeHash { get; private set; }
+    public DateTimeOffset? TelegramLinkCodeExpiresAt { get; private set; }
+    public bool HasTelegramLinked => TelegramChatId is not null;
+
+    /// <summary>Issues (or replaces) the one-time Telegram link code hash.</summary>
+    public Result IssueTelegramLinkCode(string codeHash, DateTimeOffset expiresAt)
+    {
+        if (!IsApproved)
+            return Result.Failure(new Error(
+                "actor.not_approved", "Actor is not active; Telegram cannot be linked."));
+        if (string.IsNullOrWhiteSpace(codeHash))
+            return Result.Failure(new Error(
+                "actor.telegram_code", "Link code hash is required."));
+        TelegramLinkCodeHash = codeHash;
+        TelegramLinkCodeExpiresAt = expiresAt;
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Completes linking from the bot /start deep link. The code is
+    /// single-use: it is cleared here, so a replayed /start never
+    /// re-links or moves the chat to another actor.
+    /// </summary>
+    public Result LinkTelegram(long chatId, DateTimeOffset now)
+    {
+        if (!IsApproved)
+            return Result.Failure(new Error(
+                "actor.not_approved", "Actor is not active; Telegram cannot be linked."));
+        if (TelegramLinkCodeHash is null
+            || TelegramLinkCodeExpiresAt is not { } expires || expires <= now)
+            return Result.Failure(new Error(
+                "actor.telegram_code_expired",
+                "The Telegram link code is missing or expired; ask your agent for a new one."));
+        TelegramChatId = chatId;
+        TelegramLinkedAt = now;
+        TelegramLinkCodeHash = null;
+        TelegramLinkCodeExpiresAt = null;
+        return Result.Success();
+    }
+
+    public void UnlinkTelegram()
+    {
+        TelegramChatId = null;
+        TelegramLinkedAt = null;
+        TelegramLinkCodeHash = null;
+        TelegramLinkCodeExpiresAt = null;
+    }
+
     public IReadOnlyCollection<AgentMandate> Mandates => _mandates.AsReadOnly();
 
     public static Result<Actor> Register(
@@ -151,6 +206,9 @@ public sealed class Actor : AggregateRoot<Guid>
         foreach (var mandate in _mandates.Where(m => m.IsActive))
             mandate.Revoke(now);
         StopSharingLocation();
+        // A suspended actor receives no notices and cannot answer by
+        // button: drop the Telegram link and any pending code.
+        UnlinkTelegram();
         return Result.Success();
     }
 

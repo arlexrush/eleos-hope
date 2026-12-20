@@ -76,6 +76,22 @@ public sealed record CommitmentDeclined(
     Guid ReportedByActorId,
     string PublicArea) : IIntegrationEvent;
 
+/// <summary>
+/// An accepted resource entered the nearby radius of the case (or its
+/// ETA dropped under the threshold): the monitor at the scene is
+/// alerted once per commitment. Carries the estimated minutes and the
+/// public area only — never the provider's exact position.
+/// </summary>
+public sealed record ResourceNearby(
+    Guid EventId,
+    DateTimeOffset OccurredAt,
+    Guid CommitmentId,
+    Guid CaseId,
+    Guid ProviderId,
+    Guid ReportedByActorId,
+    string PublicArea,
+    int EtaMinutes) : IIntegrationEvent;
+
 public sealed record OutcomeRecorded(
     Guid EventId,
     DateTimeOffset OccurredAt,

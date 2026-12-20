@@ -55,11 +55,21 @@ public sealed class AcceptCommitmentHandler(
     IClock clock,
     ICurrentActor current)
 {
-    public async Task<Result<CommitmentResponse>> HandleAsync(
-        AcceptCommitmentCommand command, CancellationToken cancellationToken = default)
+    public Task<Result<CommitmentResponse>> HandleAsync(
+        AcceptCommitmentCommand command, CancellationToken cancellationToken = default) =>
+        HandleForActorAsync(command, current, cancellationToken);
+
+    /// <summary>
+    /// Same accept logic for a responder authenticated outside the agent
+    /// mandate (Telegram Acepto button: the linked chat is the person's
+    /// own explicit yes). Rules are never duplicated per channel.
+    /// </summary>
+    public async Task<Result<CommitmentResponse>> HandleForActorAsync(
+        AcceptCommitmentCommand command, ICurrentActor responder,
+        CancellationToken cancellationToken = default)
     {
         var loaded = await CommitmentResponder.LoadForResponderAsync(
-            command.CommitmentId, commitments, providers, current, cancellationToken);
+            command.CommitmentId, commitments, providers, responder, cancellationToken);
         if (loaded.IsFailure)
             return Result.Failure<CommitmentResponse>(loaded.Error);
 
@@ -103,11 +113,17 @@ public sealed class DeclineInvitationHandler(
     IClock clock,
     ICurrentActor current)
 {
-    public async Task<Result<CommitmentResponse>> HandleAsync(
-        DeclineInvitationCommand command, CancellationToken cancellationToken = default)
+    public Task<Result<CommitmentResponse>> HandleAsync(
+        DeclineInvitationCommand command, CancellationToken cancellationToken = default) =>
+        HandleForActorAsync(command, current, cancellationToken);
+
+    /// <summary>Same decline logic for the Telegram No puedo button.</summary>
+    public async Task<Result<CommitmentResponse>> HandleForActorAsync(
+        DeclineInvitationCommand command, ICurrentActor responder,
+        CancellationToken cancellationToken = default)
     {
         var loaded = await CommitmentResponder.LoadForResponderAsync(
-            command.CommitmentId, commitments, providers, current, cancellationToken);
+            command.CommitmentId, commitments, providers, responder, cancellationToken);
         if (loaded.IsFailure)
             return Result.Failure<CommitmentResponse>(loaded.Error);
 

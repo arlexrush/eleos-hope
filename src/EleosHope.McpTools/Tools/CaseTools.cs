@@ -11,6 +11,7 @@ public sealed class CaseTools(
     CreateCaseHandler createCase,
     AddObservationHandler addObservation,
     GetCaseStatusHandler getCaseStatus,
+    TrackCaseResourcesHandler trackCaseResources,
     RecordOutcomeHandler recordOutcome)
 {
     [McpServerTool(Name = "create_case"), Description(
@@ -77,6 +78,23 @@ public sealed class CaseTools(
         [Description("Case id.")] Guid caseId,
         CancellationToken cancellationToken = default) =>
         ToolSupport.Ok(await getCaseStatus.HandleAsync(new GetCaseStatusQuery(caseId), cancellationToken));
+
+    [McpServerTool(Name = "track_case_resources"), Description(
+        "Track the committed resources travelling to a case you reported (or any case " +
+        "if you coordinate): per proposed/accepted commitment, the resource, provider, " +
+        "status, current distance to the case and estimated arrival in minutes, from " +
+        "the provider's consented live on-duty position (positionSource Live, with its " +
+        "timestamp) or the offer's located node (Node). Unknown position means unknown " +
+        "ETA: say so, never invent an arrival time. ETA is an estimate: relay it as " +
+        "'llega en unos X min'. Exact provider position is included only while the " +
+        "commitment is active and only for the reporting monitor/coordinator; use it " +
+        "to show your person where help is coming from (map/route) and never share it " +
+        "beyond them.")]
+    public async Task<string> TrackCaseResources(
+        [Description("Case id.")] Guid caseId,
+        CancellationToken cancellationToken = default) =>
+        ToolSupport.Ok(await trackCaseResources.HandleAsync(
+            new TrackCaseResourcesQuery(caseId), cancellationToken));
 
     [McpServerTool(Name = "record_outcome"), Description(
         "Close a case with its outcome, or with a closure reason when there is no outcome. " +

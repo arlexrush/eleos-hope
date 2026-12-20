@@ -28,6 +28,8 @@ builder.Services.Configure<WorkerOptions>(builder.Configuration.GetSection("Work
 // Email notifications (slice 2): every value comes from the .env file
 // (Email__* environment variables mapped in compose / scripts).
 builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection("Email"));
+// Telegram notifications: same .env pattern (Telegram__* variables).
+builder.Services.Configure<TelegramOptions>(builder.Configuration.GetSection("Telegram"));
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(postgres);
 // AddApplication registers slices that require an ICurrentActor; the Worker

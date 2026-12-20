@@ -97,6 +97,9 @@ public sealed class OnboardingPromptTests
         Assert.Contains("create_case", spec);
         Assert.Contains("112", spec);
         Assert.Contains("solicita siempre al monitor compartir su geolocalización", spec);
+        Assert.Contains("track_case_resources", spec);
+        Assert.Contains("Ayuda en camino", spec);
+        Assert.Contains("Llega en unos X min", spec);
         // Every button maps to a real endpoint or URL (Arlex, 2026-12-16).
         Assert.Contains("Mapa obligatorio: acción humana → endpoint o URL", spec);
         Assert.Contains("Endpoints de máquina: nunca interfaz humana", spec);
@@ -149,7 +152,7 @@ public sealed class OnboardingPromptTests
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
 
-        Assert.Equal("1.13", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("1.15", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("consola de referencia es la construida por Gemini", spec);
         Assert.Contains("no", spec);
         Assert.Contains("inventar otra", spec);

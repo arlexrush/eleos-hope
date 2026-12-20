@@ -24,6 +24,9 @@ if (string.IsNullOrWhiteSpace(authSettings.Issuer) || string.IsNullOrWhiteSpace(
         "Auth:Issuer and Auth:Resource are not configured. Set AUTH_ISSUER and " +
         "AUTH_RESOURCE in the environment file (.env.dev / .env.prod).");
 builder.Services.Configure<AuthSettings>(builder.Configuration.GetSection("Auth"));
+// Telegram notifications: values from the .env-fed "Telegram" section;
+// disabled/unconfigured leaves the webhook unmapped in effect (404).
+builder.Services.Configure<TelegramOptions>(builder.Configuration.GetSection("Telegram"));
 
 var connectionString = builder.Configuration.GetConnectionString("EleosHope")
     ?? throw new InvalidOperationException(
@@ -264,6 +267,7 @@ app.MapAccountEndpoints();
 app.MapOnboardingEndpoints();
 app.MapAuthorizationEndpoints();
 app.MapClientRegistrationEndpoints();
+app.MapTelegramEndpoints();
 
 // MCP over stateless Streamable HTTP, bearer token only (no cookies).
 app.MapMcp("/mcp").RequireAuthorization(new AuthorizeAttribute

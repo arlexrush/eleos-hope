@@ -63,7 +63,9 @@ public sealed class PresenceTests
         var actors = new FakeActorRepository();
         actors.Store[actor.Id] = actor;
         var handler = new UpdateMyLocationHandler(
-            actors, new FakeUnitOfWork(), new FakeClock(Now),
+            actors, new FakeProviderRepository(), new FakeCommitmentRepository(),
+            new FakeCareCaseRepository(), new FakeUnitOfWork(), new FakeEventPublisher(),
+            new FakeClock(Now),
             new FakeCurrentActor(actor.Id, ActorRole.Volunteer, Scopes.CasesReport));
 
         var refused = await handler.HandleAsync(

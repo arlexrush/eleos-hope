@@ -64,6 +64,14 @@ public sealed class CommitmentRepository(EleosHopeDbContext db) : ICommitmentRep
             .OrderBy(c => c.ExpiresAt)
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<Commitment>> ListAcceptedByProviderIdAsync(
+        Guid providerId, CancellationToken cancellationToken = default) =>
+        await db.Commitments
+            .Include(c => c.Legs)
+            .Where(c => c.ProviderId == providerId && c.Status == CommitmentStatus.Accepted)
+            .OrderBy(c => c.ExpiresAt)
+            .ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyList<Commitment>> ListExpiredProposedAsync(
         DateTimeOffset now, int limit, CancellationToken cancellationToken = default) =>
         await db.Commitments
@@ -125,6 +133,18 @@ public sealed class ActorRepository(EleosHopeDbContext db) : IActorRepository
                 && a.DutyLocationExpiresAt > now)
             .OrderByDescending(a => a.DutyLocationUpdatedAt)
             .ToListAsync(cancellationToken);
+
+    public Task<Actor?> GetByTelegramLinkCodeHashAsync(
+        string codeHash, CancellationToken cancellationToken = default) =>
+        db.Actors
+            .Include(a => a.Mandates)
+            .FirstOrDefaultAsync(a => a.TelegramLinkCodeHash == codeHash, cancellationToken);
+
+    public Task<Actor?> GetByTelegramChatIdAsync(
+        long chatId, CancellationToken cancellationToken = default) =>
+        db.Actors
+            .Include(a => a.Mandates)
+            .FirstOrDefaultAsync(a => a.TelegramChatId == chatId, cancellationToken);
 
     public async Task AddAsync(Actor actor, CancellationToken cancellationToken = default) =>
         await db.Actors.AddAsync(actor, cancellationToken);

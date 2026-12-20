@@ -34,6 +34,14 @@ public sealed class ActorConfiguration : IEntityTypeConfiguration<Actor>
         builder.Property(a => a.DutyLocationUpdatedAt);
         builder.Property(a => a.DutyLocationExpiresAt);
         builder.HasIndex(a => a.DutyLocationExpiresAt);
+        // Telegram channel: linked chat id + one-time link code hash.
+        builder.Property(a => a.TelegramChatId);
+        builder.HasIndex(a => a.TelegramChatId).IsUnique()
+            .HasFilter("\"TelegramChatId\" IS NOT NULL");
+        builder.Property(a => a.TelegramLinkedAt);
+        builder.Property(a => a.TelegramLinkCodeHash).HasMaxLength(128);
+        builder.HasIndex(a => a.TelegramLinkCodeHash);
+        builder.Property(a => a.TelegramLinkCodeExpiresAt);
 
         builder.HasMany(a => a.Mandates).WithOne()
             .HasForeignKey("ActorId").OnDelete(DeleteBehavior.Cascade);

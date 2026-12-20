@@ -26,6 +26,9 @@ public interface ICommitmentRepository
     Task AddAsync(Commitment commitment, CancellationToken cancellationToken = default);
     /// <summary>All commitments mobilised for a case, legs included (logistics confirmation).</summary>
     Task<IReadOnlyList<Commitment>> ListByCaseIdAsync(Guid caseId, CancellationToken cancellationToken = default);
+    /// <summary>Accepted commitments of one provider (route tracking / nearby alert).</summary>
+    Task<IReadOnlyList<Commitment>> ListAcceptedByProviderIdAsync(
+        Guid providerId, CancellationToken cancellationToken = default);
     /// <summary>Proposed commitments whose deadline passed before <paramref name="now"/> (deadline watcher).</summary>
     Task<IReadOnlyList<Commitment>> ListExpiredProposedAsync(
         DateTimeOffset now, int limit, CancellationToken cancellationToken = default);
@@ -49,5 +52,9 @@ public interface IActorRepository
     Task<IReadOnlyList<Actor>> ListRecentActorsAsync(int take = 50, CancellationToken cancellationToken = default);
     /// <summary>Actors currently sharing an unexpired on-duty location. Coordinator-only data.</summary>
     Task<IReadOnlyList<Actor>> ListOnDutyAsync(DateTimeOffset now, CancellationToken cancellationToken = default);
+    /// <summary>Actor holding this Telegram link-code hash, if any.</summary>
+    Task<Actor?> GetByTelegramLinkCodeHashAsync(string codeHash, CancellationToken cancellationToken = default);
+    /// <summary>Actor who linked this Telegram chat, if any.</summary>
+    Task<Actor?> GetByTelegramChatIdAsync(long chatId, CancellationToken cancellationToken = default);
     Task AddAsync(Actor actor, CancellationToken cancellationToken = default);
 }

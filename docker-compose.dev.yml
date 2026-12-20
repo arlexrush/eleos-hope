@@ -97,6 +97,13 @@ services:
       # recreate the api; it holds keys only, never application data.
       DataProtection__KeysPath: ${DATA_PROTECTION_KEYS_PATH:-/home/app/.aspnet/DataProtection-Keys}
       Cors__AllowedOriginsCsv: ${API_CORS_ORIGINS:-http://localhost:6274,http://127.0.0.1:6274}
+      # Telegram notifications: webhook + link handler read these;
+      # token/secret only in the real .env.dev (docs/telegram-notificaciones.md).
+      Telegram__Enabled: ${TELEGRAM_ENABLED:-false}
+      Telegram__BotToken: ${TELEGRAM_BOT_TOKEN:-}
+      Telegram__BotUsername: ${TELEGRAM_BOT_USERNAME:-}
+      Telegram__WebhookSecret: ${TELEGRAM_WEBHOOK_SECRET:-}
+      Telegram__PublicBaseUrl: ${TELEGRAM_PUBLIC_BASE_URL:-${EMAIL_PUBLIC_BASE_URL:-}}
     # No published port: only the Gateway reaches the Api.
     volumes:
       - api-data-protection-keys:/home/app/.aspnet/DataProtection-Keys
@@ -159,6 +166,13 @@ services:
       Email__OAuthUsername: ${EMAIL_OAUTH_USERNAME:-}
       Email__OAuthCachePath: ${EMAIL_OAUTH_CACHE_PATH:-/home/app/.eleos/mail-oauth/mail.cache}
       Email__OAuthCacheKey: ${EMAIL_OAUTH_CACHE_KEY:-}
+      # Telegram notifications (slice 3): same .env pattern; disabled or
+      # unlinked actor breaks nothing (inbox/email keep working).
+      Telegram__Enabled: ${TELEGRAM_ENABLED:-false}
+      Telegram__BotToken: ${TELEGRAM_BOT_TOKEN:-}
+      Telegram__BotUsername: ${TELEGRAM_BOT_USERNAME:-}
+      Telegram__WebhookSecret: ${TELEGRAM_WEBHOOK_SECRET:-}
+      Telegram__PublicBaseUrl: ${TELEGRAM_PUBLIC_BASE_URL:-${EMAIL_PUBLIC_BASE_URL:-}}
     volumes:
       - mail-oauth-cache:/home/app/.eleos/mail-oauth
     depends_on:
@@ -192,6 +206,7 @@ services:
       Gateway__SituationRoomPath: "${GATEWAY_ROUTE_SITUATION_ROOM_PATH:-/sala/{**catch-all}}"
       Gateway__ConnectPath: "${GATEWAY_ROUTE_CONNECT_PATH:-/connect/{**catch-all}}"
       Gateway__AccountPath: "${GATEWAY_ROUTE_ACCOUNT_PATH:-/account/{**catch-all}}"
+      Gateway__TelegramPath: "${GATEWAY_ROUTE_TELEGRAM_PATH:-/telegram/{**catch-all}}"
       Gateway__RateLimitPermitLimit: ${GATEWAY_RATE_LIMIT_PERMIT_LIMIT:-120}
       Gateway__RateLimitWindowSeconds: ${GATEWAY_RATE_LIMIT_WINDOW_SECONDS:-60}
       Gateway__ClusterActivityTimeoutSeconds: ${GATEWAY_CLUSTER_ACTIVITY_TIMEOUT_SECONDS:-300}

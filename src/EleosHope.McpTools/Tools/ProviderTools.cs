@@ -20,7 +20,10 @@ public sealed class ProviderTools(
 {
     [McpServerTool(Name = "publish_capacity"), Description(
         "Publish available capacity (beds, showers, food, blankets...) for your provider " +
-        "profile, with an availability window and an expiry. Stale capacity is deprioritised, " +
+        "profile, with an availability window and an expiry. Every offer must be located " +
+        "on the map to be manageable and trackable: always ask your person for the " +
+        "address and coordinates where the resource or service can be disposed of. " +
+        "Stale capacity is deprioritised, " +
         "so republish or confirm regularly.")]
     public async Task<string> PublishCapacity(
         [Description("Your provider id.")] Guid providerId,

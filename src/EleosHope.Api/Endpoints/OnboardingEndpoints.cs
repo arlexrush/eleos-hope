@@ -52,7 +52,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "1.13";
+    public const string ConsoleSpecVersion = "1.15";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -192,6 +192,16 @@ public static class OnboardingEndpoints
             - Si aún no hay compromiso confirmado, dilo tal cual
               («reporte recibido, ayuda en gestión»); nunca prometas
               recursos que Eleos no haya confirmado.
+            - **Seguimiento en ruta (norma, Arlex 2026-12-20)**: con
+              compromisos propuestos o aceptados, consulta
+              `track_case_resources` y muestra al monitor en el sitio
+              por dónde viene cada recurso: mapa o tarjeta con
+              distancia y «llega en unos X min» (estimación, dilo
+              así). Si la posición es desconocida, dilo tal cual y
+              nunca inventes una hora de llegada. La posición exacta
+              del proveedor solo se muestra al monitor que reportó y
+              mientras el compromiso está activo; nunca la compartas
+              con nadie más ni la publiques.
             - Las páginas web de Eleos solo sirven para registro,
               login y consentimiento; tras entrar, la raíz muestra
               «Ya estás dentro» y la persona vuelve a ti.
@@ -207,12 +217,23 @@ public static class OnboardingEndpoints
               plazo— y pregunta si acepta o rechaza; con su respuesta
               llama `accept_commitment` o `decline_invitation` con el
               `commitmentId` del aviso. Nunca aceptes sin su sí.
+            - Si hay un aviso de **ayuda cercana** («Ayuda en camino»),
+              cuéntaselo enseguida: el recurso está cerca y llega en
+              unos X min (estimación).
             - Si hay una **confirmación o un rechazo** de su reporte,
               cuéntaselo tal cual: qué ayuda viene, quién y cuándo, o
               que se buscará otro proveedor. Sin inventar nada.
             - Tras presentar cada aviso, márcalo leído con
               `mark_notifications_read`. Si no hay avisos, no digas
               nada: el silencio también es norma aquí.
+            - **Telegram (opcional, Arlex 2026-12-20)**: ofrece a la
+              persona vincular su Telegram para recibir los avisos
+              también allí, con botones Acepto/No puedo. Llama
+              `link_telegram` y dale el enlace de un solo uso para que
+              lo abra y pulse Start; su respuesta con el botón es su
+              propio sí/no, nunca lo pulses tú ni lo des por hecho. Si
+              Telegram no está activado, dilo tal cual: bandeja y
+              correo siguen funcionando.
 
             ## Silencio mientras construyes (norma, Arlex 2026-12-17)
             Todo el texto con el que los agentes narran lo que están
@@ -541,6 +562,7 @@ public static class OnboardingEndpoints
             - «Unirme y cuidar» · «Ya eres parte. A cuidar.»
             - «Sin conexión con Eleos: esto es un borrador local.»
             - «Reporte recibido, ayuda en gestión.»
+            - «Ayuda en camino.» · «Llega en unos X min.»
             - «Tu ubicación solo la ve Eleos_Coordinador, y solo de servicio.»
             - «¿Compartes tu ubicación para posicionar la incidencia y organizar la ayuda cercana?»
             - «Estoy de servicio» · «Pausar mi ubicación»
@@ -657,6 +679,7 @@ public static class OnboardingEndpoints
             | Reportar caso | MCP POST {{resource}} · herramienta `create_case` |
             | Añadir observación a un caso | MCP POST {{resource}} · herramienta `add_observation` |
             | Ver estado de mi caso | MCP POST {{resource}} · herramienta `get_case_status` |
+            | Ver por dónde viene la ayuda | MCP POST {{resource}} · herramienta `track_case_resources` (distancia y ETA estimada; posición exacta del proveedor solo para el monitor que reportó, con compromiso activo) |
             | Registrar resultado / cerrar caso | MCP POST {{resource}} · herramienta `record_outcome` |
             | Publicar mis recursos | MCP POST {{resource}} · herramienta `publish_capacity` |
             | Publicar mi transporte | MCP POST {{resource}} · herramienta `publish_transport` |
@@ -664,6 +687,7 @@ public static class OnboardingEndpoints
             | Ver resumen de la situación (agregado) | MCP POST {{resource}} · herramienta `public_situation_summary` |
             | Revisar mis avisos | MCP POST {{resource}} · herramienta `list_my_notifications` |
             | Marcar avisos leídos | MCP POST {{resource}} · herramienta `mark_notifications_read` |
+            | Vincular mi Telegram | MCP POST {{resource}} · herramienta `link_telegram` (enlace de un solo uso; la persona lo abre y pulsa Start) |
             | Aceptar un compromiso | MCP POST {{resource}} · herramienta `accept_commitment` |
             | Rechazar una invitación | MCP POST {{resource}} · herramienta `decline_invitation` |
             | Reservar recurso (solo Eleos_Coordinador) | MCP POST {{resource}} · herramienta `reserve_resource` |

@@ -110,6 +110,23 @@ public static class IntegrationEventHandler
                     null, null, clock.UtcNow, null),
                     cancellationToken));
 
+    /// <summary>Nearby alert for the monitor waiting at the scene, once per commitment.</summary>
+    public static Task HandleAsync(
+        ResourceNearby message, IInboxStore inbox, INotificationChannel notifications,
+        IClock clock, IOptions<WorkerOptions> options,
+        ILogger<ResourceNearby> logger, CancellationToken cancellationToken) =>
+        OnceAsync(inbox, message, clock, Lease(options), logger, cancellationToken, () =>
+            message.ReportedByActorId == Guid.Empty
+                ? Task.CompletedTask
+                : notifications.NotifyAsync(ActorNotification.Create(
+                    message.ReportedByActorId, NotificationKind.ResourceNearby, message.EventId,
+                    message.CaseId, message.CommitmentId, message.PublicArea,
+                    $"Ayuda en camino: un recurso comprometido para tu reporte en " +
+                    $"{message.PublicArea} está cerca. Llega en unos {message.EtaMinutes} min " +
+                    "(estimación).",
+                    null, null, clock.UtcNow, null),
+                    cancellationToken));
+
     public static Task HandleAsync(
         CommitmentExpired message, IInboxStore inbox, INotificationChannel notifications,
         IClock clock, IOptions<WorkerOptions> options,

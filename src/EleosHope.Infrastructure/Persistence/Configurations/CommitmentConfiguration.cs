@@ -24,6 +24,7 @@ public sealed class CommitmentConfiguration : IEntityTypeConfiguration<Commitmen
         builder.HasIndex(c => c.OfferId);
         builder.Property(c => c.Status).HasConversion<string>().HasMaxLength(32).IsRequired();
         builder.Property(c => c.ExpiresAt).IsRequired();
+        builder.Property(c => c.NearbyAlertSentAt);
 
         builder.HasMany(c => c.Legs).WithOne()
             .HasForeignKey("CommitmentId").OnDelete(DeleteBehavior.Cascade);

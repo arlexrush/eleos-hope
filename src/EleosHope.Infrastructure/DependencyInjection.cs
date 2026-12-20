@@ -3,6 +3,7 @@ using EleosHope.Infrastructure.Email;
 using EleosHope.Infrastructure.Messaging;
 using EleosHope.Infrastructure.Persistence;
 using EleosHope.Infrastructure.Persistence.Auth;
+using EleosHope.Infrastructure.Telegram;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
@@ -48,6 +49,11 @@ public static class DependencyInjection
         services.AddScoped<INotificationInbox, EfNotificationInbox>();
         services.AddSingleton<OAuthMailSession>();
         services.AddScoped<INotificationEmailSender, SmtpNotificationEmailSender>();
+        // Telegram channel: typed HttpClient for the Bot API; hosts bind
+        // TelegramOptions from the .env-fed "Telegram" section.
+        services.AddHttpClient<ITelegramBotClient, TelegramBotClient>(
+            client => client.Timeout = TimeSpan.FromSeconds(30));
+        services.AddScoped<INotificationTelegramSender, TelegramNotificationSender>();
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
         services.AddScoped<IEventPublisher, OutboxEventPublisher>();
         services.AddScoped<IInboxStore, EfInboxStore>();

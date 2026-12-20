@@ -62,7 +62,8 @@ public sealed class VolunteerDoubleAttributeTests
             new FakeClock(Now), current);
         var published = await publish.HandleAsync(new PublishCapacityCommand(
             provider.Id, null, ResourceType.Food, 5,
-            Now.AddHours(-1), Now.AddHours(6), Now.AddHours(6)));
+            Now.AddHours(-1), Now.AddHours(6), Now.AddHours(6),
+            Address: "Benimàmet", Latitude: 39.47, Longitude: -0.39));
         Assert.True(published.IsSuccess);
 
         var create = new CreateCaseHandler(
@@ -125,7 +126,7 @@ public sealed class VolunteerDoubleAttributeTests
     [Fact]
     public void ConsoleSpec_V112_CarriesDoubleAttributeAndEleosCoordinador()
     {
-        Assert.Equal("1.13", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("1.15", OnboardingEndpoints.ConsoleSpecVersion);
         var spec = OnboardingEndpoints.BuildConsoleSpec(
             "https://mcp.eleoshope.org/mcp", "https://auth.eleoshope.org/");
         Assert.Contains("los dos atributos por defecto: monitor y", spec);

@@ -13,7 +13,8 @@ namespace EleosHope.McpTools.Tools;
 [McpServerToolType]
 public sealed class NotificationTools(
     ListMyNotificationsHandler listMyNotifications,
-    MarkNotificationsReadHandler markNotificationsRead)
+    MarkNotificationsReadHandler markNotificationsRead,
+    LinkTelegramHandler linkTelegram)
 {
     [McpServerTool(Name = "list_my_notifications"), Description(
         "List your pending Eleos notices, newest first: commitment proposals " +
@@ -40,4 +41,14 @@ public sealed class NotificationTools(
             new MarkNotificationsReadCommand(notificationIds), cancellationToken);
         return ToolSupport.Ok(result, new { markedRead = result.IsSuccess ? result.Value : 0 });
     }
+
+    [McpServerTool(Name = "link_telegram"), Description(
+        "Link your person's Telegram chat so Eleos notices also arrive " +
+        "there, with Acepto/No puedo buttons on commitment proposals. " +
+        "Returns a one-time https://t.me link (valid 30 minutes): give " +
+        "it to your person to open and press Start. The button answer " +
+        "in Telegram is their own explicit yes/no. If Telegram is not " +
+        "enabled yet, say so plainly; inbox and email keep working.")]
+    public async Task<string> LinkTelegram(CancellationToken cancellationToken = default) =>
+        ToolSupport.Ok(await linkTelegram.HandleAsync(cancellationToken));
 }

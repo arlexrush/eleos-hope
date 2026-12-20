@@ -15,6 +15,7 @@ public static class DependencyInjection
         services.AddScoped<CreateCaseHandler>();
         services.AddScoped<AddObservationHandler>();
         services.AddScoped<GetCaseStatusHandler>();
+        services.AddScoped<TrackCaseResourcesHandler>();
         services.AddScoped<RecordOutcomeHandler>();
         services.AddScoped<PublishCapacityHandler>();
         services.AddScoped<PublishTransportHandler>();
@@ -25,6 +26,8 @@ public static class DependencyInjection
         services.AddScoped<ExpireCommitmentsHandler>();
         services.AddScoped<ListMyNotificationsHandler>();
         services.AddScoped<MarkNotificationsReadHandler>();
+        services.AddScoped<LinkTelegramHandler>();
+        services.AddScoped<HandleTelegramUpdateHandler>();
         services.AddScoped<UpdateMyLocationHandler>();
         services.AddScoped<StopSharingLocationHandler>();
         services.AddScoped<ListOnDutyLocationsHandler>();

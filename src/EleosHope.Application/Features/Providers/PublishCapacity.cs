@@ -17,9 +17,11 @@ public sealed record PublishCapacityCommand(
     DateTimeOffset AvailableFrom,
     DateTimeOffset AvailableUntil,
     DateTimeOffset ExpiresAt,
-    // Offer location (Arlex, 2026-12-20): textual address + point so
-    // logistics can compute distance to the case. Optional but asked
-    // for; when given without a NodeId, a provider node is created.
+    // Offer location (Arlex, 2026-12-20): every offer must be
+    // manageable and trackable on the map — textual address + point
+    // so logistics can dispose of the resource and compute distance
+    // to the case. Required: either an existing located node or
+    // latitude/longitude here (a provider node is then created).
     string? Address = null,
     double? Latitude = null,
     double? Longitude = null,
@@ -67,6 +69,14 @@ public sealed class PublishCapacityHandler(
             return Result.Failure<PublishCapacityResponse>(window.Error);
 
         var nodeId = command.NodeId;
+        if (nodeId is { } existingNodeId
+            && provider.Nodes.All(n => n.Id != existingNodeId))
+            return Result.Failure<PublishCapacityResponse>(
+                ApplicationErrors.Validation("The located node does not belong to this provider."));
+        if (nodeId is null && (command.Latitude is null || command.Longitude is null))
+            return Result.Failure<PublishCapacityResponse>(
+                ApplicationErrors.Validation(
+                    "Every offer must be located on the map: give its address and coordinates, or a located node."));
         if (nodeId is null && command.Latitude is { } lat && command.Longitude is { } lon)
         {
             var center = GeoPoint.Create(lat, lon);
