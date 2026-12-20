@@ -52,7 +52,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "1.17";
+    public const string ConsoleSpecVersion = "1.18";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -361,6 +361,120 @@ public static class OnboardingEndpoints
               ni casos. Un borrador local debe etiquetarse como borrador.
 
 
+            ## Paridad entre agentes (norma verificable, Arlex 2026-12-20)
+            La misma experiencia en todo agente —Muse, ChatGPT,
+            Claude, Gemini o cualquier otro—: **mismas
+            funcionalidades, mismas características de experiencia de
+            usuario y misma UI**, sin diferencias grandes entre una
+            consola y otra. Lo de esta sección no son sugerencias:
+            son requisitos normativos con criterio de aceptación. Si
+            tu plataforma no permite un requisito tal cual, aplica el
+            equivalente más cercano que conserve el comportamiento
+            visible para la persona y verifícalo igual.
+
+            ### Actualización silenciosa del estado (norma)
+            - **El cambio de estado nunca reinicia la página ni
+              mueve la interfaz.** Solo cambian los elementos cuyo
+              estado cambió; el resto de la consola no se repinta,
+              no salta y no vuelve a la cabecera.
+            - **La posición de lectura se conserva siempre**:
+              también tras un reinicio de la vista o una
+              actualización de datos. Si la persona está abajo, en
+              el pie, sigue en el pie; si el contenido de arriba
+              cambia de altura, la vista se recoloca en el mismo
+              bloque que estaba leyendo. Ojo: quien se desplaza
+              puede ser el contenedor interno de tu artefacto y no
+              la ventana; guarda la posición de forma continua y
+              persistente (no solo en memoria), porque un reinicio
+              de la vista la perdería.
+            - **Se conserva el contexto de uso**: tarjeta
+              desplegada, formularios abiertos y texto a medias
+              sobreviven a cualquier actualización de estado.
+            - **Sin animaciones de entrada repetidas**: las
+              animaciones de entrada corren una vez, al construir;
+              una actualización de estado no las repite ni hace
+              visible el refresco.
+            - Si una revisión periódica falla, conserva lo último
+              conocido y dilo en su tarjeta; nunca sustituyas la
+              página entera por un error ni reinicies formularios.
+            - Aceptación: baja hasta el pie, provoca una
+              actualización de estado y un reinicio de la vista; la
+              posición, la tarjeta desplegada y el texto a medias
+              son los mismos antes y después.
+
+            ### Botones nunca muertos y estados que caducan (norma)
+            - **Ningún botón queda muerto.** Si una consulta ya está
+              en marcha, el toque explica en el acto junto al botón
+              («Ya estoy consultando a Eleos por esta incidencia…»)
+              en vez de no hacer nada; un botón deshabilitado sin
+              explicación está prohibido.
+            - **Ningún estado «confirmando» eterno**: toda espera
+              tiene caducidad. Si Eleos no confirma en unos
+              minutos, la tarjeta lo dice con el motivo («Eleos no
+              respondió») y ofrece reintento; nunca un «Consultando…»
+              sin salida.
+            - La tarjeta dice desde cuándo se pidió y que se
+              actualiza sola mientras se mira.
+            - Aceptación: toca el botón durante una consulta y ves
+              la explicación al instante; deja una consulta sin
+              respuesta y la tarjeta caduca con motivo y reintento.
+
+            ### Tarjetas tocables y panel de seguimiento (norma)
+            - **Toda tarjeta de incidencia es tocable y despliega su
+              panel** (mapa de seguimiento), consultando a Eleos al
+              abrirla; la más reciente puede venir desplegada y se
+              auto-consulta si su última foto es vieja. Una tarjeta
+              que al tocarla no lleva a ningún lado está prohibida.
+            - **Sin posiciones, el panel se ve igualmente** con el
+              motivo y qué aparecerá («Eleos no respondió»,
+              «ayuda en gestión»), **sin pines inventados**; la
+              reserva del mapa nunca promete una lista vacía y trae
+              reintento de carga.
+            - **Mapa de seguimiento**: recursos comprometidos en
+              movimiento hacia la incidencia, con distancia y
+              «llega en unos X min» como estimación declarada,
+              refrescándose en silencio mientras el apartado está
+              abierto. Posición desconocida se dice tal cual;
+              conteo separado de aceptados y propuestos.
+            - **Pin de la incidencia**: si el caso se reportó sin
+              GPS, la tarjeta ofrece «Estoy en el sitio · poner el
+              pin con mi GPS» con confirmación de que la persona
+              está junto a la incidencia; compartir la ubicación en
+              servicio no pone ese pin retroactivamente, y la
+              consola lo explica.
+            - **Ubicación en servicio con estado claro**: si no
+              quedó compartida, la tarjeta lo dice («No quedó
+              compartida») con el motivo y botón de reintento;
+              nunca un estado ambiguo ni confirmación simulada.
+            - Aceptación: toca cada tarjeta y se despliega su panel
+              consultando al abrir; sin datos se ve el motivo sin
+              pines; con recursos ubicados se ven pines, distancia
+              y ETA estimado.
+
+            ### Checklist de paridad entre agentes (verificar en silencio)
+            Antes de entregar, además de la checklist visual:
+            - [ ] Mismas funcionalidades: conexión, registro/login,
+                  ambas acciones, avisos, ubicación, Telegram,
+                  seguimiento en mapa y sala de administrador
+                  según rol, con los mismos botones ligados a los
+                  mismos endpoints reales.
+            - [ ] Misma UX: actualización silenciosa, posición de
+                  lectura conservada tras actualización y reinicio,
+                  contexto (tarjeta, formularios, texto) intacto,
+                  sin animaciones de entrada repetidas.
+            - [ ] Botones nunca muertos; estados «confirmando» con
+                  caducidad, motivo y reintento.
+            - [ ] Tarjetas tocables que despliegan su panel y
+                  consultan al abrir; sin posiciones, motivo sin
+                  pines inventados.
+            - [ ] Misma UI: tokens, orden de secciones, microcopy y
+                  estados humanos exactos de esta especificación.
+            - [ ] Cada criterio de aceptación de esta sección
+                  comprobado en tu plataforma antes de entregar.
+            Si algo no cumple, corrígelo antes de entregar; no lo
+            expliques a la persona ni lo dejes como diferencia
+            «propia de este agente».
+
             ## Diseño (norma obligatoria)
             Sistema de diseño **cerrado y verificable** (Arlex,
             2026-12-19): le gusta el diseño actual de la consola y
@@ -568,6 +682,10 @@ public static class OnboardingEndpoints
             - «Tu ubicación solo la ve Eleos_Coordinador, y solo de servicio.»
             - «¿Compartes tu ubicación para posicionar la incidencia y organizar la ayuda cercana?»
             - «Estoy de servicio» · «Pausar mi ubicación»
+            - «Ya estoy consultando a Eleos por esta incidencia…»
+            - «Eleos no respondió.» · «No quedó compartida.»
+            - «Estoy en el sitio · poner el pin con mi GPS»
+            - «Toca para ver el mapa…» · «Por dónde viene la ayuda»
             - «Pega el mensaje en tu agente y envíalo.»
             - «Gracias por cuidar.»
             - Emergencia: «Si hay peligro inmediato, llama al 112.»
@@ -585,8 +703,11 @@ public static class OnboardingEndpoints
             Animaciones suaves y con propósito, nunca decorar por
             decorar ni distraer de la acción principal.
             - Curva única `cubic-bezier(.22,1,.36,1)`; entradas de
-              tarjeta 320ms (subida 8px + opacidad, escalonadas 60ms);
-              respuesta táctil 160ms; cambio de estado 240ms.
+              tarjeta 320ms (subida 8px + opacidad, escalonadas 60ms)
+              **solo al construir, nunca repetidas en cada
+              actualización de estado** (actualización silenciosa,
+              ver paridad entre agentes); respuesta táctil 160ms;
+              cambio de estado 240ms.
             - Flujo escanea → agente → cuida se ilumina en secuencia,
               un paso cada 900ms, con el corazón latiendo suave
               (escala 1→1.08, ciclo 2.4s) y el sol respirando (ciclo
@@ -645,6 +766,10 @@ public static class OnboardingEndpoints
                   endpoints, cero texto técnico en la interfaz.
             - [ ] Contraste AA en los pares aprobados y objetivos
                   táctiles de 48px o más.
+            - [ ] Paridad entre agentes: actualización silenciosa,
+                  posición conservada, botones nunca muertos,
+                  tarjetas tocables con panel; checklist de paridad
+                  verificada.
             Si algo no cumple, corrígelo antes de entregar; no lo
             expliques a la persona.
 

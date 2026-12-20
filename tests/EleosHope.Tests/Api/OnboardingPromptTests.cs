@@ -145,6 +145,27 @@ public sealed class OnboardingPromptTests
         Assert.Contains("primer mensaje", spec);
         Assert.Contains("una sola frase breve", spec);
         Assert.Contains("errores reales sí se comunican", spec);
+        // Cross-agent parity is normative (Arlex, 2026-12-20): same
+        // functionality, UX and UI in Muse, ChatGPT, Claude, Gemini.
+        Assert.Contains("Paridad entre agentes (norma verificable", spec);
+        Assert.Contains("mismas", spec);
+        Assert.Contains("funcionalidades, mismas características de experiencia de", spec);
+        Assert.Contains("Actualización silenciosa del estado (norma)", spec);
+        Assert.Contains("nunca reinicia la página ni", spec);
+        Assert.Contains("posición de lectura se conserva siempre", spec);
+        Assert.Contains("tarjeta", spec);
+        Assert.Contains("formularios abiertos y texto a medias", spec);
+        Assert.Contains("Sin animaciones de entrada repetidas", spec);
+        Assert.Contains("Botones nunca muertos", spec);
+        Assert.Contains("Ya estoy consultando a Eleos por esta incidencia", spec);
+        Assert.Contains("confirmando» eterno", spec);
+        Assert.Contains("caduca con motivo y reintento", spec);
+        Assert.Contains("Tarjetas tocables y panel de seguimiento (norma)", spec);
+        Assert.Contains("sin pines inventados", spec);
+        Assert.Contains("Estoy en el sitio · poner el", spec);
+        Assert.Contains("No quedó compartida", spec);
+        Assert.Contains("Checklist de paridad entre agentes", spec);
+        Assert.Contains("criterio de aceptación", spec);
     }
 
     [Fact]
@@ -152,7 +173,7 @@ public sealed class OnboardingPromptTests
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
 
-        Assert.Equal("1.17", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("1.18", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("consola de referencia es la construida por Gemini", spec);
         Assert.Contains("no", spec);
         Assert.Contains("inventar otra", spec);
