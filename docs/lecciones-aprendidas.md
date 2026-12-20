@@ -363,3 +363,13 @@ de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.
   fallback y una checklist de aceptación visual verificable en silencio
   antes de entregar. Lo verificable converge; lo adjetivo («bonito»,
   «parecido») diverge.
+
+- **Desvincular la transacción antes de seguir usando Identity
+  (2026-12-19)**: `/account/join` creaba la cuenta dentro de la
+  transacción compartida identidad+dominio y, tras el commit,
+  `SignInAsync` volvía a consultar Identity con ambos DbContext aún
+  enlazados a la transacción ya completada: 500
+  «This NpgsqlTransaction has completed» con la cuenta ya creada.
+  Regla: tras `CommitAsync`, `UseTransactionAsync(null)` en todo
+  contexto enlazado antes de cualquier operación posterior en la
+  misma petición.
