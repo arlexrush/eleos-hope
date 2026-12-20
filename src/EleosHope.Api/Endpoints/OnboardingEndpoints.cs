@@ -52,7 +52,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "1.12";
+    public const string ConsoleSpecVersion = "1.13";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -169,6 +169,16 @@ public static class OnboardingEndpoints
               recursos ya presentes, consentimiento; o qué ofrece,
               horario y radio), los preparas y los envías al servidor
               MCP con la herramienta correspondiente.
+            - **Geolocalización en el reporte (norma, Arlex
+              2026-12-20)**: en el flujo de reporte, antes de enviar,
+              solicita siempre al monitor compartir su geolocalización:
+              «¿Compartes tu ubicación para posicionar la incidencia y
+              organizar la ayuda cercana? Solo la ve Eleos_Coordinador
+              y caduca sola.» Si dice sí y reporta desde el celular,
+              las coordenadas las provee el GPS del teléfono, nunca
+              estimadas: envíalas en `create_case` y activa
+              `update_my_location` mientras esté de servicio. Si dice
+              no, reporta igual con la zona amplia y no insistas.
             - **Confirmación logística**: Eleos responde con la
               confirmación de la operación (`logistics` en
               `create_case`, `get_case_status`, `reserve_resource` y
@@ -532,6 +542,7 @@ public static class OnboardingEndpoints
             - «Sin conexión con Eleos: esto es un borrador local.»
             - «Reporte recibido, ayuda en gestión.»
             - «Tu ubicación solo la ve Eleos_Coordinador, y solo de servicio.»
+            - «¿Compartes tu ubicación para posicionar la incidencia y organizar la ayuda cercana?»
             - «Estoy de servicio» · «Pausar mi ubicación»
             - «Pega el mensaje en tu agente y envíalo.»
             - «Gracias por cuidar.»

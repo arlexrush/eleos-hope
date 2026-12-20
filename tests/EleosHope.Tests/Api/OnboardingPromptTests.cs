@@ -96,6 +96,7 @@ public sealed class OnboardingPromptTests
         Assert.Contains("no simular", spec);
         Assert.Contains("create_case", spec);
         Assert.Contains("112", spec);
+        Assert.Contains("solicita siempre al monitor compartir su geolocalización", spec);
         // Every button maps to a real endpoint or URL (Arlex, 2026-12-16).
         Assert.Contains("Mapa obligatorio: acción humana → endpoint o URL", spec);
         Assert.Contains("Endpoints de máquina: nunca interfaz humana", spec);

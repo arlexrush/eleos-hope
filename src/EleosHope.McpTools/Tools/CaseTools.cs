@@ -18,6 +18,8 @@ public sealed class CaseTools(
         "Geolocate and characterise the situation as well as possible before calling: " +
         "when the report is made from a mobile phone, coordinates come from the " +
         "phone GPS/geolocation service with the monitor consent; never invent them. " +
+        "Always ask the monitor to share their geolocation in the report flow " +
+        "before calling; if they decline, report with the public area only. " +
         "The exact location is only visible to the coordinator and the assigned provider; " +
         "the public area is a neighbourhood-level name. Include resources already at the " +
         "scene (your presence, water, food, phone...) so Eleos only mobilises what is missing. " +
