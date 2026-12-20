@@ -152,7 +152,7 @@ public sealed class OnboardingPromptTests
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
 
-        Assert.Equal("1.16", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("1.17", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("consola de referencia es la construida por Gemini", spec);
         Assert.Contains("no", spec);
         Assert.Contains("inventar otra", spec);
@@ -301,5 +301,16 @@ public sealed class OnboardingPromptTests
         Assert.Contains("Registrarme", header);
         Assert.DoesNotContain("Cerrar sesión", html);
         Assert.DoesNotContain("Ya estás dentro", html);
+        // Situational room is Administrator-only: no public link.
+        Assert.DoesNotContain("href=\"/sala\"", html);
+    }
+
+    [Fact]
+    public void HomePage_Volunteer_HasNoSituationalRoomCard()
+    {
+        var html = HomePage.Build(true, "Vecina", "Volunteer", "token-123");
+
+        Assert.DoesNotContain("href=\"/sala\"", html);
+        Assert.Contains("href=\"/unirse\"", html);
     }
 }

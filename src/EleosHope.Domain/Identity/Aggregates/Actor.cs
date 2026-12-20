@@ -135,6 +135,22 @@ public sealed class Actor : AggregateRoot<Guid>
         TelegramLinkCodeExpiresAt = null;
     }
 
+    // Administrator situational dashboard configuration (Arlex,
+    // 2026-12-20): JSON of cards/order/filters the Administrator set
+    // through their agent in natural language; /sala renders it.
+    // Only meaningful for the Administrator role; null = defaults.
+    public string? SituationalDashboardConfigJson { get; private set; }
+
+    public Result SetSituationalDashboardConfig(string? json)
+    {
+        if (Role != ActorRole.Administrator)
+            return Result.Failure(new Error(
+                "actor.not_administrator",
+                "Only the Administrator configures the situational dashboard."));
+        SituationalDashboardConfigJson = string.IsNullOrWhiteSpace(json) ? null : json.Trim();
+        return Result.Success();
+    }
+
     public IReadOnlyCollection<AgentMandate> Mandates => _mandates.AsReadOnly();
 
     public static Result<Actor> Register(

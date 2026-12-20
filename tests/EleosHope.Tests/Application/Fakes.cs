@@ -19,6 +19,8 @@ internal sealed class FakeCareCaseRepository : ICareCaseRepository
     public Task<IReadOnlyList<CareCase>> ListActiveAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<CareCase>>(
             Store.Values.Where(c => c.Status != CaseStatus.Closed).ToList());
+    public Task<IReadOnlyList<CareCase>> ListAllAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<CareCase>>(Store.Values.ToList());
     public Task AddAsync(CareCase careCase, CancellationToken cancellationToken = default)
     {
         Store[careCase.Id] = careCase;
@@ -61,6 +63,8 @@ internal sealed class FakeCommitmentRepository : ICommitmentRepository
     public Task<IReadOnlyList<Commitment>> ListActiveAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<Commitment>>(Store.Values
             .Where(c => c.Status is CommitmentStatus.Proposed or CommitmentStatus.Accepted).ToList());
+    public Task<IReadOnlyList<Commitment>> ListAllAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<Commitment>>(Store.Values.ToList());
     public Task<IReadOnlyList<Commitment>> ListAcceptedByProviderIdAsync(
         Guid providerId, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<Commitment>>(

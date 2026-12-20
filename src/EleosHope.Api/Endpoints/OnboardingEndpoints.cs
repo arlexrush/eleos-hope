@@ -52,7 +52,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "1.16";
+    public const string ConsoleSpecVersion = "1.17";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -563,8 +563,8 @@ public static class OnboardingEndpoints
             - «Sin conexión con Eleos: esto es un borrador local.»
             - «Reporte recibido, ayuda en gestión.»
             - «Ayuda en camino.» · «Llega en unos X min.»
-            - «Sala situacional» · «Así está el cuidado en tu barrio.»
-            - «Sin nombres, sin fotos, sin posiciones exactas.»
+            - «Sala situacional» (solo administración) · «Todo el sistema en el mapa.»
+            - «Sin nombres, sin fotos, sin posiciones exactas.» (fuera de la sala de administración)
             - «Tu ubicación solo la ve Eleos_Coordinador, y solo de servicio.»
             - «¿Compartes tu ubicación para posicionar la incidencia y organizar la ayuda cercana?»
             - «Estoy de servicio» · «Pausar mi ubicación»
@@ -687,7 +687,8 @@ public static class OnboardingEndpoints
             | Publicar mi transporte | MCP POST {{resource}} · herramienta `publish_transport` |
             | Buscar recursos cercanos | MCP POST {{resource}} · herramienta `find_resources` |
             | Ver resumen de la situación (agregado) | MCP POST {{resource}} · herramienta `public_situation_summary` |
-            | Sala situacional por barrio o ciudad | MCP POST {{resource}} · herramienta `situational_room` (solo conteos por zona; zonas con menos de 3 casos activos suprimen sus números; página pública en {{baseUrl}}/sala) |
+            | Sala situacional (solo administrador) | MCP POST {{resource}} · herramienta `situational_room` (dashboard configurable: indicadores en vivo, históricos, movilización, impacto por zona y pines de incidencias/ofertas; parámetros escala/zona/periodo/tipo; exige coordination:manage y rol Administrator; página en {{baseUrl}}/sala solo con sesión de administrador) |
+            | Configurar mi dashboard situacional (solo administrador) | MCP POST {{resource}} · herramientas `get_situational_dashboard_config` y `configure_situational_dashboard` (tarjetas map/live/history/mobilization/impact/zones, orden y filtros; se persiste por administrador y /sala lo renderiza; el administrador lo pide en lenguaje natural a su agente) |
             | Revisar mis avisos | MCP POST {{resource}} · herramienta `list_my_notifications` |
             | Marcar avisos leídos | MCP POST {{resource}} · herramienta `mark_notifications_read` |
             | Vincular mi Telegram | MCP POST {{resource}} · herramienta `link_telegram` (enlace de un solo uso; la persona lo abre y pulsa Start) |

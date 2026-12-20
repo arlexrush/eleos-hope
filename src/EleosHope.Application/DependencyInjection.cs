@@ -33,6 +33,7 @@ public static class DependencyInjection
         services.AddScoped<StopSharingLocationHandler>();
         services.AddScoped<ListOnDutyLocationsHandler>();
         services.AddScoped<SituationalRoomHandler>();
+        services.AddScoped<SituationalDashboardConfigHandler>();
         return services;
     }
 }

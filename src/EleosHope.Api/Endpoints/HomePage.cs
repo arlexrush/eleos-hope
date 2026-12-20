@@ -5,8 +5,9 @@ namespace EleosHope.Api.Endpoints;
 /// <summary>
 /// Session-aware root page and, since Arlex's 2026-12-20 screenshot,
 /// the volunteer's main page on the server: after login/registration
-/// the person lands here with real navigation (situational room, how
-/// to connect their agent, service status), never on a dead-end
+/// the person lands here with real navigation (how to connect their
+/// agent, service status; the situational room card only for the
+/// Administrator, Arlex 2026-12-20), never on a dead-end
 /// "Ya estás dentro" card whose only button was logging out. Logout
 /// lives in the header, where Entrar/Registrarme sit when anonymous.
 /// Operating still happens conversationally through their agent; this
@@ -22,8 +23,7 @@ public static class HomePage
                 "<h2>Red de cuidado en Valencia</h2>" +
                 "<p class=\"muted\">Detecta, avisa y acompaña. Sin exponer a nadie.</p>" +
                 "<div class=\"actions\">" +
-                "<a class=\"btn\" href=\"/unirse\">Unirme a la red</a>" +
-                "<a class=\"btn secondary\" href=\"/sala\">Ver la sala situacional</a></div>" +
+                "<a class=\"btn\" href=\"/unirse\">Unirme a la red</a></div>" +
                 "<p class=\"small muted\"><a href=\"/estado\">Estado del servicio</a></p></section>",
                 new PageShell.SessionNav(false));
 
@@ -38,10 +38,14 @@ public static class HomePage
             "se hace hablando con tu agente; desde aquí ves el cuidado " +
             "en tu ciudad y cómo conectar ese agente.</p></section>" +
             "<nav class=\"grid\" aria-label=\"Consola principal\">" +
-            "<section class=\"card\"><h2>Sala situacional</h2>" +
-            "<p class=\"muted\">Así está el cuidado en Valencia ahora " +
-            "mismo, en agregado y sin exponer a nadie.</p>" +
-            "<div class=\"actions\"><a class=\"btn\" href=\"/sala\">Abrir la sala</a></div></section>" +
+            // Situational room is the Administrator's whole-system
+            // view (Arlex, 2026-12-20): card only with that role.
+            (role == "Administrator"
+                ? "<section class=\"card\"><h2>Sala situacional</h2>" +
+                  "<p class=\"muted\">Todo el sistema en el mapa: cada " +
+                  "incidencia y cada oferta. Solo administración.</p>" +
+                  "<div class=\"actions\"><a class=\"btn\" href=\"/sala\">Abrir la sala</a></div></section>"
+                : "") +
             "<section class=\"card\"><h2>Tu agente y tu consola</h2>" +
             "<p class=\"muted\">Elige tu agente, conecta Eleos y él " +
             "construye tu consola para reportar y ofrecer.</p>" +
@@ -62,8 +66,7 @@ public static class HomePage
             "conecta, revisa que Eleos y el túnel estén encendidos en " +
             "tu ordenador.</p>" +
             "<div class=\"actions\">" +
-            "<a class=\"btn\" href=\"/\">Volver a la consola</a>" +
-            "<a class=\"btn secondary\" href=\"/sala\">Sala situacional</a></div></section>",
+            "<a class=\"btn\" href=\"/\">Volver a la consola</a></div></section>",
             new PageShell.SessionNav(signedIn, antiforgeryToken));
 
     public static string RoleLabel(string role) => role switch

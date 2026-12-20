@@ -30,6 +30,14 @@ public sealed class CareCaseRepository(EleosHopeDbContext db) : ICareCaseReposit
             .Where(c => c.Status != CaseStatus.Closed)
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<CareCase>> ListAllAsync(
+        CancellationToken cancellationToken = default) =>
+        await db.CareCases
+            .Include(c => c.Needs)
+            .Include(c => c.ResourcesAtScene)
+            .AsSplitQuery()
+            .ToListAsync(cancellationToken);
+
     public async Task AddAsync(CareCase careCase, CancellationToken cancellationToken = default) =>
         await db.CareCases.AddAsync(careCase, cancellationToken);
 }
@@ -80,6 +88,10 @@ public sealed class CommitmentRepository(EleosHopeDbContext db) : ICommitmentRep
             .Where(c => c.Status == CommitmentStatus.Proposed
                         || c.Status == CommitmentStatus.Accepted)
             .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Commitment>> ListAllAsync(
+        CancellationToken cancellationToken = default) =>
+        await db.Commitments.Include(c => c.Legs).ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<Commitment>> ListAcceptedByProviderIdAsync(
         Guid providerId, CancellationToken cancellationToken = default) =>

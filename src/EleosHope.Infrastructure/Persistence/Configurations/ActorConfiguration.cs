@@ -42,6 +42,7 @@ public sealed class ActorConfiguration : IEntityTypeConfiguration<Actor>
         builder.Property(a => a.TelegramLinkCodeHash).HasMaxLength(128);
         builder.HasIndex(a => a.TelegramLinkCodeHash);
         builder.Property(a => a.TelegramLinkCodeExpiresAt);
+        builder.Property(a => a.SituationalDashboardConfigJson).HasMaxLength(4000);
 
         builder.HasMany(a => a.Mandates).WithOne()
             .HasForeignKey("ActorId").OnDelete(DeleteBehavior.Cascade);
