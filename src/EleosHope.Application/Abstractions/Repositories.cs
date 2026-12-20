@@ -9,6 +9,8 @@ namespace EleosHope.Application.Abstractions;
 public interface ICareCaseRepository
 {
     Task<CareCase?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
+    /// <summary>All non-closed cases (situational room aggregate).</summary>
+    Task<IReadOnlyList<CareCase>> ListActiveAsync(CancellationToken cancellationToken = default);
     Task AddAsync(CareCase careCase, CancellationToken cancellationToken = default);
 }
 
@@ -26,6 +28,8 @@ public interface ICommitmentRepository
     Task AddAsync(Commitment commitment, CancellationToken cancellationToken = default);
     /// <summary>All commitments mobilised for a case, legs included (logistics confirmation).</summary>
     Task<IReadOnlyList<Commitment>> ListByCaseIdAsync(Guid caseId, CancellationToken cancellationToken = default);
+    /// <summary>Proposed + accepted commitments (situational room aggregate).</summary>
+    Task<IReadOnlyList<Commitment>> ListActiveAsync(CancellationToken cancellationToken = default);
     /// <summary>Accepted commitments of one provider (route tracking / nearby alert).</summary>
     Task<IReadOnlyList<Commitment>> ListAcceptedByProviderIdAsync(
         Guid providerId, CancellationToken cancellationToken = default);
@@ -56,5 +60,8 @@ public interface IActorRepository
     Task<Actor?> GetByTelegramLinkCodeHashAsync(string codeHash, CancellationToken cancellationToken = default);
     /// <summary>Actor who linked this Telegram chat, if any.</summary>
     Task<Actor?> GetByTelegramChatIdAsync(long chatId, CancellationToken cancellationToken = default);
+    /// <summary>Actors by id, for zone lookup in aggregates.</summary>
+    Task<IReadOnlyList<Actor>> ListByIdsAsync(
+        IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default);
     Task AddAsync(Actor actor, CancellationToken cancellationToken = default);
 }

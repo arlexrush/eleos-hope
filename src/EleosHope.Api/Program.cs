@@ -268,6 +268,7 @@ app.MapOnboardingEndpoints();
 app.MapAuthorizationEndpoints();
 app.MapClientRegistrationEndpoints();
 app.MapTelegramEndpoints();
+app.MapSituationRoomEndpoints();
 
 // MCP over stateless Streamable HTTP, bearer token only (no cookies).
 app.MapMcp("/mcp").RequireAuthorization(new AuthorizeAttribute

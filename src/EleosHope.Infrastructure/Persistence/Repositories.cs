@@ -1,5 +1,6 @@
 using EleosHope.Application.Abstractions;
 using EleosHope.Domain.Cases.Aggregates;
+using EleosHope.Domain.Cases.Enums;
 using EleosHope.Domain.Coordination.Aggregates;
 using EleosHope.Domain.Coordination.Enums;
 using EleosHope.Domain.Identity.Aggregates;
@@ -19,6 +20,15 @@ public sealed class CareCaseRepository(EleosHopeDbContext db) : ICareCaseReposit
             .Include(c => c.ResourcesAtScene)
             .AsSplitQuery()
             .FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
+
+    public async Task<IReadOnlyList<CareCase>> ListActiveAsync(
+        CancellationToken cancellationToken = default) =>
+        await db.CareCases
+            .Include(c => c.Needs)
+            .Include(c => c.ResourcesAtScene)
+            .AsSplitQuery()
+            .Where(c => c.Status != CaseStatus.Closed)
+            .ToListAsync(cancellationToken);
 
     public async Task AddAsync(CareCase careCase, CancellationToken cancellationToken = default) =>
         await db.CareCases.AddAsync(careCase, cancellationToken);
@@ -62,6 +72,13 @@ public sealed class CommitmentRepository(EleosHopeDbContext db) : ICommitmentRep
             .Include(c => c.Legs)
             .Where(c => c.CaseId == caseId)
             .OrderBy(c => c.ExpiresAt)
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Commitment>> ListActiveAsync(
+        CancellationToken cancellationToken = default) =>
+        await db.Commitments
+            .Where(c => c.Status == CommitmentStatus.Proposed
+                        || c.Status == CommitmentStatus.Accepted)
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<Commitment>> ListAcceptedByProviderIdAsync(
@@ -133,6 +150,12 @@ public sealed class ActorRepository(EleosHopeDbContext db) : IActorRepository
                 && a.DutyLocationExpiresAt > now)
             .OrderByDescending(a => a.DutyLocationUpdatedAt)
             .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Actor>> ListByIdsAsync(
+        IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default) =>
+        ids.Count == 0
+            ? []
+            : await db.Actors.Where(a => ids.Contains(a.Id)).ToListAsync(cancellationToken);
 
     public Task<Actor?> GetByTelegramLinkCodeHashAsync(
         string codeHash, CancellationToken cancellationToken = default) =>

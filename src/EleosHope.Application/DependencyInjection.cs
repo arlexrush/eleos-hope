@@ -3,6 +3,7 @@ using EleosHope.Application.Features.Coordination;
 using EleosHope.Application.Features.Notifications;
 using EleosHope.Application.Features.Presence;
 using EleosHope.Application.Features.Providers;
+using EleosHope.Application.Features.Situation;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace EleosHope.Application;
@@ -31,6 +32,7 @@ public static class DependencyInjection
         services.AddScoped<UpdateMyLocationHandler>();
         services.AddScoped<StopSharingLocationHandler>();
         services.AddScoped<ListOnDutyLocationsHandler>();
+        services.AddScoped<SituationalRoomHandler>();
         return services;
     }
 }

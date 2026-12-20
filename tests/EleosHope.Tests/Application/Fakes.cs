@@ -1,6 +1,7 @@
 using EleosHope.Application.Abstractions;
 using EleosHope.Application.IntegrationEvents;
 using EleosHope.Domain.Cases.Aggregates;
+using EleosHope.Domain.Cases.Enums;
 using EleosHope.Domain.Coordination.Aggregates;
 using EleosHope.Domain.Coordination.Enums;
 using EleosHope.Domain.Identity.Aggregates;
@@ -15,6 +16,9 @@ internal sealed class FakeCareCaseRepository : ICareCaseRepository
     public Dictionary<Guid, CareCase> Store { get; } = [];
     public Task<CareCase?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
         Task.FromResult(Store.GetValueOrDefault(id));
+    public Task<IReadOnlyList<CareCase>> ListActiveAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<CareCase>>(
+            Store.Values.Where(c => c.Status != CaseStatus.Closed).ToList());
     public Task AddAsync(CareCase careCase, CancellationToken cancellationToken = default)
     {
         Store[careCase.Id] = careCase;
@@ -54,6 +58,9 @@ internal sealed class FakeCommitmentRepository : ICommitmentRepository
         Guid caseId, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<Commitment>>(
             Store.Values.Where(c => c.CaseId == caseId).ToList());
+    public Task<IReadOnlyList<Commitment>> ListActiveAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<Commitment>>(Store.Values
+            .Where(c => c.Status is CommitmentStatus.Proposed or CommitmentStatus.Accepted).ToList());
     public Task<IReadOnlyList<Commitment>> ListAcceptedByProviderIdAsync(
         Guid providerId, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<Commitment>>(
@@ -92,6 +99,10 @@ internal sealed class FakeActorRepository : IActorRepository
         DateTimeOffset now, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<Actor>>(Store.Values
             .Where(a => a.IsOnDutyAt(now)).ToList());
+    public Task<IReadOnlyList<Actor>> ListByIdsAsync(
+        IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<Actor>>(
+            Store.Values.Where(a => ids.Contains(a.Id)).ToList());
     public Task<Actor?> GetByTelegramLinkCodeHashAsync(
         string codeHash, CancellationToken cancellationToken = default) =>
         Task.FromResult(Store.Values.FirstOrDefault(

@@ -52,7 +52,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "1.15";
+    public const string ConsoleSpecVersion = "1.16";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -563,6 +563,8 @@ public static class OnboardingEndpoints
             - «Sin conexión con Eleos: esto es un borrador local.»
             - «Reporte recibido, ayuda en gestión.»
             - «Ayuda en camino.» · «Llega en unos X min.»
+            - «Sala situacional» · «Así está el cuidado en tu barrio.»
+            - «Sin nombres, sin fotos, sin posiciones exactas.»
             - «Tu ubicación solo la ve Eleos_Coordinador, y solo de servicio.»
             - «¿Compartes tu ubicación para posicionar la incidencia y organizar la ayuda cercana?»
             - «Estoy de servicio» · «Pausar mi ubicación»
@@ -685,6 +687,7 @@ public static class OnboardingEndpoints
             | Publicar mi transporte | MCP POST {{resource}} · herramienta `publish_transport` |
             | Buscar recursos cercanos | MCP POST {{resource}} · herramienta `find_resources` |
             | Ver resumen de la situación (agregado) | MCP POST {{resource}} · herramienta `public_situation_summary` |
+            | Sala situacional por barrio o ciudad | MCP POST {{resource}} · herramienta `situational_room` (solo conteos por zona; zonas con menos de 3 casos activos suprimen sus números; página pública en {{baseUrl}}/sala) |
             | Revisar mis avisos | MCP POST {{resource}} · herramienta `list_my_notifications` |
             | Marcar avisos leídos | MCP POST {{resource}} · herramienta `mark_notifications_read` |
             | Vincular mi Telegram | MCP POST {{resource}} · herramienta `link_telegram` (enlace de un solo uso; la persona lo abre y pulsa Start) |
