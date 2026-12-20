@@ -247,25 +247,10 @@ public static class AccountEndpoints
     {
         var safeReturn = System.Net.WebUtility.HtmlEncode(ReturnUrlPolicy.Sanitize(returnUrl));
         var tokens = antiforgery.GetAndStoreTokens(context);
-        // Already signed in: say so and offer continue/logout, never a
-        // login form as if there were no session.
+        // Already signed in: no dead-end card (Arlex, 2026-12-20) —
+        // go straight to the requested return or the main page.
         if (context.User.Identity?.IsAuthenticated == true)
-        {
-            var signedInBody = $"""
-                <section class="card center">
-                  <h2>Ya estás dentro</h2>
-                  <p class="muted">Tu sesión está activa; no necesitas
-                  entrar otra vez.</p>
-                  <div class="actions"><a class="btn" href="{safeReturn}">Continuar</a></div>
-                  <form method="post" action="/account/logout">
-                    <input type="hidden" name="__RequestVerificationToken" value="{tokens.RequestToken}" />
-                    <div class="actions"><button type="submit" class="secondary">Cerrar sesión</button></div>
-                  </form>
-                </section>
-                """;
-            return Results.Content(
-                PageShell.Wrap("Ya estás dentro", signedInBody), "text/html; charset=utf-8");
-        }
+            return Results.Redirect(ReturnUrlPolicy.Sanitize(returnUrl));
         var body = $"""
             <section class="card">
               <div class="page-icon"><div class="icon sun"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="14" r="4.5"/><path d="M11.5 10.5L20 2M16 6l3 3M13.5 8.5l2 2"/></svg></div></div>
@@ -284,7 +269,7 @@ public static class AccountEndpoints
             </section>
             """;
         return Results.Content(
-            PageShell.Wrap("Entrar", body), "text/html; charset=utf-8");
+            PageShell.Wrap("Entrar", body, new PageShell.SessionNav(false)), "text/html; charset=utf-8");
     }
 
     private static async Task<IResult> LoginAsync(

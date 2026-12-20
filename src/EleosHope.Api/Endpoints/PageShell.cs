@@ -42,6 +42,13 @@ public static class PageShell
           font-size:1.4rem}
         .brand h1{font-size:1.3rem;margin:0;line-height:1.2}
         .brand p{margin:0;color:#cfe0d8;font-size:.92rem}
+        .brand .who{flex:1;min-width:0}
+        nav.session{flex:0 0 auto;display:flex;gap:.5rem;align-items:center}
+        nav.session a,nav.session button{width:auto;min-height:44px;
+          padding:.5rem .9rem;font-size:.98rem;border-radius:.7rem}
+        nav.session form{margin:0}
+        nav.session .ghost{background:transparent;color:#fff;
+          border:1px solid #cfe0d8}
         .badge{display:inline-block;background:#1f6f5c;color:#fff;border-radius:999px;
           padding:.1rem .6rem;font-size:.78rem;font-weight:600;vertical-align:middle}
         .badge.warn{background:#8a5a12}
@@ -199,16 +206,39 @@ public static class PageShell
         }
         """;
 
+    /// <summary>
+    /// Header session actions (Arlex, 2026-12-20): where Entrar /
+    /// Registrarme sit for anonymous visitors, Cerrar sesión sits for
+    /// signed-in people — same place in the header on every page.
+    /// </summary>
+    public sealed record SessionNav(bool SignedIn, string? AntiforgeryToken = null);
+
+    private static string HeaderActions(SessionNav? session) => session switch
+    {
+        null => "",
+        { SignedIn: false } =>
+            "<nav class=\"session\" aria-label=\"Sesión\">" +
+            "<a class=\"btn ghost\" href=\"/account/login\">Entrar</a>" +
+            "<a class=\"btn\" href=\"/account/join\">Registrarme</a></nav>",
+        _ =>
+            "<nav class=\"session\" aria-label=\"Sesión\">" +
+            "<form method=\"post\" action=\"/account/logout\">" +
+            "<input type=\"hidden\" name=\"__RequestVerificationToken\" value=\"" +
+            System.Net.WebUtility.HtmlEncode(session.AntiforgeryToken ?? "") + "\" />" +
+            "<button type=\"submit\" class=\"ghost\">Cerrar sesión</button></form></nav>",
+    };
+
     /// <summary>Full HTML document with the Eleos Hope header and shell.</summary>
-    public static string Wrap(string title, string bodyHtml) =>
+    public static string Wrap(string title, string bodyHtml, SessionNav? session = null) =>
         "<!DOCTYPE html>\n<html lang=\"es\"><head><meta charset=\"utf-8\">" +
         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">" +
         "<title>" + System.Net.WebUtility.HtmlEncode(title) + " · Eleos Hope</title>" +
         "<style>" + Css + "</style></head><body>" +
         "<header><div class=\"brand\">" +
         "<div class=\"mark\" aria-hidden=\"true\">&#10084;</div>" +
-        "<div><h1>Eleos Hope <span class=\"badge\">Red Valencia</span></h1>" +
+        "<div class=\"who\"><h1>Eleos Hope <span class=\"badge\">Red Valencia</span></h1>" +
         "<p>Misericordia que se mueve · Privacidad y dignidad primero</p></div>" +
+        HeaderActions(session) +
         "</div></header>" +
         "<main>" + bodyHtml + "</main>" +
         "<footer>Eleos Hope — red de cuidado en Valencia. Emergencia: 112 · " +

@@ -258,17 +258,35 @@ public sealed class OnboardingPromptTests
     }
 
     [Fact]
-    public void HomePage_SignedIn_ShowsAlreadyInWithoutJoinOrLogin()
+    public void HomePage_SignedIn_IsMainPageWithNavigationAndHeaderLogout()
     {
         var html = HomePage.Build(true, "Arlex", "Administrator", "token-123");
 
         Assert.Contains("Ya estás dentro", html);
         Assert.Contains("Arlex", html);
         Assert.Contains("Administración", html);
-        Assert.Contains("/account/logout", html);
-        Assert.Contains("Cerrar sesión", html);
-        Assert.DoesNotContain("Unirme a la red", html);
+        // Real navigation, not a dead-end card (Arlex, 2026-12-20).
+        Assert.Contains("href=\"/sala\"", html);
+        Assert.Contains("href=\"/unirse\"", html);
+        Assert.Contains("href=\"/estado\"", html);
+        Assert.DoesNotContain("href=\"/health\"", html);
+        // Logout in the header, where Entrar/Registrarme sit anonymous.
+        var header = html[..html.IndexOf("</header>", StringComparison.Ordinal)];
+        Assert.Contains("/account/logout", header);
+        Assert.Contains("Cerrar sesión", header);
+        Assert.Contains("token-123", header);
         Assert.DoesNotContain("/account/login", html);
+        Assert.DoesNotContain("Registrarme", html);
+    }
+
+    [Fact]
+    public void StatusPage_IsHumanAndLinksBack()
+    {
+        var html = HomePage.StatusPage(true, "token-123");
+
+        Assert.Contains("Eleos está en marcha", html);
+        Assert.Contains("href=\"/\"", html);
+        Assert.Contains("Cerrar sesión", html);
     }
 
     [Fact]
@@ -277,7 +295,11 @@ public sealed class OnboardingPromptTests
         var html = HomePage.Build(false, null, null, null);
 
         Assert.Contains("Unirme a la red", html);
-        Assert.Contains("/account/login", html);
+        var header = html[..html.IndexOf("</header>", StringComparison.Ordinal)];
+        Assert.Contains("/account/login", header);
+        Assert.Contains("Entrar", header);
+        Assert.Contains("Registrarme", header);
+        Assert.DoesNotContain("Cerrar sesión", html);
         Assert.DoesNotContain("Ya estás dentro", html);
     }
 }

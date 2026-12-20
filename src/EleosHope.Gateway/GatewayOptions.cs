@@ -35,6 +35,7 @@ public sealed class GatewayOptions
     public string ConnectPath { get; set; } = "/connect/{**catch-all}";
     public string AccountPath { get; set; } = "/account/{**catch-all}";
     public string TelegramPath { get; set; } = "/telegram/{**catch-all}";
+    public string StatusPath { get; set; } = "/estado";
 
     /// <summary>Fixed-window rate limit per client IP.</summary>
     public int RateLimitPermitLimit { get; set; } = 120;
@@ -59,6 +60,7 @@ public sealed class GatewayOptions
             Route("auth-connect", ConnectPath, authHosts),
             Route("auth-account", AccountPath, authHosts),
             Route("telegram", TelegramPath),
+            Route("estado", StatusPath),
         ];
 
         static RouteConfig Route(string id, string path, string[]? hosts = null) => new()

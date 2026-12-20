@@ -207,6 +207,7 @@ services:
       Gateway__ConnectPath: "${GATEWAY_ROUTE_CONNECT_PATH:-/connect/{**catch-all}}"
       Gateway__AccountPath: "${GATEWAY_ROUTE_ACCOUNT_PATH:-/account/{**catch-all}}"
       Gateway__TelegramPath: "${GATEWAY_ROUTE_TELEGRAM_PATH:-/telegram/{**catch-all}}"
+      Gateway__StatusPath: "${GATEWAY_ROUTE_STATUS_PATH:-/estado}"
       Gateway__RateLimitPermitLimit: ${GATEWAY_RATE_LIMIT_PERMIT_LIMIT:-120}
       Gateway__RateLimitWindowSeconds: ${GATEWAY_RATE_LIMIT_WINDOW_SECONDS:-60}
       Gateway__ClusterActivityTimeoutSeconds: ${GATEWAY_CLUSTER_ACTIVITY_TIMEOUT_SECONDS:-300}

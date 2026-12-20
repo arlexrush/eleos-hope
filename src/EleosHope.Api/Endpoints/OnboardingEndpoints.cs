@@ -793,7 +793,7 @@ public static class OnboardingEndpoints
             """;
     }
 
-    private static IResult JoinLanding(IOptions<AuthSettings> settings)
+    private static IResult JoinLanding(HttpContext context, IAntiforgery antiforgery, IOptions<AuthSettings> settings)
     {
         var resource = WebUtility.HtmlEncode(settings.Value.Resource);
         var issuer = WebUtility.HtmlEncode(settings.Value.Issuer.TrimEnd('/'));
@@ -960,7 +960,7 @@ public static class OnboardingEndpoints
             </script>
             """;
         return Results.Content(
-            PageShell.Wrap("Únete a Eleos Hope", body),
+            PageShell.Wrap("Únete a Eleos Hope", body, new PageShell.SessionNav(context.User.Identity?.IsAuthenticated == true, context.User.Identity?.IsAuthenticated == true ? antiforgery.GetAndStoreTokens(context).RequestToken : null)),
             "text/html; charset=utf-8");
     }
 
@@ -968,25 +968,10 @@ public static class OnboardingEndpoints
     {
         var safeReturn = WebUtility.HtmlEncode(ReturnUrlPolicy.Sanitize(returnUrl));
         var tokens = antiforgery.GetAndStoreTokens(context);
-        // Already signed in: no registration form as if there were no
-        // session; say so and offer continue/logout.
+        // Already signed in: straight to the return or main page,
+        // never a dead-end card (Arlex, 2026-12-20).
         if (context.User.Identity?.IsAuthenticated == true)
-        {
-            var signedInBody = $$"""
-                <section class="card center">
-                  <h2>Ya estás dentro</h2>
-                  <p class="muted">Tu sesión está activa; ya eres parte
-                  de Eleos Hope.</p>
-                  <div class="actions"><a class="btn" href="{{safeReturn}}">Continuar</a></div>
-                  <form method="post" action="/account/logout">
-                    <input type="hidden" name="__RequestVerificationToken" value="{{tokens.RequestToken}}" />
-                    <div class="actions"><button type="submit" class="secondary">Cerrar sesión</button></div>
-                  </form>
-                </section>
-                """;
-            return Results.Content(
-                PageShell.Wrap("Ya estás dentro", signedInBody), "text/html; charset=utf-8");
-        }
+            return Results.Redirect(ReturnUrlPolicy.Sanitize(returnUrl));
         var body = $$"""
             <section class="card">
               <div class="page-icon"><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5"/><path d="M18.5 5v6M15.5 8h6"/></svg></div></div>
@@ -1014,7 +999,7 @@ public static class OnboardingEndpoints
             </section>
             """;
         return Results.Content(
-            PageShell.Wrap("Unirme a Eleos Hope", body),
+            PageShell.Wrap("Unirme a Eleos Hope", body, new PageShell.SessionNav(false)),
             "text/html; charset=utf-8");
     }
 
@@ -1136,19 +1121,10 @@ public static class OnboardingEndpoints
 
             if (isForm)
             {
-                // Continue the OAuth flow the agent started, if any.
                 await signIn.SignInAsync(user, isPersistent: true);
-                var safeReturn = ReturnUrlPolicy.Sanitize(returnUrl);
-                if (safeReturn != "/")
-                    return Results.Redirect(safeReturn);
-                return Results.Content(
-                    PageShell.Wrap("Ya eres parte de Eleos Hope",
-                        "<section class=\"card center\"><div class=\"icon coral\">" +
-                        "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 20.5C7 16.5 3.5 13.3 3.5 9.6 3.5 7 5.5 5 8 5c1.7 0 3.2.9 4 2.3C12.8 5.9 14.3 5 16 5c2.5 0 4.5 2 4.5 4.6 0 3.7-3.5 6.9-8.5 10.9z\"/></svg></div><h2>Ya eres parte " +
-                        "<span class=\"badge\">Activo/a</span></h2>" +
-                        "<p>Gracias por cuidar. Ya puedes conectar tu agente y operar.</p>" +
-                        "<p><a class=\"btn ghost\" href=\"/unirse\">Volver a Eleos Hope</a></p></section>"),
-                    "text/html; charset=utf-8");
+                // Land on the volunteer main page, or continue the
+                // OAuth flow the agent started when there is one.
+                return Results.Redirect(ReturnUrlPolicy.Sanitize(returnUrl));
             }
 
             return Results.Created($"/account/{user.Id}", new

@@ -3,10 +3,14 @@ using System.Net;
 namespace EleosHope.Api.Endpoints;
 
 /// <summary>
-/// Session-aware root page. The MCP server is for agents, not humans
-/// (Arlex, 2026-12-17): a signed-in person only needs a clear "you are
-/// in" notice and a way out, never join/login buttons as if there were
-/// no session. Operating happens conversationally through their agent.
+/// Session-aware root page and, since Arlex's 2026-12-20 screenshot,
+/// the volunteer's main page on the server: after login/registration
+/// the person lands here with real navigation (situational room, how
+/// to connect their agent, service status), never on a dead-end
+/// "Ya estás dentro" card whose only button was logging out. Logout
+/// lives in the header, where Entrar/Registrarme sit when anonymous.
+/// Operating still happens conversationally through their agent; this
+/// page does not duplicate the agent console.
 /// </summary>
 public static class HomePage
 {
@@ -19,25 +23,48 @@ public static class HomePage
                 "<p class=\"muted\">Detecta, avisa y acompaña. Sin exponer a nadie.</p>" +
                 "<div class=\"actions\">" +
                 "<a class=\"btn\" href=\"/unirse\">Unirme a la red</a>" +
-                "<a class=\"btn secondary\" href=\"/account/login\">Entrar</a></div>" +
-                "<p class=\"small muted\"><a href=\"/health\">Estado del servicio</a></p></section>");
+                "<a class=\"btn secondary\" href=\"/sala\">Ver la sala situacional</a></div>" +
+                "<p class=\"small muted\"><a href=\"/estado\">Estado del servicio</a></p></section>",
+                new PageShell.SessionNav(false));
 
         var who = string.IsNullOrWhiteSpace(displayName) ? "" :
             "<p class=\"muted\">" + WebUtility.HtmlEncode(displayName) +
             (string.IsNullOrWhiteSpace(role) ? "" :
                 " · " + RoleLabel(role)) + "</p>"; // label is a known constant, no encoding needed
-        return PageShell.Wrap("Ya estás dentro",
+        return PageShell.Wrap("Tu consola",
             "<section class=\"card center\">" + HeartIcon +
             "<h2>Ya estás dentro</h2>" + who +
-            "<p class=\"muted\">Tu sesión está activa. Vuelve a tu agente: " +
-            "él se encarga de reportar, ofrecer recursos y contarte qué " +
-            "ayuda llega y cuándo.</p>" +
-            "<form method=\"post\" action=\"/account/logout\">" +
-            "<input type=\"hidden\" name=\"__RequestVerificationToken\" value=\"" +
-            WebUtility.HtmlEncode(antiforgeryToken ?? "") + "\" />" +
-            "<div class=\"actions\"><button type=\"submit\" class=\"secondary\">Cerrar sesión</button></div></form>" +
-            "<p class=\"small muted\"><a href=\"/health\">Estado del servicio</a></p></section>");
+            "<p class=\"muted\">Tu sesión está activa. Reportar y ofrecer " +
+            "se hace hablando con tu agente; desde aquí ves el cuidado " +
+            "en tu ciudad y cómo conectar ese agente.</p></section>" +
+            "<nav class=\"grid\" aria-label=\"Consola principal\">" +
+            "<section class=\"card\"><h2>Sala situacional</h2>" +
+            "<p class=\"muted\">Así está el cuidado en Valencia ahora " +
+            "mismo, en agregado y sin exponer a nadie.</p>" +
+            "<div class=\"actions\"><a class=\"btn\" href=\"/sala\">Abrir la sala</a></div></section>" +
+            "<section class=\"card\"><h2>Tu agente y tu consola</h2>" +
+            "<p class=\"muted\">Elige tu agente, conecta Eleos y él " +
+            "construye tu consola para reportar y ofrecer.</p>" +
+            "<div class=\"actions\"><a class=\"btn\" href=\"/unirse\">Conectar mi agente</a></div></section>" +
+            "<section class=\"card\"><h2>Estado del servicio</h2>" +
+            "<p class=\"muted\">Si Eleos responde y todo está en marcha.</p>" +
+            "<div class=\"actions\"><a class=\"btn secondary\" href=\"/estado\">Ver el estado</a></div></section>" +
+            "</nav>",
+            new PageShell.SessionNav(true, antiforgeryToken));
     }
+
+    /// <summary>Human service-status page behind «Estado del servicio».</summary>
+    public static string StatusPage(bool signedIn, string? antiforgeryToken) =>
+        PageShell.Wrap("Estado del servicio",
+            "<section class=\"card center\">" + HeartIcon +
+            "<h2>Eleos está en marcha</h2>" +
+            "<p class=\"muted\">El servicio responde. Si tu agente no " +
+            "conecta, revisa que Eleos y el túnel estén encendidos en " +
+            "tu ordenador.</p>" +
+            "<div class=\"actions\">" +
+            "<a class=\"btn\" href=\"/\">Volver a la consola</a>" +
+            "<a class=\"btn secondary\" href=\"/sala\">Sala situacional</a></div></section>",
+            new PageShell.SessionNav(signedIn, antiforgeryToken));
 
     public static string RoleLabel(string role) => role switch
     {

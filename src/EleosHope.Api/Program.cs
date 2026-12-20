@@ -241,8 +241,18 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "EleosHope.Api" }));
-// Session-aware root: signed-in people see "Ya estás dentro" (the MCP
-// server is for agents; humans operate through their agent), anonymous
+// Human service status behind «Estado del servicio» (Arlex,
+// 2026-12-20): the link used to land on raw JSON and feel like it
+// went nowhere. /health stays the machine probe.
+app.MapGet("/estado", (HttpContext context, IAntiforgery antiforgery) =>
+{
+    var signedIn = context.User.Identity?.IsAuthenticated == true;
+    var token = signedIn ? antiforgery.GetAndStoreTokens(context).RequestToken : null;
+    return Results.Content(
+        HomePage.StatusPage(signedIn, token), "text/html; charset=utf-8");
+});
+// Session-aware root and volunteer main page: signed-in people land
+// here after login/registration with real navigation; anonymous
 // visitors see join/login. Also the post-login redirect target.
 app.MapGet("/", async (HttpContext context, IAntiforgery antiforgery,
     IActorRepository actors, CancellationToken cancellationToken) =>

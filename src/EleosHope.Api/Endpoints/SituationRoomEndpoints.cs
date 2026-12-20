@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.AspNetCore.Antiforgery;
 using System.Text.Json.Serialization;
 using EleosHope.Application.Features.Situation;
 
@@ -22,8 +23,15 @@ public static class SituationRoomEndpoints
 
     public static void MapSituationRoomEndpoints(this WebApplication app)
     {
-        app.MapGet("/sala", () => Results.Content(
-            PageShell.Wrap("Sala situacional", Body), "text/html; charset=utf-8"));
+        app.MapGet("/sala", (HttpContext context, IAntiforgery antiforgery) =>
+        {
+            var signedIn = context.User.Identity?.IsAuthenticated == true;
+            return Results.Content(
+                PageShell.Wrap("Sala situacional", Body, new PageShell.SessionNav(
+                    signedIn,
+                    signedIn ? antiforgery.GetAndStoreTokens(context).RequestToken : null)),
+                "text/html; charset=utf-8");
+        });
 
         app.MapGet("/sala/datos", async (
             string? escala,
