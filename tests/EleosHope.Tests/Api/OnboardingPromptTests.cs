@@ -73,6 +73,20 @@ public sealed class OnboardingPromptTests
         Assert.DoesNotContain(" ", claude);
     }
     [Fact]
+    public void ConnectorInstructions_CoverClaudeAndChatGpt()
+    {
+        var html = OnboardingEndpoints.BuildConnectorInstructions(Resource);
+
+        Assert.Contains(Resource, html);
+        Assert.Contains("En Claude", html);
+        Assert.Contains("conector personalizado", html);
+        Assert.Contains("En ChatGPT", html);
+        Assert.Contains("servidor MCP", html);
+        Assert.Contains("OAuth", html);
+        Assert.Contains("Nunca compartas tu contraseña", html);
+    }
+
+    [Fact]
     public void ConsoleSpec_IsVersionedAndCarriesAntiSimulationRule()
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);

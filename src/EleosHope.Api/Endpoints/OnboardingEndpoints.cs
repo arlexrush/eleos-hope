@@ -688,6 +688,72 @@ public static class OnboardingEndpoints
                 "https://claude.ai/new?q=" + encoded);
     }
 
+    /// <summary>
+    /// Per-agent connector instructions (Arlex, 2026-12-20): Claude and
+    /// ChatGPT cannot self-create a custom MCP connector from the join
+    /// prompt, so /unirse shows the person the exact steps to add Eleos
+    /// once, with the server URL ready to copy. Steps checked against
+    /// Anthropic/OpenAI help on 2026-12-20; menu labels may move, so the
+    /// text names the destination, not only the clicks.
+    /// </summary>
+    public static string BuildConnectorInstructions(string resource)
+    {
+        var url = WebUtility.HtmlEncode(resource);
+        return $$"""
+            <section class="card" id="conector">
+              <h2 class="center">Conecta Eleos en tu agente</h2>
+              <p class="center muted">Se hace una sola vez. Tu agente no puede
+              crear esta conexión por ti: la añades tú en un minuto y luego
+              él construye tu consola.</p>
+              <p class="center"><code>{{url}}</code></p>
+              <div class="actions">
+                <button type="button" class="secondary" onclick="copyEleosUrl()">
+                Copiar la dirección de Eleos</button>
+              </div>
+              <p id="urlCopied" class="notice center" hidden><strong>Dirección
+              copiada.</strong> Pégala donde te pide tu agente.</p>
+              <h3>En Claude</h3>
+              <ol>
+                <li>Abre <strong>Personalizar → Conectores</strong> en claude.ai.</li>
+                <li>Pulsa <strong>Añadir → Añadir conector personalizado</strong>.</li>
+                <li>Nombre: <strong>Eleos Hope</strong>. Pega la dirección de
+                Eleos y pulsa Continuar.</li>
+                <li>Deja el inicio de sesión tal como Claude lo detecte y
+                pulsa <strong>Añadir</strong>.</li>
+                <li>Pulsa <strong>Conectar</strong>, entra con tu cuenta de
+                Eleos y autoriza. En el chat, activa Eleos Hope en el
+                menú <strong>+ → Conectores</strong>.</li>
+              </ol>
+              <h3>En ChatGPT</h3>
+              <ol>
+                <li>En chatgpt.com abre <strong>Plugins</strong> en la barra
+                lateral.</li>
+                <li>Pulsa <strong>Añadir → Añadir servidor MCP
+                personalizado</strong>.</li>
+                <li>Nombre: <strong>Eleos Hope</strong>. En conexión deja
+                <strong>URL del servidor</strong> y pega la dirección de
+                Eleos.</li>
+                <li>En autenticación elige <strong>OAuth</strong>, acepta el
+                aviso y crea el plugin.</li>
+                <li>Entra con tu cuenta de Eleos y autoriza; luego actívalo
+                en tu chat.</li>
+              </ol>
+              <p class="small muted">Si tu plan no muestra la opción de
+              añadir un servidor personalizado, usa Muse o Gemini con el
+              mensaje de arriba, o regístrate directamente y conecta tu
+              agente después. Nunca compartas tu contraseña con tu agente:
+              el inicio de sesión se hace en la página segura de Eleos.</p>
+            </section>
+            <script>
+            async function copyEleosUrl() {
+              try { await navigator.clipboard.writeText('{{url}}'); }
+              catch (e) { return; }
+              document.getElementById('urlCopied').hidden = false;
+            }
+            </script>
+            """;
+    }
+
     private static IResult JoinLanding(IOptions<AuthSettings> settings)
     {
         var resource = WebUtility.HtmlEncode(settings.Value.Resource);
@@ -764,6 +830,7 @@ public static class OnboardingEndpoints
               de Eleos, embebida en su espacio, una sola vez.</p>
               <textarea id="prompt" rows="4" readonly hidden>{{prompt}}</textarea>
             </section>
+            {{BuildConnectorInstructions(settings.Value.Resource)}}
             <div class="tiles" aria-label="Qué podrás hacer">
               <div class="tile"><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5"/><path d="M18.5 5v6M15.5 8h6"/></svg></div>
                 <strong>Registrarte</strong><span>monitor y proveedor, en un minuto</span></div>
