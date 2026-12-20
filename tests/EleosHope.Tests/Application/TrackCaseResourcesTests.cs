@@ -202,9 +202,13 @@ public sealed class TrackCaseResourcesTests
             new FakeUnitOfWork(), events, new FakeClock(Now),
             new FakeCurrentActor(f.ProviderActor.Id, ActorRole.Volunteer, Scopes.CasesReport));
 
-        // Far away first: no alert.
+        // Far away first (~5.6 km, ETA ~14 min: outside both the
+        // 500 m radius and the 10-minute ETA threshold): no alert.
+        // ProviderPoint itself is only ~2.5 km away, ETA ~6 min, so
+        // it already counts as nearby by ETA and must not be the
+        // "far" fixture here.
         var far = await handler.HandleAsync(new UpdateMyLocationCommand(
-            ProviderPoint.Latitude, ProviderPoint.Longitude, Consent: true));
+            39.4837, -0.3500, Consent: true));
         Assert.True(far.IsSuccess);
         Assert.Empty(events.Published);
         Assert.Null(f.Commitment.NearbyAlertSentAt);
