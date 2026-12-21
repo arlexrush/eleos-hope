@@ -104,6 +104,9 @@ services:
       Telegram__BotUsername: ${TELEGRAM_BOT_USERNAME:-}
       Telegram__WebhookSecret: ${TELEGRAM_WEBHOOK_SECRET:-}
       Telegram__PublicBaseUrl: ${TELEGRAM_PUBLIC_BASE_URL:-${EMAIL_PUBLIC_BASE_URL:-}}
+      # Coverage waves: get_case_status reads thresholds for the human state.
+      Coverage__WaveEtaThresholdsMinutesCsv: ${COVERAGE_WAVE_ETA_THRESHOLDS_MINUTES_CSV:-30,45,60,90,120}
+      Coverage__ResponseWindowMinutes: ${COVERAGE_RESPONSE_WINDOW_MINUTES:-15}
     # No published port: only the Gateway reaches the Api.
     volumes:
       - api-data-protection-keys:/home/app/.aspnet/DataProtection-Keys
@@ -173,6 +176,9 @@ services:
       Telegram__BotUsername: ${TELEGRAM_BOT_USERNAME:-}
       Telegram__WebhookSecret: ${TELEGRAM_WEBHOOK_SECRET:-}
       Telegram__PublicBaseUrl: ${TELEGRAM_PUBLIC_BASE_URL:-${EMAIL_PUBLIC_BASE_URL:-}}
+      # Coverage waves: get_case_status reads thresholds for the human state.
+      Coverage__WaveEtaThresholdsMinutesCsv: ${COVERAGE_WAVE_ETA_THRESHOLDS_MINUTES_CSV:-30,45,60,90,120}
+      Coverage__ResponseWindowMinutes: ${COVERAGE_RESPONSE_WINDOW_MINUTES:-15}
     volumes:
       - mail-oauth-cache:/home/app/.eleos/mail-oauth
     depends_on:

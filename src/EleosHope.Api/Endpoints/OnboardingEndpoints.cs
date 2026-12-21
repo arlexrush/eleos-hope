@@ -52,7 +52,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "1.18";
+    public const string ConsoleSpecVersion = "1.19";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -217,6 +217,14 @@ public static class OnboardingEndpoints
               plazo— y pregunta si acepta o rechaza; con su respuesta
               llama `accept_commitment` o `decline_invitation` con el
               `commitmentId` del aviso. Nunca aceptes sin su sí.
+            - **Cobertura por oleadas (Arlex, 2026-12-21)**: Eleos busca
+              primero cerca (llegada estimada) y amplía la búsqueda
+              automáticamente si nadie acepta, sin techo: ninguna
+              incidencia queda sin el proveedor viable más cercano.
+              `get_case_status` trae el estado humano de cobertura
+              (buscando cerca, ampliando la búsqueda, proveedor más
+              cercano a X min estimados o todavía sin proveedor
+              viable): transmítelo tal cual, sin inventar tiempos.
             - Si hay un aviso de **ayuda cercana** («Ayuda en camino»),
               cuéntaselo enseguida: el recurso está cerca y llega en
               unos X min (estimación).
@@ -677,6 +685,8 @@ public static class OnboardingEndpoints
             - «Sin conexión con Eleos: esto es un borrador local.»
             - «Reporte recibido, ayuda en gestión.»
             - «Ayuda en camino.» · «Llega en unos X min.»
+            - «Eleos está buscando cerca.» · «Eleos amplió la búsqueda.»
+            - «No hay proveedores cerca; Eleos avisó al viable más cercano.»
             - «Sala situacional» (solo administración) · «Todo el sistema en el mapa.»
             - «Sin nombres, sin fotos, sin posiciones exactas.» (fuera de la sala de administración)
             - «Tu ubicación solo la ve Eleos_Coordinador, y solo de servicio.»
@@ -820,6 +830,7 @@ public static class OnboardingEndpoints
             | Aceptar un compromiso | MCP POST {{resource}} · herramienta `accept_commitment` |
             | Rechazar una invitación | MCP POST {{resource}} · herramienta `decline_invitation` |
             | Reservar recurso (solo Eleos_Coordinador) | MCP POST {{resource}} · herramienta `reserve_resource` |
+            | Coordinar por oleadas (solo Eleos_Coordinador) | MCP POST {{resource}} · herramienta `coordinate_case` (automático al reportar y al resolverse cada oleada; nunca botón de voluntario) |
             | Estoy de servicio / georreferenciarme | MCP POST {{resource}} · herramienta `update_my_location` (solo con consentimiento explícito de la persona y mientras está de servicio; expira sola) |
             | Dejar de compartir mi ubicación | MCP POST {{resource}} · herramienta `stop_sharing_location` |
 

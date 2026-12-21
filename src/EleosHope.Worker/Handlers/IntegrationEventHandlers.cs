@@ -1,4 +1,5 @@
 using EleosHope.Application.Abstractions;
+using EleosHope.Application.Features.Coordination;
 using EleosHope.Application.IntegrationEvents;
 using System.Text.Json;
 using EleosHope.Domain.Notifications.Aggregates;
@@ -34,26 +35,49 @@ public static class IntegrationEventHandler
 {
     public static Task HandleAsync(
         CaseReported message, IInboxStore inbox, INotificationChannel notifications,
+        CoordinateCaseHandler coordinator,
         IClock clock, IOptions<WorkerOptions> options,
         ILogger<CaseReported> logger, CancellationToken cancellationToken) =>
-        OnceAsync(inbox, message, clock, Lease(options), logger, cancellationToken, () =>
+        OnceAsync(inbox, message, clock, Lease(options), logger, cancellationToken, async () =>
         {
             logger.LogInformation(
                 "Case {CaseId} reported in {PublicArea}, urgency {Urgency}, {PeopleCount} people.",
                 message.CaseId, message.PublicArea, message.Urgency, message.PeopleCount);
-            return Task.CompletedTask;
+            // Coverage waves (Arlex, 2026-12-21): Eleos_Coordinador
+            // proposes the nearest wave at once; full coverage expands
+            // automatically as waves resolve.
+            var result = await coordinator.HandleAsync(
+                new CoordinateCaseCommand(message.CaseId), cancellationToken);
+            if (result.IsFailure)
+                logger.LogWarning("Coverage coordination failed for case {CaseId}: {Error}",
+                    message.CaseId, result.Error.Message);
+            else
+                logger.LogInformation(
+                    "Coverage for case {CaseId}: {State}, {Proposed} proposal(s) in this wave.",
+                    message.CaseId, result.Value.Coverage.State,
+                    result.Value.ProposedCommitmentIds.Count);
         });
 
     public static Task HandleAsync(
         CapacityPublished message, IInboxStore inbox, INotificationChannel notifications,
+        CoordinateCaseHandler coordinator,
         IClock clock, IOptions<WorkerOptions> options,
         ILogger<CapacityPublished> logger, CancellationToken cancellationToken) =>
-        OnceAsync(inbox, message, clock, Lease(options), logger, cancellationToken, () =>
+        OnceAsync(inbox, message, clock, Lease(options), logger, cancellationToken, async () =>
         {
             logger.LogInformation(
                 "Provider {ProviderId} published {Available} x {Resource} until {ExpiresAt:u}.",
                 message.ProviderId, message.Available, message.Resource, message.ExpiresAt);
-            return Task.CompletedTask;
+            // Full coverage over time: cases that found nobody viable
+            // are retried when new capacity appears. Needs with a
+            // pending wave are skipped inside the coordinator.
+            var result = await coordinator.HandleActiveCasesAsync(cancellationToken);
+            if (result.IsFailure)
+                logger.LogWarning("Coverage retry failed: {Error}", result.Error.Message);
+            else if (result.Value > 0)
+                logger.LogInformation(
+                    "Coverage retry proposed {Proposed} commitment(s) for waiting cases.",
+                    result.Value);
         });
 
     /// <summary>Proposal notice for the provider actor, with commitment id and legs.</summary>
@@ -80,35 +104,44 @@ public static class IntegrationEventHandler
     /// <summary>Confirmation notice for the monitor who reported the case.</summary>
     public static Task HandleAsync(
         CommitmentAccepted message, IInboxStore inbox, INotificationChannel notifications,
+        CoordinateCaseHandler coordinator,
         IClock clock, IOptions<WorkerOptions> options,
         ILogger<CommitmentAccepted> logger, CancellationToken cancellationToken) =>
-        OnceAsync(inbox, message, clock, Lease(options), logger, cancellationToken, () =>
-            message.ReportedByActorId == Guid.Empty
-                ? Task.CompletedTask
-                : notifications.NotifyAsync(ActorNotification.Create(
+        OnceAsync(inbox, message, clock, Lease(options), logger, cancellationToken, async () =>
+        {
+            if (message.ReportedByActorId != Guid.Empty)
+                await notifications.NotifyAsync(ActorNotification.Create(
                     message.ReportedByActorId, NotificationKind.CommitmentAccepted, message.EventId,
                     message.CaseId, message.CommitmentId, message.PublicArea,
                     $"Buenas noticias: un proveedor aceptó el compromiso para tu " +
                     $"reporte en {message.PublicArea}. La ayuda está confirmada; " +
                     "consulta el estado del caso para ver quién trae qué y para cuándo.",
                     null, null, clock.UtcNow, null),
-                    cancellationToken));
+                    cancellationToken);
+            // Partial acceptance: the uncovered remainder enters the
+            // next wave now instead of waiting for a deadline.
+            await CoordinateAsync(coordinator, message.CaseId, logger, cancellationToken);
+        });
 
     /// <summary>Decline notice for the monitor; coordination mobilises another provider.</summary>
     public static Task HandleAsync(
         CommitmentDeclined message, IInboxStore inbox, INotificationChannel notifications,
+        CoordinateCaseHandler coordinator,
         IClock clock, IOptions<WorkerOptions> options,
         ILogger<CommitmentDeclined> logger, CancellationToken cancellationToken) =>
-        OnceAsync(inbox, message, clock, Lease(options), logger, cancellationToken, () =>
-            message.ReportedByActorId == Guid.Empty
-                ? Task.CompletedTask
-                : notifications.NotifyAsync(ActorNotification.Create(
+        OnceAsync(inbox, message, clock, Lease(options), logger, cancellationToken, async () =>
+        {
+            if (message.ReportedByActorId != Guid.Empty)
+                await notifications.NotifyAsync(ActorNotification.Create(
                     message.ReportedByActorId, NotificationKind.CommitmentDeclined, message.EventId,
                     message.CaseId, message.CommitmentId, message.PublicArea,
                     $"El proveedor invitado no pudo aceptar el compromiso para tu " +
                     $"reporte en {message.PublicArea}. La coordinación buscará otro proveedor.",
                     null, null, clock.UtcNow, null),
-                    cancellationToken));
+                    cancellationToken);
+            // Next wave enters automatically (Arlex, 2026-12-21).
+            await CoordinateAsync(coordinator, message.CaseId, logger, cancellationToken);
+        });
 
     /// <summary>Nearby alert for the monitor waiting at the scene, once per commitment.</summary>
     public static Task HandleAsync(
@@ -129,14 +162,16 @@ public static class IntegrationEventHandler
 
     public static Task HandleAsync(
         CommitmentExpired message, IInboxStore inbox, INotificationChannel notifications,
+        CoordinateCaseHandler coordinator,
         IClock clock, IOptions<WorkerOptions> options,
         ILogger<CommitmentExpired> logger, CancellationToken cancellationToken) =>
-        OnceAsync(inbox, message, clock, Lease(options), logger, cancellationToken, () =>
+        OnceAsync(inbox, message, clock, Lease(options), logger, cancellationToken, async () =>
         {
             logger.LogInformation(
-                "Commitment {CommitmentId} expired unanswered; capacity released, case {CaseId} needs a new invitation.",
+                "Commitment {CommitmentId} expired unanswered; capacity released, case {CaseId} enters the next coverage wave.",
                 message.CommitmentId, message.CaseId);
-            return Task.CompletedTask;
+            // Response window elapsed with no answer: expand the wave.
+            await CoordinateAsync(coordinator, message.CaseId, logger, cancellationToken);
         });
 
     public static Task HandleAsync(
@@ -149,6 +184,21 @@ public static class IntegrationEventHandler
                 "Case {CaseId} outcome: {Outcome}.", message.CaseId, message.Outcome);
             return Task.CompletedTask;
         });
+
+    private static async Task CoordinateAsync(
+        CoordinateCaseHandler coordinator, Guid caseId, ILogger logger,
+        CancellationToken cancellationToken)
+    {
+        var result = await coordinator.HandleAsync(
+            new CoordinateCaseCommand(caseId), cancellationToken);
+        if (result.IsFailure)
+            logger.LogWarning("Coverage coordination failed for case {CaseId}: {Error}",
+                caseId, result.Error.Message);
+        else
+            logger.LogInformation(
+                "Coverage for case {CaseId}: {State}, {Proposed} proposal(s) in this wave.",
+                caseId, result.Value.Coverage.State, result.Value.ProposedCommitmentIds.Count);
+    }
 
     private static TimeSpan Lease(IOptions<WorkerOptions> options) =>
         TimeSpan.FromSeconds(Math.Max(10, options.Value.InboxLeaseSeconds));

@@ -2,6 +2,7 @@ using System.Text.Json;
 using EleosHope.Application;
 using EleosHope.Application.Abstractions;
 using EleosHope.Application.Common;
+using EleosHope.Application.Features.Coordination;
 using Microsoft.Extensions.Configuration;
 using EleosHope.Application.IntegrationEvents;
 using EleosHope.Infrastructure;
@@ -30,6 +31,9 @@ builder.Services.Configure<WorkerOptions>(builder.Configuration.GetSection("Work
 builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection("Email"));
 // Telegram notifications: same .env pattern (Telegram__* variables).
 builder.Services.Configure<TelegramOptions>(builder.Configuration.GetSection("Telegram"));
+// Geographic coverage waves (Arlex, 2026-12-21): ETA thresholds and
+// response window from the .env file (Coverage__* mapped in compose).
+builder.Services.Configure<CoverageOptions>(builder.Configuration.GetSection("Coverage"));
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(postgres);
 // AddApplication registers slices that require an ICurrentActor; the Worker

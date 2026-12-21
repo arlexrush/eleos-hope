@@ -10,6 +10,7 @@ using EleosHope.Domain.Providers.Aggregates;
 using EleosHope.Domain.Providers.Enums;
 using EleosHope.Domain.Providers.ValueObjects;
 using EleosHope.Domain.SharedKernel.ValueObjects;
+using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace EleosHope.Tests.Application;
@@ -156,7 +157,8 @@ public class ApplicationSliceTests
 
         // The monitor's agent reads the confirmed logistics operation.
         var status = await new GetCaseStatusHandler(
-            cases, commitments, providers, Monitor())
+            cases, commitments, providers, new FakeActorRepository(),
+            new FakeClock(Now), Monitor(), Options.Create(new CoverageOptions()))
             .HandleAsync(new GetCaseStatusQuery(caseId));
         Assert.True(status.IsSuccess);
         Assert.Equal("resources_confirmed", status.Value.Logistics.State);
@@ -194,7 +196,9 @@ public class ApplicationSliceTests
         var (cases, caseId) = await SeedCaseAsync();
         var other = new FakeCurrentActor(Guid.NewGuid(), ActorRole.Monitor, Scopes.CasesReadOwn);
         var handler = new GetCaseStatusHandler(
-            cases, new FakeCommitmentRepository(), new FakeProviderRepository(), other);
+            cases, new FakeCommitmentRepository(), new FakeProviderRepository(),
+            new FakeActorRepository(), new FakeClock(Now), other,
+            Options.Create(new CoverageOptions()));
 
         var result = await handler.HandleAsync(new GetCaseStatusQuery(caseId));
 

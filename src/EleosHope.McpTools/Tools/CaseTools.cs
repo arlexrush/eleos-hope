@@ -73,7 +73,10 @@ public sealed class CaseTools(
         "Read the status of a case you reported (or any case if you coordinate). " +
         "Returns the public view, remaining needs and the logistics confirmation: " +
         "commitments with provider name, reserved quantity and legs (who does what, " +
-        "by when) so you can tell your person what help arrives. Never the exact location.")]
+        "by when) so you can tell your person what help arrives, plus the geographic " +
+        "coverage state (searching near, expanding search, nearest viable provider at " +
+        "X estimated minutes, or no viable provider yet): relay its message as-is. " +
+        "Never the exact location.")]
     public async Task<string> GetCaseStatus(
         [Description("Case id.")] Guid caseId,
         CancellationToken cancellationToken = default) =>

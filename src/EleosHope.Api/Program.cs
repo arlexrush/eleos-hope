@@ -5,6 +5,7 @@ using EleosHope.Api.Endpoints;
 using EleosHope.Api.Security;
 using EleosHope.Application;
 using EleosHope.Application.Abstractions;
+using EleosHope.Application.Features.Coordination;
 using EleosHope.Domain.Identity.Enums;
 using EleosHope.Infrastructure;
 using EleosHope.Infrastructure.Persistence.Auth;
@@ -27,6 +28,9 @@ builder.Services.Configure<AuthSettings>(builder.Configuration.GetSection("Auth"
 // Telegram notifications: values from the .env-fed "Telegram" section;
 // disabled/unconfigured leaves the webhook unmapped in effect (404).
 builder.Services.Configure<TelegramOptions>(builder.Configuration.GetSection("Telegram"));
+// Geographic coverage waves: thresholds/response window from .env
+// (Coverage__*); get_case_status reads them for the human state.
+builder.Services.Configure<CoverageOptions>(builder.Configuration.GetSection("Coverage"));
 
 var connectionString = builder.Configuration.GetConnectionString("EleosHope")
     ?? throw new InvalidOperationException(

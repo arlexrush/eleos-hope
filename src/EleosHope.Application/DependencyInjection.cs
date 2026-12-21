@@ -25,6 +25,7 @@ public static class DependencyInjection
         services.AddScoped<AcceptCommitmentHandler>();
         services.AddScoped<DeclineInvitationHandler>();
         services.AddScoped<ExpireCommitmentsHandler>();
+        services.AddScoped<CoordinateCaseHandler>();
         services.AddScoped<ListMyNotificationsHandler>();
         services.AddScoped<MarkNotificationsReadHandler>();
         services.AddScoped<LinkTelegramHandler>();
