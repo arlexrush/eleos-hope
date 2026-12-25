@@ -29,7 +29,9 @@ function Invoke-Native {
     $previous = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {
-        & $Exe @Arguments
+        # La salida va a la consola, no al retorno: si no, la funcion
+        # devuelve salida + codigo y las comparaciones -ne 0 mienten.
+        & $Exe @Arguments | Out-Host
         $code = $LASTEXITCODE
     } finally {
         $ErrorActionPreference = $previous
