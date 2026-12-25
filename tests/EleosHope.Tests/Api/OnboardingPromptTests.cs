@@ -1,4 +1,5 @@
 using EleosHope.Api.Endpoints;
+using EleosHope.Api.Security;
 using Xunit;
 
 namespace EleosHope.Tests.Api;
@@ -33,9 +34,28 @@ public sealed class OnboardingPromptTests
         Assert.Contains("no una página externa ni código suelto", prompt);
         Assert.Contains("reutilizarla en sesiones futuras", prompt);
         Assert.Contains("sin esperar aprobación", prompt);
-        Assert.Contains("asociado a su endpoint o URL real", prompt);
+        Assert.Contains("asociada a su endpoint real", prompt);
+        Assert.Contains("Nunca me muestres botones ni", prompt);
+        Assert.Contains("endpoints de máquina", prompt);
+        Assert.Contains("JSON crudo", prompt);
+        Assert.Contains("estados humanos", prompt);
         Assert.Contains("botones decorativos ni acciones simuladas", prompt);
         Assert.DoesNotContain("solicitante", prompt);
+        // Conversational UX model (Arlex, 2026-12-17): MCP is for agents.
+        Assert.Contains("El MCP es para ti, mi agente, no para mí", prompt);
+        Assert.Contains("formularios de reporte y recursos son opcionales", prompt);
+        Assert.Contains("por chat o", prompt);
+        Assert.Contains("confirmación logística", prompt);
+        Assert.Contains("pregunta de reporte o recurso", prompt);
+        Assert.Contains("formulario o asistencia por texto o voz", prompt);
+        // Silence while building (Arlex, 2026-12-17): no process narration.
+        Assert.Contains("constrúyela en silencio", prompt);
+        Assert.Contains("ningún texto mientras la generas", prompt);
+        Assert.Contains("sin narrar lo que haces", prompt);
+        Assert.Contains("tu primer mensaje", prompt);
+        Assert.Contains("Revisa mis avisos al conectar", prompt);
+        Assert.Contains("sistema de diseño cerrado", prompt);
+        Assert.Contains("checklist visual", prompt);
     }
 
     [Fact]
@@ -53,6 +73,20 @@ public sealed class OnboardingPromptTests
         Assert.DoesNotContain(" ", claude);
     }
     [Fact]
+    public void ConnectorInstructions_CoverClaudeAndChatGpt()
+    {
+        var html = OnboardingEndpoints.BuildConnectorInstructions(Resource);
+
+        Assert.Contains(Resource, html);
+        Assert.Contains("En Claude", html);
+        Assert.Contains("conector personalizado", html);
+        Assert.Contains("En ChatGPT", html);
+        Assert.Contains("servidor MCP", html);
+        Assert.Contains("OAuth", html);
+        Assert.Contains("Nunca compartas tu contraseña", html);
+    }
+
+    [Fact]
     public void ConsoleSpec_IsVersionedAndCarriesAntiSimulationRule()
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
@@ -62,8 +96,19 @@ public sealed class OnboardingPromptTests
         Assert.Contains("no simular", spec);
         Assert.Contains("create_case", spec);
         Assert.Contains("112", spec);
+        Assert.Contains("solicita siempre al monitor compartir su geolocalización", spec);
+        Assert.Contains("track_case_resources", spec);
+        Assert.Contains("Ayuda en camino", spec);
+        Assert.Contains("Llega en unos X min", spec);
         // Every button maps to a real endpoint or URL (Arlex, 2026-12-16).
-        Assert.Contains("Mapa obligatorio: botón → endpoint o URL", spec);
+        Assert.Contains("Mapa obligatorio: acción humana → endpoint o URL", spec);
+        Assert.Contains("Endpoints de máquina: nunca interfaz humana", spec);
+        Assert.Contains("Nunca crees un botón «Ver descubrimiento»", spec);
+        Assert.Contains("Contrato interno del agente", spec);
+        Assert.Contains("no muestres la tabla", spec);
+        Assert.Contains("Todavía no puedo conectarme a Eleos", spec);
+        Assert.Contains("ajustes de su agente", spec);
+        Assert.DoesNotContain("| Conectar mi agente (descubrimiento)", spec);
         Assert.Contains("Ningún botón sin", spec);
         Assert.Contains("POST https://auth.eleoshope.org/connect/register", spec);
         Assert.Contains("GET/POST https://auth.eleoshope.org/account/join", spec);
@@ -71,6 +116,56 @@ public sealed class OnboardingPromptTests
         Assert.Contains("herramienta `publish_capacity`", spec);
         Assert.Contains("No expuestos al voluntario", spec);
         Assert.Contains("próximamente", spec);
+        // Conversational UX model is the norm (Arlex, 2026-12-17).
+        Assert.Contains("Modelo de experiencia", spec);
+        Assert.Contains("El MCP es para los agentes, no para los humanos", spec);
+        Assert.Contains("Interfaz obligatoria mínima", spec);
+        Assert.Contains("conexión,", spec);
+        Assert.Contains("autenticación, registro y login", spec);
+        Assert.Contains("Formularios opcionales", spec);
+        Assert.Contains("solo se muestran si la persona lo", spec);
+        Assert.Contains("Flujo principal conversacional", spec);
+        Assert.Contains("por chat o por voz", spec);
+        Assert.Contains("Confirmación logística", spec);
+        Assert.Contains("logistics", spec);
+        Assert.Contains("Ya estás dentro", spec);
+        // Initial flow + persistent session (Arlex, 2026-12-17).
+        Assert.Contains("Flujo inicial y sesión persistente", spec);
+        Assert.Contains("El QR lleva a la página /unirse", spec);
+        Assert.Contains("no debería loguearse otra vez", spec);
+        Assert.Contains("refresh token rotativo", spec);
+        Assert.Contains("sin pedir login de nuevo", spec);
+        Assert.Contains("si tiene algún reporte", spec);
+        Assert.Contains("poner algún recurso a disposición", spec);
+        Assert.Contains("asistas por texto o voz", spec);
+        // Silence while building (Arlex, 2026-12-17).
+        Assert.Contains("Silencio mientras construyes", spec);
+        Assert.Contains("no generes ningún texto", spec);
+        Assert.Contains("voy a leer la especificación", spec);
+        Assert.Contains("primer mensaje", spec);
+        Assert.Contains("una sola frase breve", spec);
+        Assert.Contains("errores reales sí se comunican", spec);
+        // Cross-agent parity is normative (Arlex, 2026-12-20): same
+        // functionality, UX and UI in Muse, ChatGPT, Claude, Gemini.
+        Assert.Contains("Paridad entre agentes (norma verificable", spec);
+        Assert.Contains("mismas", spec);
+        Assert.Contains("funcionalidades, mismas características de experiencia de", spec);
+        Assert.Contains("Actualización silenciosa del estado (norma)", spec);
+        Assert.Contains("nunca reinicia la página ni", spec);
+        Assert.Contains("posición de lectura se conserva siempre", spec);
+        Assert.Contains("tarjeta", spec);
+        Assert.Contains("formularios abiertos y texto a medias", spec);
+        Assert.Contains("Sin animaciones de entrada repetidas", spec);
+        Assert.Contains("Botones nunca muertos", spec);
+        Assert.Contains("Ya estoy consultando a Eleos por esta incidencia", spec);
+        Assert.Contains("confirmando» eterno", spec);
+        Assert.Contains("caduca con motivo y reintento", spec);
+        Assert.Contains("Tarjetas tocables y panel de seguimiento (norma)", spec);
+        Assert.Contains("sin pines inventados", spec);
+        Assert.Contains("Estoy en el sitio · poner el", spec);
+        Assert.Contains("No quedó compartida", spec);
+        Assert.Contains("Checklist de paridad entre agentes", spec);
+        Assert.Contains("criterio de aceptación", spec);
     }
 
     [Fact]
@@ -78,7 +173,7 @@ public sealed class OnboardingPromptTests
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
 
-        Assert.Equal("1.5", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("1.19", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("consola de referencia es la construida por Gemini", spec);
         Assert.Contains("no", spec);
         Assert.Contains("inventar otra", spec);
@@ -103,10 +198,10 @@ public sealed class OnboardingPromptTests
         Assert.Contains("#e8836b", spec);
         Assert.Contains("Patrones por tarea", spec);
         Assert.Contains("Estoy de servicio", spec);
-        Assert.Contains("Microcopys", spec);
+        Assert.Contains("Microcopy exacto", spec);
         Assert.Contains("borrador local", spec);
         Assert.Contains("Movimiento, animación y 3D didáctico", spec);
-        Assert.Contains("mini-juego guiado", spec);
+        Assert.Contains("Mini-juego 3D didáctico guiado", spec);
         Assert.Contains("arrastrar para girar", spec);
         Assert.Contains("prefers-reduced-motion", spec);
         Assert.Contains("nunca simula progreso", spec);
@@ -139,5 +234,104 @@ public sealed class OnboardingPromptTests
         Assert.Contains(".scene{perspective:", html);
         Assert.Contains("preserve-3d", html);
     }
-}
 
+    [Fact]
+    public void TunnelBase_PromptAndSpecAnnouncePublicUrlOnly()
+    {
+        const string tunnel = "https://54d63tg5-5090.uks1.devtunnels.ms";
+        var prompt = OnboardingEndpoints.BuildJoinPrompt(tunnel + "/mcp", tunnel + "/");
+        var spec = OnboardingEndpoints.BuildConsoleSpec(tunnel + "/mcp", tunnel + "/");
+
+        Assert.Contains(tunnel + "/mcp", prompt);
+        Assert.Contains(tunnel + "/unirse/consola", prompt);
+        Assert.Contains("GET " + tunnel + "/.well-known/oauth-protected-resource", spec);
+        Assert.Contains("POST " + tunnel + "/connect/register", spec);
+        Assert.DoesNotContain("localhost", prompt);
+        Assert.DoesNotContain("localhost", spec);
+        Assert.DoesNotContain("api:5080", spec);
+    }
+
+    [Fact]
+    public void ProductionBase_SpecSplitsAuthAndResourceHosts()
+    {
+        var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
+
+        Assert.Contains("GET https://mcp.eleoshope.org/.well-known/oauth-protected-resource", spec);
+        Assert.Contains("GET https://auth.eleoshope.org/connect/authorize", spec);
+        Assert.DoesNotContain("localhost", spec);
+    }
+
+    [Fact]
+    public void ForwardedHost_OnlyConfiguredPublicHostsAreTrusted()
+    {
+        var tunnel = PublicBaseUrls.From(
+            "https://54d63tg5-5090.uks1.devtunnels.ms/",
+            "https://54d63tg5-5090.uks1.devtunnels.ms/mcp");
+        Assert.True(tunnel.IsAllowedForwardedHost("54d63tg5-5090.uks1.devtunnels.ms"));
+        Assert.False(tunnel.IsAllowedForwardedHost("api:5080"));
+        Assert.False(tunnel.IsAllowedForwardedHost("evil.example"));
+        Assert.False(tunnel.IsAllowedForwardedHost(null));
+
+        var production = PublicBaseUrls.From(Issuer, Resource);
+        Assert.True(production.IsAllowedForwardedHost("auth.eleoshope.org"));
+        Assert.True(production.IsAllowedForwardedHost("mcp.eleoshope.org"));
+        Assert.False(production.IsAllowedForwardedHost("localhost:5090"));
+    }
+
+    [Fact]
+    public void HomePage_SignedIn_IsMainPageWithNavigationAndHeaderLogout()
+    {
+        var html = HomePage.Build(true, "Arlex", "Administrator", "token-123");
+
+        Assert.Contains("Ya estás dentro", html);
+        Assert.Contains("Arlex", html);
+        Assert.Contains("Administración", html);
+        // Real navigation, not a dead-end card (Arlex, 2026-12-20).
+        Assert.Contains("href=\"/sala\"", html);
+        Assert.Contains("href=\"/unirse\"", html);
+        Assert.Contains("href=\"/estado\"", html);
+        Assert.DoesNotContain("href=\"/health\"", html);
+        // Logout in the header, where Entrar/Registrarme sit anonymous.
+        var header = html[..html.IndexOf("</header>", StringComparison.Ordinal)];
+        Assert.Contains("/account/logout", header);
+        Assert.Contains("Cerrar sesión", header);
+        Assert.Contains("token-123", header);
+        Assert.DoesNotContain("/account/login", html);
+        Assert.DoesNotContain("Registrarme", html);
+    }
+
+    [Fact]
+    public void StatusPage_IsHumanAndLinksBack()
+    {
+        var html = HomePage.StatusPage(true, "token-123");
+
+        Assert.Contains("Eleos está en marcha", html);
+        Assert.Contains("href=\"/\"", html);
+        Assert.Contains("Cerrar sesión", html);
+    }
+
+    [Fact]
+    public void HomePage_Anonymous_ShowsJoinAndLogin()
+    {
+        var html = HomePage.Build(false, null, null, null);
+
+        Assert.Contains("Unirme a la red", html);
+        var header = html[..html.IndexOf("</header>", StringComparison.Ordinal)];
+        Assert.Contains("/account/login", header);
+        Assert.Contains("Entrar", header);
+        Assert.Contains("Registrarme", header);
+        Assert.DoesNotContain("Cerrar sesión", html);
+        Assert.DoesNotContain("Ya estás dentro", html);
+        // Situational room is Administrator-only: no public link.
+        Assert.DoesNotContain("href=\"/sala\"", html);
+    }
+
+    [Fact]
+    public void HomePage_Volunteer_HasNoSituationalRoomCard()
+    {
+        var html = HomePage.Build(true, "Vecina", "Volunteer", "token-123");
+
+        Assert.DoesNotContain("href=\"/sala\"", html);
+        Assert.Contains("href=\"/unirse\"", html);
+    }
+}

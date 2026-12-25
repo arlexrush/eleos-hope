@@ -543,3 +543,89 @@ correo al suspender/reactivar y confirmación de email del voluntario.
   issuer/resource, ni conexiones, ni rutas). `.env.*.example` documentan
   cada variable por secciones, sin secretos reales; producción sigue
   exigiendo secretos con `:?` y sin puertos de datos.
+
+- **Base pública anunciada (2026-12-17)**: prompt de `/unirse`,
+  especificación `/unirse/consola`, mapa botón→endpoint, discovery
+  OAuth y PRM anuncian solo la base pública configurada en el `.env`
+  (`AUTH_ISSUER`/`AUTH_RESOURCE`): la URL fija de Dev Tunnels
+  `https://54d63tg5-5090.uks1.devtunnels.ms` en desarrollo,
+  `auth.eleoshope.org`/`mcp.eleoshope.org` en producción. El Api honra
+  `X-Forwarded-Host` solo desde el Gateway conocido y solo si coincide
+  con el host configurado; nunca se anuncia `api:5080` ni `localhost`
+  cuando la base pública está puesta.
+
+
+## Modelo de experiencia de usuario (2026-12-17)
+
+Decisión de Arlex: **el MCP es para los agentes, no para los humanos**.
+La interfaz obligatoria del artefacto conector es solo conexión,
+autenticación, registro y login; los formularios de reporte y de oferta
+de recursos son opcionales, solo si la persona los desea. El flujo
+principal es conversacional: el agente pregunta por chat o por voz
+todos los datos del reporte o de la oferta, los prepara y los envía al
+servidor MCP; Eleos responde con la confirmación logística
+(`logistics`: estado, resumen, próximos pasos y compromisos con
+proveedor, cantidad reservada y tramos —quién hace qué y para cuándo,
+incluida la cadena de transporte—) y el agente se lo hace saber o se lo
+muestra a la persona como mejor considere, si hace falta con otro
+artefacto o interfaz. Sin compromiso confirmado no se promete ayuda:
+«reporte recibido, ayuda en gestión». Las páginas web de Eleos sirven
+solo para registro, login y consentimiento; con sesión activa la raíz
+muestra «Ya estás dentro» con identidad/rol y salida, sin botones de
+unirse/entrar. Especificación canónica de consola v1.10: silencio mientras el agente
+construye el artefacto —ningún texto narrando el proceso; su primer
+mensaje, con la consola lista, ya es la interacción (estado humano y
+pregunta reporte/recurso y formulario o asistencia por texto/voz), y
+solo los errores reales se comunican, en lenguaje humano—. El
+descubrimiento
+OAuth/MCP, el registro de cliente, los tokens y las llamadas MCP son
+internos del agente; prohibido exponerlos como botones/enlaces al
+humano o mostrar JSON crudo (defecto visto en Claude el 2026-12-17:
+botón «Ver descubrimiento»). La UI solo muestra estados y acciones
+humanas; si el agente no puede enchufar el MCP desde su chat, lo dice
+en lenguaje humano y guía a los ajustes del agente.
+
+
+### Flujo inicial y sesión persistente (precisión de Arlex, 2026-12-17)
+
+El flujo inicial se mantiene: el QR lleva a la página `/unirse` y la
+persona elige el agente; el agente monta el artefacto de conexión para
+conectar el MCP server y dar de alta, autenticar y loguear al usuario.
+Una vez logueado, no debería loguearse otra vez nunca: sesión
+persistente con refresh token rotativo de larga duración (90 días sin
+uso) y cookie persistente deslizante de 30 días; la consola reutiliza
+la conexión entre sesiones sin pedir login de nuevo, salvo revocación
+o expiración real (cierre explícito, suspensión o refresh caducado).
+Ya dentro, el agente pregunta al usuario si tiene algún reporte que
+hacer o si quiere poner algún recurso a disposición de la red, y
+también si desea reportar por formulario o si desea que él lo asista
+por texto o voz haciendo las preguntas correspondientes.
+
+### Notificaciones slice 1 (implementado 2026-12-17)
+
+Eleos no puede iniciar un chat dentro del agente personal de otra
+persona: la conexión MCP la abre el agente de la persona. Por eso el
+aviso espera en Eleos y el agente lo recoge. Al reservar, el slice de
+coordinación publica `CommitmentProposed` por el outbox (caso,
+proveedor, actor proveedor, zona pública, cantidad, caducidad y
+tramos; sin ubicación exacta); el Worker, idempotente con su inbox,
+escribe el aviso en la bandeja por actor
+(`eleos.actor_notifications`, único por evento fuente, leído/no leído,
+caducidad alineada con la propuesta). Al aceptar se publica
+`CommitmentAccepted` y al rechazar `CommitmentDeclined`, ambos
+dirigidos al monitor que reportó el caso. La herramienta MCP
+`list_my_notifications` (scope `commitments:respond`, roles
+monitor/proveedor/coordinador, nunca `coordination:manage` para
+voluntarios) devuelve solo los avisos propios, con `commitmentId` y
+tramos para aceptar/rechazar; `mark_notifications_read` los marca
+leídos tras presentarlos. La consola v1.10 ordena al agente revisar
+avisos al conectar y periódicamente en sesión y presentarlos en
+lenguaje humano, sin endpoints de máquina visibles y con el silencio
+al construir intacto. Slice 2 (2026-12-17): correo real enchufado en
+el mismo `INotificationChannel` sin tocar handlers: bandeja primero
+(fuente de verdad, idempotente) y correo SMTP después a la dirección
+registrada del actor, en español y lenguaje humano, sin ubicación
+exacta; si el correo falla, el Worker reintenta sin perder ni duplicar
+el aviso. Todo por `.env`: en develop remitente de pruebas y enlaces
+al túnel; en producción remitente `@eleoshope.org` con SPF/DKIM/DMARC
+y enlaces al dominio. Guía: `docs/correo-notificaciones.md`.

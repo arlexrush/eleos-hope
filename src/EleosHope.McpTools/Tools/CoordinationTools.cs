@@ -7,14 +7,32 @@ namespace EleosHope.McpTools.Tools;
 /// <summary>Commitment tools: reserve (coordinator) and respond (provider).</summary>
 [McpServerToolType]
 public sealed class CoordinationTools(
+    CoordinateCaseHandler coordinateCase,
     ReserveResourceHandler reserveResource,
     AcceptCommitmentHandler acceptCommitment,
     DeclineInvitationHandler declineInvitation)
 {
+    [McpServerTool(Name = "coordinate_case"), Description(
+        "Eleos_Coordinador: mobilise a case's remaining needs in geographic ETA waves " +
+        "(Arlex, 2026-12-21). Viable offers are ordered by estimated arrival; only the " +
+        "nearest wave (default ETA <= 30 min) is proposed, only enough to cover the " +
+        "need — never everybody at once. On decline, expiry or partial acceptance the " +
+        "next wave (45, 60, 90, 120 min, then no cap) enters automatically via the " +
+        "Worker, so no incident is left without the nearest viable provider, however " +
+        "far. The response carries the human coverage state to relay (searching near, " +
+        "expanding search, nearest provider at X estimated minutes, or no viable " +
+        "provider yet). Coordination also runs automatically when a case is reported.")]
+    public async Task<string> CoordinateCase(
+        [Description("Case id.")] Guid caseId,
+        CancellationToken cancellationToken = default) =>
+        ToolSupport.Ok(await coordinateCase.HandleAsync(
+            new CoordinateCaseCommand(caseId), cancellationToken));
+
     [McpServerTool(Name = "reserve_resource"), Description(
-        "Coordinator: reserve provider capacity for a case and propose the commitment with " +
+        "Eleos_Coordinador: reserve provider capacity for a case and propose the commitment with " +
         "its logistics legs (who does what, by when). The provider still has to accept; " +
-        "capacity is released if they decline or the commitment expires.")]
+        "capacity is released if they decline or the commitment expires. The response " +
+        "carries the logistics confirmation with the proposed legs.")]
     public async Task<string> ReserveResource(
         [Description("Case id.")] Guid caseId,
         [Description("Provider id owning the offer.")] Guid providerId,
@@ -32,7 +50,8 @@ public sealed class CoordinationTools(
     }
 
     [McpServerTool(Name = "accept_commitment"), Description(
-        "Accept a commitment proposed to your provider profile before it expires.")]
+        "Accept a commitment proposed to your provider profile before it expires. " +
+        "The response confirms the logistics operation (legs and deadlines) to relay.")]
     public async Task<string> AcceptCommitment(
         [Description("Commitment id.")] Guid commitmentId,
         CancellationToken cancellationToken = default) =>

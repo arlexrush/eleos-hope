@@ -24,6 +24,9 @@ public sealed class GatewayOptions
 
     // Route paths. Centralised in .env so the public surface can change
     // without touching code or appsettings.
+    // Exact root: the Api landing page. Login redirects here by default,
+    // so without this route the browser lands on a Gateway 404.
+    public string RootPath { get; set; } = "/";
     public string ApiPath { get; set; } = "/api/{**catch-all}";
     public string McpPath { get; set; } = "/mcp/{**catch-all}";
     public string OAuthMetadataPath { get; set; } = "/.well-known/{**catch-all}";
@@ -31,6 +34,8 @@ public sealed class GatewayOptions
     public string SituationRoomPath { get; set; } = "/sala/{**catch-all}";
     public string ConnectPath { get; set; } = "/connect/{**catch-all}";
     public string AccountPath { get; set; } = "/account/{**catch-all}";
+    public string TelegramPath { get; set; } = "/telegram/{**catch-all}";
+    public string StatusPath { get; set; } = "/estado";
 
     /// <summary>Fixed-window rate limit per client IP.</summary>
     public int RateLimitPermitLimit { get; set; } = 120;
@@ -46,6 +51,7 @@ public sealed class GatewayOptions
         string[]? authHosts = string.IsNullOrWhiteSpace(AuthHost) ? null : [AuthHost.Trim()];
         return
         [
+            Route("root", RootPath),
             Route("api", ApiPath),
             Route("mcp", McpPath),
             Route("oauth-metadata", OAuthMetadataPath),
@@ -53,6 +59,8 @@ public sealed class GatewayOptions
             Route("sala", SituationRoomPath),
             Route("auth-connect", ConnectPath, authHosts),
             Route("auth-account", AccountPath, authHosts),
+            Route("telegram", TelegramPath),
+            Route("estado", StatusPath),
         ];
 
         static RouteConfig Route(string id, string path, string[]? hosts = null) => new()
@@ -63,6 +71,10 @@ public sealed class GatewayOptions
         };
     }
 
+    // YARP forwards X-Forwarded-For/Proto/Host to the Api by default, so
+    // the Api sees the public host (tunnel or eleoshope.org) instead of
+    // the internal destination address; the Api only honours that host
+    // when it matches its configured public base.
     public IReadOnlyList<ClusterConfig> BuildClusters() =>
     [
         new ClusterConfig

@@ -31,12 +31,66 @@ public sealed record CapacityPublished(
     int Available,
     DateTimeOffset ExpiresAt) : IIntegrationEvent;
 
+/// <summary>One logistics leg carried by a commitment event (no locations).</summary>
+public sealed record CommitmentLegEvent(
+    Guid OwnerActorId,
+    string Description,
+    DateTimeOffset DueAt);
+
+/// <summary>
+/// A commitment was proposed to a provider: the Worker turns this into a
+/// notice in the provider actor's inbox, with the commitment id and legs
+/// their agent needs to accept or decline. Public area only.
+/// </summary>
+public sealed record CommitmentProposed(
+    Guid EventId,
+    DateTimeOffset OccurredAt,
+    Guid CommitmentId,
+    Guid CaseId,
+    Guid ProviderId,
+    Guid ProviderActorId,
+    string PublicArea,
+    int ReservedQuantity,
+    DateTimeOffset ExpiresAt,
+    IReadOnlyList<CommitmentLegEvent> Legs) : IIntegrationEvent;
+
 public sealed record CommitmentAccepted(
     Guid EventId,
     DateTimeOffset OccurredAt,
     Guid CommitmentId,
     Guid CaseId,
-    Guid ProviderId) : IIntegrationEvent;
+    Guid ProviderId,
+    // Monitor who reported the case, notified of the confirmation.
+    // Optional so outbox rows written before this field still deserialize.
+    Guid ReportedByActorId = default,
+    string PublicArea = "") : IIntegrationEvent;
+
+/// <summary>The invited provider declined; the monitor is notified so
+/// coordination can mobilise another provider.</summary>
+public sealed record CommitmentDeclined(
+    Guid EventId,
+    DateTimeOffset OccurredAt,
+    Guid CommitmentId,
+    Guid CaseId,
+    Guid ProviderId,
+    Guid ReportedByActorId,
+    string PublicArea) : IIntegrationEvent;
+
+/// <summary>
+/// An accepted resource entered the nearby radius of the case (or its
+/// ETA dropped under the threshold): the monitor at the scene is
+/// alerted once per commitment. Carries the estimated minutes and the
+/// public area only — never the provider's exact position.
+/// </summary>
+public sealed record ResourceNearby(
+    Guid EventId,
+    DateTimeOffset OccurredAt,
+    Guid CommitmentId,
+    Guid CaseId,
+    Guid ProviderId,
+    Guid ReportedByActorId,
+    string PublicArea,
+    int EtaMinutes) : IIntegrationEvent;
 
 public sealed record OutcomeRecorded(
     Guid EventId,

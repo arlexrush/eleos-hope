@@ -1,23 +1,11 @@
 <Solution>
-  <Folder Name="/.github/" />
-  <Folder Name="/.github/workflows/">
-    <File Path=".github/workflows/ci.yml" />
-  </Folder>
-  <Folder Name="/docker/">
-    <File Path=".env.dev" />
-    <File Path=".env.dev.example" />
-    <File Path=".env.prod" />
-    <File Path=".env.prod.example" />
-    <File Path=".gitignore" />
-    <File Path="docker-compose.prod.yml" />
-    <File Path="docker-compose.yml" />
-  </Folder>
-  <Project Path="src/EleosHope.Api/EleosHope.Api.csproj" />
-  <Project Path="src/EleosHope.Application/EleosHope.Application.csproj" />
   <Project Path="src/EleosHope.Domain/EleosHope.Domain.csproj" />
-  <Project Path="src/EleosHope.Gateway/EleosHope.Gateway.csproj" />
+  <Project Path="src/EleosHope.Application/EleosHope.Application.csproj" />
   <Project Path="src/EleosHope.Infrastructure/EleosHope.Infrastructure.csproj" />
   <Project Path="src/EleosHope.McpTools/EleosHope.McpTools.csproj" />
+  <Project Path="src/EleosHope.Api/EleosHope.Api.csproj" />
+  <Project Path="src/EleosHope.Gateway/EleosHope.Gateway.csproj" />
   <Project Path="src/EleosHope.Worker/EleosHope.Worker.csproj" />
   <Project Path="tests/EleosHope.Tests/EleosHope.Tests.csproj" />
+  <Project Path="tools/EleosHope.MailAuthorization/EleosHope.MailAuthorization.csproj" />
 </Solution>

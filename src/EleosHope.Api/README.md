@@ -54,17 +54,18 @@ dotnet run --project src/EleosHope.Api --urls http://localhost:5080
    ```powershell
    curl -X POST http://localhost:5080/api/invitations `
      -H "Authorization: Bearer <token-admin>" -H "Content-Type: application/json" `
-     -d '{"role":"Monitor","email":"monitor@example.org","zone":"Benimàmet"}'
+     -d '{"role":"Volunteer","email":"voluntaria@example.org","zone":"Benimàmet"}'
    ```
 
    La respuesta trae el `token` de invitación una sola vez.
 
-2. Registro del monitor (solo con invitación; rol/zona salen de ella):
+2. Registro de la voluntaria (solo con invitación; rol/zona salen de ella.
+   Toda voluntaria entra con ambos atributos, monitor y proveedor):
 
    ```powershell
    curl -X POST http://localhost:5080/account/register `
      -H "Content-Type: application/json" `
-     -d '{"invitationToken":"<token>","email":"monitor@example.org","password":"<clave-larga>","displayName":"Monitor Uno"}'
+     -d '{"invitationToken":"<token>","email":"voluntaria@example.org","password":"<clave-larga>","displayName":"Voluntaria Uno"}'
    ```
 
 3. Token para el agente: flujo authorization code + PKCE. La forma práctica
@@ -74,7 +75,8 @@ dotnet run --project src/EleosHope.Api --urls http://localhost:5080
    el formulario web (`GET /account/login`, con token antiforgery) y se
    acepta el consentimiento.
 
-   Metadatos para descubrimiento del cliente:
+   Metadatos para descubrimiento del cliente (internos del agente;
+nunca se exponen como botón/enlace al humano ni como JSON en la UI):
    `GET /.well-known/oauth-protected-resource` (RFC 9728) y
    `GET /.well-known/openid-configuration` (OpenIddict).
 
@@ -101,11 +103,29 @@ Herramientas: `create_case`, `add_observation`, `get_case_status`,
   sobrevive en el nuevo access token; revocar el mandato corta el refresh.
 - Access token 15 min con `sub`, `actor_id`, `role`, `scope`; audiencia =
   recurso MCP (RFC 8707: si el cliente pide otro recurso, se rechaza).
-- Registro solo por invitación de un solo uso (hash almacenado), atómico:
-  claim condicional de la invitación + usuario + actor (+ perfil Provider
-  para roles Provider/Coordinator) en una sola transacción sobre la misma
-  base PostgreSQL; si algo falla, la invitación queda reutilizable.
+- Registro por invitación de un solo uso (hash almacenado) o público por
+  QR (`/account/join`, sin elección de rol), atómico: claim condicional
+  de la invitación si la hay + usuario + actor voluntario con ambos
+  atributos (monitor y proveedor) + perfil de proveedor vacío + mandato
+  con los scopes de ambos, en una sola transacción sobre la misma base
+  PostgreSQL; si algo falla, la invitación queda reutilizable.
+  `Eleos_Coordinador` es la identidad del software que coordina, no un
+  rol de registro; `Administrator` es la llave del propietario.
 - MCP solo bearer, sin cookies ni CORS abierto; cookie de login
   HttpOnly/Secure/SameSite solo para el flujo de autorización.
 - `X-Forwarded-*` solo de `Security:KnownProxies` (Gateway/proxy); sin
   proxies conocidos configurados, el middleware ni se activa.
+
+
+## Sesión persistente y confirmación logística
+
+Una vez logueada, la persona no debería loguearse otra vez: cookie
+persistente deslizante de 30 días y refresh token rotativo de 90 días
+sin uso; solo revocación/expiración real pide login de nuevo. Con
+sesión activa, `/`, `/account/login` y `/account/join` muestran «Ya
+estás dentro» sin botones de unirse/entrar. Las respuestas MCP
+`create_case`, `get_case_status`, `reserve_resource` y
+`accept_commitment`/`decline_invitation` llevan `logistics` (estado,
+resumen, próximos pasos y compromisos con proveedor, cantidad y
+tramos) para que el agente informe a su persona; nunca ubicación
+exacta ni datos de contacto de la persona afectada.

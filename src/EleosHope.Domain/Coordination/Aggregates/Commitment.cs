@@ -30,7 +30,23 @@ public sealed class Commitment : AggregateRoot<Guid>
     public int ReservedQuantity { get; private set; }
     public DateTimeOffset ExpiresAt { get; private set; }
     public CommitmentStatus Status { get; private set; }
+    /// <summary>
+    /// When the monitor was alerted that this resource entered the
+    /// nearby radius (Arlex, 2026-12-20). Persisted so the alert fires
+    /// exactly once per commitment, however often the provider's
+    /// on-duty position updates afterwards.
+    /// </summary>
+    public DateTimeOffset? NearbyAlertSentAt { get; private set; }
     public IReadOnlyCollection<CommitmentLeg> Legs => _legs.AsReadOnly();
+
+    /// <summary>Claims the one-time nearby alert. True only for the first caller.</summary>
+    public bool TryMarkNearbyAlertSent(DateTimeOffset now)
+    {
+        if (Status != CommitmentStatus.Accepted || NearbyAlertSentAt is not null)
+            return false;
+        NearbyAlertSentAt = now;
+        return true;
+    }
 
     public static Commitment Propose(Guid caseId, Guid providerId, Guid offerId, int reservedQuantity, DateTimeOffset expiresAt) =>
         new(Guid.NewGuid(), caseId, providerId, offerId, reservedQuantity, expiresAt);

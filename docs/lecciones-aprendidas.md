@@ -186,3 +186,190 @@ implementaciones EF en Infrastructure**.
   `Suspended` al enum: sin migración; `Pending|Rejected` quedan legados
   reactivables. Lección: no poner fricción de aprobación donde el
   modelo social es confianza; diseñar la revocación, no la espera.
+
+## Túnel Dev Tunnels y PowerShell (2026-12-17)
+
+- **NativeCommandError con `$ErrorActionPreference = "Stop"`**: en
+  Windows PowerShell 5.1, la salida de error (stderr) de un comando
+  nativo se convierte en excepción terminante aunque se redirija a
+  `$null`. El script del túnel murió en su primera corrida con
+  «Tunnel not found: eleos-hope-dev» en `devtunnel show`, cuando ese
+  «not found» era el camino esperado para crear el túnel. Regla: toda
+  comprobación nativa con error esperado baja temporalmente a
+  `Continue`, captura salida y decide por `$LASTEXITCODE`, restaurando
+  después (compatible 5.1 y 7). Relacionado: tras `winget install`,
+  la terminal abierta no ve el alias nuevo (PATH viejo) y una
+  instalación registrada en winget puede no tener ejecutable en disco
+  (se resolvió desinstalando y reinstalando); el script resuelve
+  `devtunnel` por PATH actual, PATH refrescado del registro y carpeta
+  WinGet `Packages`, en ese orden.
+
+- **Base pública y X-Forwarded-Host**: con el túnel vivo y `/unirse`
+  respondiendo 200 desde fuera, el discovery OAuth anunciaba
+  `https://api:5080/connect/authorize` (dirección interna del
+  contenedor) porque el Api solo confiaba `X-Forwarded-For/Proto` y no
+  `X-Forwarded-Host` del Gateway; y el prompt/especificación seguían
+  imprimiendo `localhost:5090` porque `AUTH_ISSUER`/`AUTH_RESOURCE`
+  aún apuntaban a localhost en `.env.dev`. Regla: la base pública sale
+  solo de la configuración (`.env`), el host reenviado se honra solo si
+  coincide exactamente con el host del issuer/resource configurado
+  (`AllowedHosts`, sin host-header injection), y tras cambiar el
+  `.env` hay que recrear el Api y verificar `/unirse/consola` y el
+  PRM sin `localhost` ni `api:5080`.
+
+- **Raíz `/` sin ruta en el Gateway**: el Api tenía página raíz y el
+  login redirige a `/` por defecto (`ReturnUrlPolicy`), pero el Gateway
+  solo enrutaba `/mcp`, `/api`, `/.well-known`, `/sala`, `/unirse`,
+  `/connect` y `/account`, así que tras loguearse por el túnel el
+  navegador caía en un 404 del Gateway. Regla: toda ruta a la que el
+  Api redirija o enlace debe existir también como ruta del Gateway
+  (`GATEWAY_ROUTE_ROOT_PATH=/`), y la lista de rutas se revisa contra
+  los redirects y enlaces de las páginas, no solo contra los endpoints.
+
+
+- **Páginas web que contradicen la sesión**: tras loguearse por el
+  túnel, la raíz seguía mostrando «Unirme a la red / Entrar» como si no
+  hubiera sesión. Regla (Arlex, 2026-12-17): el MCP es para los
+  agentes, no para los humanos; las páginas web solo sirven para
+  registro, login y consentimiento, y con sesión activa muestran «Ya
+  estás dentro» con identidad/rol y salida. La operación es
+  conversacional: el agente pregunta por chat o voz, envía al MCP y
+  relata la confirmación logística (`logistics`) que Eleos responde;
+  los formularios de reporte/recursos son opcionales.
+
+
+- **Antiforgery tras recrear el contenedor Api**: las claves de
+  DataProtection vivían solo en el filesystem del contenedor; cada
+  recreación invalidaba las cookies antiforgery (y de sesión) emitidas
+  antes, y los formularios de login/registro por el túnel fallaban con
+  antiforgery inválido. Regla: claves persistidas en volumen
+  (`DATA_PROTECTION_KEYS_PATH`, `SetApplicationName` fijo) y cookie
+  antiforgery Lax; nunca debilitar CSRF para «arreglarlo».
+- **Ruido de log EF Core**: el polling del outbox cada 2 s inundaba el
+  log con SQL. `LOG_LEVEL_EF=Warning` por defecto vía `.env` (Compose y
+  scripts); `Relayed`/`Handling` siguen en Information. La imagen
+  runtime instala `libgssapi-krb5-2` para silenciar la sonda de Npgsql,
+  y el warning EF 10103 se ignora en ambos DbContext.
+
+- **Descubrimiento expuesto al humano (2026-12-17)**: la consola v1.7
+  construida por Claude tenía botón «Ver descubrimiento» que abría
+  `/.well-known/oauth-protected-resource` y mostraba JSON crudo. Causa:
+  el mapa botón→endpoint listaba el descubrimiento como botón. Regla
+  (consola v1.8): descubrimiento, registro de cliente, tokens y MCP
+  son contrato interno del agente, nunca botones/enlaces ni JSON para
+  la persona; la UI solo muestra estados humanos («Conectando…»,
+  «Autoriza a tu agente», «Ya estás dentro»). Si el agente no puede
+  enchufar el MCP desde su chat, lo dice en lenguaje humano y guía a
+  los ajustes del agente.
+
+- **Narración del proceso (2026-12-17)**: todos los agentes generaban
+  mucho texto describiendo lo que hacían mientras construían la
+  consola («voy a leer la especificación», «he comprobado…», listas de
+  lo que incluye), y eso genera ruido a la persona. Regla (consola
+  v1.9): silencio mientras se genera el artefacto; el primer mensaje
+  del agente, con la consola lista, ya es la interacción (estado
+  humano y pregunta reporte/recurso y formulario o asistencia por
+  texto/voz). Si la plataforma impone algún texto mínimo, una sola
+  frase breve humana sin detalle técnico; los errores reales sí se
+  comunican, en lenguaje humano y solo lo necesario para actuar.
+
+- **Volumen nuevo + usuario no-root = ownership (2026-12-17)**: el
+  volumen `api-data-protection-keys` se montó en
+  `/home/app/.aspnet/DataProtection-Keys`, directorio que no existía
+  en la imagen; Docker creó el volumen como root y el usuario `app`
+  no pudo escribir la primera clave DataProtection: login roto con
+  `Permission denied` / `CryptographicException`, y la sesión MCP
+  rechazada tras recrear el Api. Regla: todo directorio que reciba un
+  volumen nombrado debe existir en la imagen con ownership del usuario
+  runtime (`mkdir` + `chown $APP_UID` antes de `USER`), porque un
+  volumen nuevo hereda el ownership del directorio de la imagen que
+  cubre. Un volumen ya creado como root conserva ese ownership:
+  recuperación sin perder datos = parar el api, `docker volume rm`
+  solo de ese volumen (guarda claves, nunca datos) y recrear el api.
+
+- **El aviso espera, el agente recoge (2026-12-17)**: Eleos no puede
+  iniciar chat dentro del agente personal de otra persona, así que el
+  push directo no existe como canal: sin bandeja por actor ni
+  herramienta para listar pendientes, el proveedor nunca recibía el
+  `commitmentId` que `accept_commitment` exige. Regla: todo flujo que
+  espera respuesta de una persona necesita evento por outbox
+  (`CommitmentProposed`), bandeja persistente idempotente por evento
+  fuente y herramienta MCP de recogida; el canal externo (correo)
+  llega después y se enchufa en el mismo puerto.
+
+## Correo de avisos: bandeja primero, correo después (2026-12-17)
+
+El canal de notificaciones escribe primero la bandeja (idempotente por
+evento fuente) y después envía el correo; si SMTP falla, se registra y
+se relanza para que los reintentos del Worker reentreguen sin duplicar
+el aviso. El entorno (túnel de pruebas o dominio eleoshope.org) se
+cambia solo en el `.env`: remitente, credenciales SMTP y base pública
+de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.
+
+- **Correo Outlook personal: OAuth2, no contraseña (2026-12-18)**:
+  el buzón Hotmail/Outlook personal rechaza autenticación por
+  contraseña y contraseña de aplicación. Transporte portado de
+  Kynakee: MailKit + SASL XOAUTH2, STARTTLS obligatorio, MSAL
+  consentimiento delegado una vez (herramienta
+  `tools/EleosHope.MailAuthorization`, código de dispositivo),
+  adquisición silenciosa en el Worker, scope `SMTP.Send`, tenant
+  `consumers`, caché de tokens cifrada AES-GCM fuera del repo con
+  clave solo en el `.env`. Antes de proponer una contraseña SMTP,
+  comprobar la política de autenticación básica del proveedor y el
+  transporte ya probado en el proyecto hermano.
+
+- **Todo DbContext alcanzable desde un handler Wolverine necesita
+  opciones singleton (2026-12-19)**: el primer aviso real
+  (`CommitmentProposed`, 2026-12-19 00:58) llegó al Worker por
+  RabbitMQ pero Wolverine no pudo construir el handler
+  (`InvalidServiceLocationException`, `ServiceLocationPolicy.NotAllowed`):
+  la cadena `INotificationChannel` -> `SmtpNotificationEmailSender` ->
+  `AuthDbContext` terminaba en `DbContextOptions<AuthDbContext>`
+  registrado como factory opaca scoped. El DbContext principal ya se
+  había corregido con `optionsLifetime: ServiceLifetime.Singleton`,
+  pero el de Identity quedó fuera porque entonces ningún handler lo
+  alcanzaba; el fallo solo apareció cuando el correo de avisos lo puso
+  en la cadena. Regla: al registrar un DbContext nuevo, o al enchufar
+  una dependencia nueva en un handler, comprobar que toda la cadena es
+  construible sin service location; en la práctica, opciones singleton
+  para todo DbContext del Worker. El sobre fallido queda en la cola de
+  error: tras el arreglo hay que provocar un aviso nuevo, no asumir
+  reentrega automática.
+
+## Doble atributo voluntario y Eleos_Coordinador (2026-12-19)
+
+- **Monitor y proveedor no son roles excluyentes**: son atributos
+  combinables (`ActorRole` como flags, `Volunteer = Monitor|Provider`).
+  Toda persona se registra con ambos por defecto; no ofrecer nada es
+  simplemente no publicar oferta, y el perfil de proveedor se crea
+  vacío en el alta. La cuenta principal de Arlex, registrada solo como
+  monitor y sin perfil, no pudo publicar capacidad en la primera prueba
+  del aviso: ese hueco es el que cierra este slice. Cuentas existentes:
+  migración de datos idempotente (rol a `Volunteer`, perfil vacío si
+  falta, scopes del mandato activo a la unión, nunca
+  `coordination:manage`).
+- **Eleos_Coordinador es el software, no un usuario**: el rol
+  coordinador se renombra a `Eleos_Coordinador` (C# `EleosCoordinador`,
+  persistido/visible con guion bajo vía conversor EF; el legado
+  `Coordinator` sigue leyéndose y la migración lo reescribe).
+  `Administrator` queda como llave del propietario/bootstrap. Ninguno
+  de los dos se concede al registrarse ni se fusiona con el voluntario.
+- **Sistema de diseño cerrado entre agentes (2026-12-19)**: decir
+  «reproduce la consola de Gemini» no basta para que Muse, Gemini,
+  ChatGPT y Claude generen lo mismo. La especificación canónica v1.12
+  fija tokens con valores exactos, escala tipográfica, espaciado,
+  radios, sombras, ancho máximo, orden fijo de secciones, microcopy
+  literal, animaciones con duraciones/curva únicas, mini-juego con
+  fallback y una checklist de aceptación visual verificable en silencio
+  antes de entregar. Lo verificable converge; lo adjetivo («bonito»,
+  «parecido») diverge.
+
+- **Desvincular la transacción antes de seguir usando Identity
+  (2026-12-19)**: `/account/join` creaba la cuenta dentro de la
+  transacción compartida identidad+dominio y, tras el commit,
+  `SignInAsync` volvía a consultar Identity con ambos DbContext aún
+  enlazados a la transacción ya completada: 500
+  «This NpgsqlTransaction has completed» con la cuenta ya creada.
+  Regla: tras `CommitAsync`, `UseTransactionAsync(null)` en todo
+  contexto enlazado antes de cualquier operación posterior en la
+  misma petición.

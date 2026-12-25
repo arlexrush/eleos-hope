@@ -42,7 +42,7 @@ public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options)
             invitation.HasKey(i => i.Id);
             invitation.Property(i => i.TokenHash).HasMaxLength(128).IsRequired();
             invitation.HasIndex(i => i.TokenHash).IsUnique();
-            invitation.Property(i => i.Role).HasConversion<string>().HasMaxLength(32);
+            invitation.Property(i => i.Role).HasConversion(ActorRoleConversion.Converter).HasMaxLength(32);
         });
     }
 }

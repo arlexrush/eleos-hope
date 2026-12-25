@@ -15,7 +15,7 @@ public class SystemCurrentActorTests
         Assert.NotEqual(Guid.Empty, actor.ActorId);
         Assert.Equal(ActorRole.Administrator, actor.Role);
         var authorized = Authorization.Require(
-            actor, Scopes.CoordinationManage, ActorRole.Coordinator);
+            actor, Scopes.CoordinationManage, ActorRole.EleosCoordinador);
         Assert.True(authorized.IsSuccess);
     }
 }

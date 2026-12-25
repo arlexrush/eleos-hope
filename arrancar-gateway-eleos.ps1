@@ -35,6 +35,7 @@ $apiAddress = if ($envDev["GATEWAY_API_ADDRESS"]) { $envDev["GATEWAY_API_ADDRESS
 $env:Gateway__ApiAddress = $apiAddress
 foreach ($pair in @(
     @("GATEWAY_AUTH_HOST", "Gateway__AuthHost"),
+    @("GATEWAY_ROUTE_ROOT_PATH", "Gateway__RootPath"),
     @("GATEWAY_ROUTE_API_PATH", "Gateway__ApiPath"),
     @("GATEWAY_ROUTE_MCP_PATH", "Gateway__McpPath"),
     @("GATEWAY_ROUTE_OAUTH_METADATA_PATH", "Gateway__OAuthMetadataPath"),

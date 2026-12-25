@@ -2,6 +2,7 @@ using System.Net;
 using System.Security.Claims;
 using EleosHope.Api.Security;
 using EleosHope.Application.Abstractions;
+using EleosHope.Domain.Identity.Enums;
 using EleosHope.Infrastructure.Persistence.Auth;
 using Microsoft.AspNetCore;
 using Microsoft.AspNetCore.Authentication;
@@ -72,10 +73,13 @@ public static class AuthorizationEndpoints
             <section class="card">
               <div class="page-icon"><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C7 16.5 3.5 13.3 3.5 9.6 3.5 7 5.5 5 8 5c1.7 0 3.2.9 4 2.3C12.8 5.9 14.3 5 16 5c2.5 0 4.5 2 4.5 4.6 0 3.7-3.5 6.9-8.5 10.9z"/></svg></div></div>
               <h2 class="center">Autorizar tu agente</h2>
+              <p class="center muted">Ya estás dentro; solo falta
+              autorizar a tu agente una vez. No tendrás que loguearte
+              otra vez: la conexión queda persistente.</p>
               <p>{WebUtility.HtmlEncode(user.DisplayName)}
-                 <span class="badge">{actor.Role}</span></p>
+                 <span class="badge">{HomePage.RoleLabel(actor.Role.ToPersistedName())}</span></p>
               {(actor.IsApproved ? "" : "<p class=\"notice warn\"><strong>Tu cuenta está suspendida.</strong> " +
-                  "Habla con un coordinador de Eleos Hope para reactivarla.</p>")}
+                  "Habla con Eleos Hope para reactivarla.</p>")}
               <p class="center">Tu agente <strong>{WebUtility.HtmlEncode(request.ClientId)}</strong>
                  pide estos permisos:</p>
               <p><code>{scopes}</code></p>
@@ -91,7 +95,7 @@ public static class AuthorizationEndpoints
               Puedes revocar esto cuando quieras.</p>
             </section>
             """;
-        var html = PageShell.Wrap("Autorizar agente", body);
+        var html = PageShell.Wrap("Autorizar agente", body, new PageShell.SessionNav(true, tokens.RequestToken));
         return Results.Content(html, "text/html; charset=utf-8");
     }
 
@@ -174,7 +178,7 @@ public static class AuthorizationEndpoints
             roleType: EleosClaims.Role);
         identity.AddClaim(new Claim(Claims.Subject, user.Id.ToString()));
         identity.AddClaim(new Claim(EleosClaims.ActorId, actor.Id.ToString()));
-        identity.AddClaim(new Claim(EleosClaims.Role, actor.Role.ToString()));
+        identity.AddClaim(new Claim(EleosClaims.Role, actor.Role.ToPersistedName()));
         identity.AddClaim(new Claim(Claims.Name, user.DisplayName));
         if (user.Email is not null)
             identity.AddClaim(new Claim(Claims.Email, user.Email));
@@ -261,7 +265,7 @@ public static class AuthorizationEndpoints
         {
             foreach (var stale in identity.FindAll(EleosClaims.Role).ToList())
                 identity.RemoveClaim(stale);
-            var roleClaim = new Claim(EleosClaims.Role, actor.Role.ToString());
+            var roleClaim = new Claim(EleosClaims.Role, actor.Role.ToPersistedName());
             roleClaim.SetDestinations(Destinations.AccessToken);
             identity.AddClaim(roleClaim);
         }

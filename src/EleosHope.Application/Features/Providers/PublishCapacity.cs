@@ -16,7 +16,16 @@ public sealed record PublishCapacityCommand(
     int TotalCapacity,
     DateTimeOffset AvailableFrom,
     DateTimeOffset AvailableUntil,
-    DateTimeOffset ExpiresAt);
+    DateTimeOffset ExpiresAt,
+    // Offer location (Arlex, 2026-12-20): every offer must be
+    // manageable and trackable on the map — textual address + point
+    // so logistics can dispose of the resource and compute distance
+    // to the case. Required: either an existing located node or
+    // latitude/longitude here (a provider node is then created).
+    string? Address = null,
+    double? Latitude = null,
+    double? Longitude = null,
+    double RadiusKm = 10);
 
 public sealed record PublishCapacityResponse(Guid OfferId, int Available, DateTimeOffset ExpiresAt);
 
@@ -31,7 +40,7 @@ public sealed class PublishCapacityHandler(
         PublishCapacityCommand command, CancellationToken cancellationToken = default)
     {
         var authorized = Authorization.Require(current, Scopes.CapacityPublish,
-            ActorRole.Provider, ActorRole.Monitor, ActorRole.Coordinator);
+            ActorRole.Provider, ActorRole.Monitor, ActorRole.EleosCoordinador);
         if (authorized.IsFailure)
             return Result.Failure<PublishCapacityResponse>(authorized.Error);
 
@@ -42,7 +51,7 @@ public sealed class PublishCapacityHandler(
         var provider = await providers.GetByIdAsync(command.ProviderId, cancellationToken);
         if (provider is null)
             return Result.Failure<PublishCapacityResponse>(ApplicationErrors.NotFound("Provider"));
-        if (provider.ActorId != current.ActorId && !Authorization.IsCoordinatorOrAdmin(current))
+        if (provider.ActorId != current.ActorId && !Authorization.IsEleosCoordinadorOrAdmin(current))
             return Result.Failure<PublishCapacityResponse>(
                 ApplicationErrors.Forbidden("Capacity can only be published for your own provider."));
 
@@ -59,8 +68,30 @@ public sealed class PublishCapacityHandler(
         if (window.IsFailure)
             return Result.Failure<PublishCapacityResponse>(window.Error);
 
+        var nodeId = command.NodeId;
+        if (nodeId is { } existingNodeId
+            && provider.Nodes.All(n => n.Id != existingNodeId))
+            return Result.Failure<PublishCapacityResponse>(
+                ApplicationErrors.Validation("The located node does not belong to this provider."));
+        if (nodeId is null && (command.Latitude is null || command.Longitude is null))
+            return Result.Failure<PublishCapacityResponse>(
+                ApplicationErrors.Validation(
+                    "Every offer must be located on the map: give its address and coordinates, or a located node."));
+        if (nodeId is null && command.Latitude is { } lat && command.Longitude is { } lon)
+        {
+            var center = GeoPoint.Create(lat, lon);
+            if (center.IsFailure)
+                return Result.Failure<PublishCapacityResponse>(center.Error);
+            var area = ServiceArea.Create(center.Value, command.RadiusKm);
+            if (area.IsFailure)
+                return Result.Failure<PublishCapacityResponse>(area.Error);
+            var address = string.IsNullOrWhiteSpace(command.Address)
+                ? null : command.Address.Trim();
+            nodeId = provider.AddNode(address ?? provider.DisplayName, area.Value, address).Id;
+        }
+
         var offer = provider.PublishCapacity(
-            command.NodeId, command.Resource, capacity.Value,
+            nodeId, command.Resource, capacity.Value,
             new Schedule(window.Value), now, command.ExpiresAt);
 
         // Outbox: publish before saving so the event row shares the transaction.

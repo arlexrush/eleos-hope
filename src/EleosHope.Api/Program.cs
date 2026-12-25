@@ -5,10 +5,14 @@ using EleosHope.Api.Endpoints;
 using EleosHope.Api.Security;
 using EleosHope.Application;
 using EleosHope.Application.Abstractions;
+using EleosHope.Application.Features.Coordination;
+using EleosHope.Domain.Identity.Enums;
 using EleosHope.Infrastructure;
 using EleosHope.Infrastructure.Persistence.Auth;
 using EleosHope.McpTools;
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using OpenIddict.Validation.AspNetCore;
@@ -21,6 +25,12 @@ if (string.IsNullOrWhiteSpace(authSettings.Issuer) || string.IsNullOrWhiteSpace(
         "Auth:Issuer and Auth:Resource are not configured. Set AUTH_ISSUER and " +
         "AUTH_RESOURCE in the environment file (.env.dev / .env.prod).");
 builder.Services.Configure<AuthSettings>(builder.Configuration.GetSection("Auth"));
+// Telegram notifications: values from the .env-fed "Telegram" section;
+// disabled/unconfigured leaves the webhook unmapped in effect (404).
+builder.Services.Configure<TelegramOptions>(builder.Configuration.GetSection("Telegram"));
+// Geographic coverage waves: thresholds/response window from .env
+// (Coverage__*); get_case_status reads them for the human state.
+builder.Services.Configure<CoverageOptions>(builder.Configuration.GetSection("Coverage"));
 
 var connectionString = builder.Configuration.GetConnectionString("EleosHope")
     ?? throw new InvalidOperationException(
@@ -39,10 +49,21 @@ var knownProxies = (builder.Configuration.GetSection("Security:KnownProxies").Ge
     .ToList();
 if (knownProxies.Count > 0)
 {
+    // The public base (tunnel URL in dev, auth/mcp.eleoshope.org in
+    // production) comes from the .env file. X-Forwarded-Host from the
+    // Gateway is trusted only when it is exactly one of those configured
+    // hosts (AllowedHosts), so discovery announces the public base and
+    // never the internal api:5080, and a spoofed host header is ignored.
+    var publicBase = PublicBaseUrls.From(authSettings.Issuer, authSettings.Resource);
     builder.Services.Configure<ForwardedHeadersOptions>(options =>
     {
-        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor
+            | ForwardedHeaders.XForwardedProto
+            | ForwardedHeaders.XForwardedHost;
         options.ForwardLimit = 1;
+        options.AllowedHosts.Clear();
+        foreach (var host in publicBase.AllowedHosts)
+            options.AllowedHosts.Add(host);
         options.KnownIPNetworks.Clear();
         options.KnownProxies.Clear();
         foreach (var proxy in knownProxies)
@@ -55,7 +76,24 @@ builder.Services.AddInfrastructure(connectionString);
 builder.Services.AddEleosMcpTools();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentActor, ClaimsCurrentActor>();
-builder.Services.AddAntiforgery();
+// Persist DataProtection keys outside the container (volume via
+// DATA_PROTECTION_KEYS_PATH in .env): without this, every api recreate
+// invalidates antiforgery and auth cookies issued before it, which
+// surfaced as antiforgery failures on login/join forms via the tunnel.
+var dataProtection = builder.Services.AddDataProtection()
+    .SetApplicationName("EleosHope");
+var keysPath = builder.Configuration["DataProtection:KeysPath"];
+if (!string.IsNullOrWhiteSpace(keysPath))
+    dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+builder.Services.AddAntiforgery(options =>
+{
+    options.Cookie.Name = "eleoshope.antiforgery";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+        ? CookieSecurePolicy.SameAsRequest
+        : CookieSecurePolicy.Always;
+});
 
 // Identity: accounts only. Roles/mandates live in the domain Actor.
 builder.Services
@@ -78,7 +116,11 @@ builder.Services.ConfigureApplicationCookie(options =>
         ? CookieSecurePolicy.SameAsRequest
         : CookieSecurePolicy.Always;
     options.LoginPath = "/account/login";
-    options.ExpireTimeSpan = TimeSpan.FromHours(8);
+    // Persistent session (Arlex, 2026-12-17): once logged in, the person
+    // should not have to log in again. 30-day sliding cookie; the agent
+    // connection itself lives on the rotating refresh token below.
+    options.ExpireTimeSpan = TimeSpan.FromDays(30);
+    options.SlidingExpiration = true;
 });
 
 // OpenIddict: authorization server (auth.eleoshope.org) + local validation.
@@ -115,7 +157,11 @@ builder.Services.AddOpenIddict()
             global::EleosHope.Application.Abstractions.Scopes.SituationReadAggregate);
 
         options.SetAccessTokenLifetime(TimeSpan.FromMinutes(15));
-        options.SetRefreshTokenLifetime(TimeSpan.FromDays(14));
+        // Rotating refresh token (OpenIddict rotates on every use):
+        // the console reuses its connection across sessions and only
+        // asks for login again on real revocation/expiry (90 days
+        // without use, suspension, or explicit sign-out).
+        options.SetRefreshTokenLifetime(TimeSpan.FromDays(90));
         options.SetAuthorizationCodeLifetime(TimeSpan.FromMinutes(5));
 
         if (builder.Environment.IsDevelopment())
@@ -199,21 +245,44 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "EleosHope.Api" }));
-// Landing page so a successful browser login does not redirect to a 404.
-app.MapGet("/", () => Results.Content(
-    EleosHope.Api.Endpoints.PageShell.Wrap("Eleos Hope",
-        "<section class=\"card center\"><div class=\"icon coral\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 20.5C7 16.5 3.5 13.3 3.5 9.6 3.5 7 5.5 5 8 5c1.7 0 3.2.9 4 2.3C12.8 5.9 14.3 5 16 5c2.5 0 4.5 2 4.5 4.6 0 3.7-3.5 6.9-8.5 10.9z\"/></svg></div>" +
-        "<h2>Red de cuidado en Valencia</h2>" +
-        "<p class=\"muted\">Detecta, avisa y acompaña. Sin exponer a nadie.</p>" +
-        "<div class=\"actions\">" +
-        "<a class=\"btn\" href=\"/unirse\">Unirme a la red</a>" +
-        "<a class=\"btn secondary\" href=\"/account/login\">Entrar</a></div>" +
-        "<p class=\"small muted\"><a href=\"/health\">Estado del servicio</a></p></section>"),
-    "text/html; charset=utf-8"));
+// Human service status behind «Estado del servicio» (Arlex,
+// 2026-12-20): the link used to land on raw JSON and feel like it
+// went nowhere. /health stays the machine probe.
+app.MapGet("/estado", (HttpContext context, IAntiforgery antiforgery) =>
+{
+    var signedIn = context.User.Identity?.IsAuthenticated == true;
+    var token = signedIn ? antiforgery.GetAndStoreTokens(context).RequestToken : null;
+    return Results.Content(
+        HomePage.StatusPage(signedIn, token), "text/html; charset=utf-8");
+});
+// Session-aware root and volunteer main page: signed-in people land
+// here after login/registration with real navigation; anonymous
+// visitors see join/login. Also the post-login redirect target.
+app.MapGet("/", async (HttpContext context, IAntiforgery antiforgery,
+    IActorRepository actors, CancellationToken cancellationToken) =>
+{
+    var signedIn = context.User.Identity?.IsAuthenticated == true;
+    string? displayName = null, role = null, token = null;
+    if (signedIn)
+    {
+        token = antiforgery.GetAndStoreTokens(context).RequestToken;
+        var subject = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var actor = subject is null
+            ? null
+            : await actors.GetBySubjectIdAsync(subject, cancellationToken);
+        displayName = actor?.DisplayName ?? context.User.Identity?.Name;
+        role = actor?.Role.ToPersistedName();
+    }
+    return Results.Content(
+        HomePage.Build(signedIn, displayName, role, token),
+        "text/html; charset=utf-8");
+});
 app.MapAccountEndpoints();
 app.MapOnboardingEndpoints();
 app.MapAuthorizationEndpoints();
 app.MapClientRegistrationEndpoints();
+app.MapTelegramEndpoints();
+app.MapSituationRoomEndpoints();
 
 // MCP over stateless Streamable HTTP, bearer token only (no cookies).
 app.MapMcp("/mcp").RequireAuthorization(new AuthorizeAttribute

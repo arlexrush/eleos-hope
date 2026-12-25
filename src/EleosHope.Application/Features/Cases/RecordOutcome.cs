@@ -23,16 +23,16 @@ public sealed class RecordOutcomeHandler(
     {
         var authorized = current.HasScope(Scopes.CoordinationManage)
             ? Authorization.Require(current, Scopes.CoordinationManage,
-                ActorRole.Monitor, ActorRole.Provider, ActorRole.Coordinator)
+                ActorRole.Monitor, ActorRole.Provider, ActorRole.EleosCoordinador)
             : Authorization.Require(current, Scopes.CasesReport,
-                ActorRole.Monitor, ActorRole.Provider, ActorRole.Coordinator);
+                ActorRole.Monitor, ActorRole.Provider, ActorRole.EleosCoordinador);
         if (authorized.IsFailure)
             return Result.Failure<RecordOutcomeResponse>(authorized.Error);
 
         var careCase = await cases.GetByIdAsync(command.CaseId, cancellationToken);
         if (careCase is null)
             return Result.Failure<RecordOutcomeResponse>(ApplicationErrors.NotFound("Case"));
-        if (careCase.ReportedByActorId != current.ActorId && !Authorization.IsCoordinatorOrAdmin(current))
+        if (careCase.ReportedByActorId != current.ActorId && !Authorization.IsEleosCoordinadorOrAdmin(current))
             return Result.Failure<RecordOutcomeResponse>(
                 ApplicationErrors.Forbidden("Only the reporting monitor or a coordinator can close this case."));
 

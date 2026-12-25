@@ -1,10 +1,12 @@
 using EleosHope.Application.Abstractions;
 using EleosHope.Application.IntegrationEvents;
 using EleosHope.Domain.Cases.Aggregates;
+using EleosHope.Domain.Cases.Enums;
 using EleosHope.Domain.Coordination.Aggregates;
 using EleosHope.Domain.Coordination.Enums;
 using EleosHope.Domain.Identity.Aggregates;
 using EleosHope.Domain.Identity.Enums;
+using EleosHope.Domain.Notifications.Aggregates;
 using EleosHope.Domain.Providers.Aggregates;
 
 namespace EleosHope.Tests.Application;
@@ -14,6 +16,11 @@ internal sealed class FakeCareCaseRepository : ICareCaseRepository
     public Dictionary<Guid, CareCase> Store { get; } = [];
     public Task<CareCase?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
         Task.FromResult(Store.GetValueOrDefault(id));
+    public Task<IReadOnlyList<CareCase>> ListActiveAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<CareCase>>(
+            Store.Values.Where(c => c.Status != CaseStatus.Closed).ToList());
+    public Task<IReadOnlyList<CareCase>> ListAllAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<CareCase>>(Store.Values.ToList());
     public Task AddAsync(CareCase careCase, CancellationToken cancellationToken = default)
     {
         Store[careCase.Id] = careCase;
@@ -49,6 +56,20 @@ internal sealed class FakeCommitmentRepository : ICommitmentRepository
         Store[commitment.Id] = commitment;
         return Task.CompletedTask;
     }
+    public Task<IReadOnlyList<Commitment>> ListByCaseIdAsync(
+        Guid caseId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<Commitment>>(
+            Store.Values.Where(c => c.CaseId == caseId).ToList());
+    public Task<IReadOnlyList<Commitment>> ListActiveAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<Commitment>>(Store.Values
+            .Where(c => c.Status is CommitmentStatus.Proposed or CommitmentStatus.Accepted).ToList());
+    public Task<IReadOnlyList<Commitment>> ListAllAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<Commitment>>(Store.Values.ToList());
+    public Task<IReadOnlyList<Commitment>> ListAcceptedByProviderIdAsync(
+        Guid providerId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<Commitment>>(
+            Store.Values.Where(c => c.ProviderId == providerId
+                && c.Status == CommitmentStatus.Accepted).ToList());
     public Task<IReadOnlyList<Commitment>> ListExpiredProposedAsync(
         DateTimeOffset now, int limit, CancellationToken cancellationToken = default) =>
         Task.FromResult(ListSnapshot ?? (IReadOnlyList<Commitment>)Store.Values
@@ -78,6 +99,21 @@ internal sealed class FakeActorRepository : IActorRepository
         int take = 50, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<Actor>>(Store.Values
             .OrderByDescending(a => a.RequestedAt).Take(take).ToList());
+    public Task<IReadOnlyList<Actor>> ListOnDutyAsync(
+        DateTimeOffset now, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<Actor>>(Store.Values
+            .Where(a => a.IsOnDutyAt(now)).ToList());
+    public Task<IReadOnlyList<Actor>> ListByIdsAsync(
+        IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<Actor>>(
+            Store.Values.Where(a => ids.Contains(a.Id)).ToList());
+    public Task<Actor?> GetByTelegramLinkCodeHashAsync(
+        string codeHash, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Store.Values.FirstOrDefault(
+            a => a.TelegramLinkCodeHash == codeHash));
+    public Task<Actor?> GetByTelegramChatIdAsync(
+        long chatId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Store.Values.FirstOrDefault(a => a.TelegramChatId == chatId));
     public Task AddAsync(Actor actor, CancellationToken cancellationToken = default)
     {
         Store[actor.Id] = actor;
@@ -117,4 +153,36 @@ internal sealed class FakeCurrentActor(Guid actorId, ActorRole role, params stri
     public Guid ActorId { get; } = actorId;
     public ActorRole Role { get; } = role;
     public IReadOnlyCollection<string> Scopes { get; } = scopes;
+}
+
+internal sealed class FakeNotificationInbox : INotificationInbox
+{
+    public List<ActorNotification> Store { get; } = [];
+    public Task<bool> AddAsync(ActorNotification notification, CancellationToken cancellationToken = default)
+    {
+        if (Store.Any(n => n.SourceEventId == notification.SourceEventId))
+            return Task.FromResult(false);
+        Store.Add(notification);
+        return Task.FromResult(true);
+    }
+    public Task<IReadOnlyList<ActorNotification>> ListForActorAsync(
+        Guid recipientActorId, bool includeRead, int limit,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<ActorNotification>>(Store
+            .Where(n => n.RecipientActorId == recipientActorId && (includeRead || !n.IsRead))
+            .OrderByDescending(n => n.CreatedAt).Take(limit).ToList());
+    public Task<int> MarkReadAsync(
+        Guid recipientActorId, IReadOnlyCollection<Guid> notificationIds,
+        DateTimeOffset now, CancellationToken cancellationToken = default)
+    {
+        var changed = 0;
+        foreach (var notice in Store.Where(n =>
+                     n.RecipientActorId == recipientActorId
+                     && notificationIds.Contains(n.Id) && !n.IsRead))
+        {
+            notice.MarkRead(now);
+            changed++;
+        }
+        return Task.FromResult(changed);
+    }
 }

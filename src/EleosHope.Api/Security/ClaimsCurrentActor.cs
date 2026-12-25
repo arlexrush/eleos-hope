@@ -23,15 +23,18 @@ public static class CurrentActorFactory
         ClaimsPrincipal? user)
     {
         if (user?.Identity?.IsAuthenticated != true)
-            return (Guid.Empty, ActorRole.Monitor, []);
+            return (Guid.Empty, ActorRole.None, []);
 
         var actorId = Guid.TryParse(user.FindFirstValue(EleosClaims.ActorId), out var parsed)
             ? parsed
             : Guid.Empty;
-        var role = EnumParsing.TryParseDefined<ActorRole>(
+        // Legacy tokens may still say Monitor or Provider alone; both
+        // normalise to the double volunteer attribute. Unknown/missing
+        // role fails closed as None.
+        var role = ActorRoleExtensions.TryParse(
             user.FindFirstValue(EleosClaims.Role), out var parsedRole)
-            ? parsedRole
-            : ActorRole.Monitor;
+            ? parsedRole.Normalize()
+            : ActorRole.None;
         // The scope claim may arrive as one space-separated value or repeated.
         var scopes = user.FindAll(EleosClaims.Scope)
             .SelectMany(c => c.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries))

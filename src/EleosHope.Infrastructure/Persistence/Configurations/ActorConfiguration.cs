@@ -18,7 +18,7 @@ public sealed class ActorConfiguration : IEntityTypeConfiguration<Actor>
         builder.Property(a => a.SubjectId).HasMaxLength(200).IsRequired();
         builder.HasIndex(a => a.SubjectId).IsUnique();
         builder.Property(a => a.DisplayName).HasMaxLength(200).IsRequired();
-        builder.Property(a => a.Role).HasConversion<string>().HasMaxLength(32).IsRequired();
+        builder.Property(a => a.Role).HasConversion(ActorRoleConversion.Converter).HasMaxLength(32).IsRequired();
         builder.Property(a => a.Organization).HasMaxLength(200);
         builder.Property(a => a.Zone).HasMaxLength(200);
         builder.Property(a => a.ApprovalStatus).HasConversion<string>().HasMaxLength(32)
@@ -27,6 +27,22 @@ public sealed class ActorConfiguration : IEntityTypeConfiguration<Actor>
         builder.Property(a => a.DecidedAt);
         builder.Property(a => a.DecidedByActorId);
         builder.HasIndex(a => a.ApprovalStatus);
+        // On-duty location: exact point, consent and expiry (coordinator-only).
+        builder.Property(a => a.DutyLatitude);
+        builder.Property(a => a.DutyLongitude);
+        builder.Property(a => a.DutyLocationConsentedAt);
+        builder.Property(a => a.DutyLocationUpdatedAt);
+        builder.Property(a => a.DutyLocationExpiresAt);
+        builder.HasIndex(a => a.DutyLocationExpiresAt);
+        // Telegram channel: linked chat id + one-time link code hash.
+        builder.Property(a => a.TelegramChatId);
+        builder.HasIndex(a => a.TelegramChatId).IsUnique()
+            .HasFilter("\"TelegramChatId\" IS NOT NULL");
+        builder.Property(a => a.TelegramLinkedAt);
+        builder.Property(a => a.TelegramLinkCodeHash).HasMaxLength(128);
+        builder.HasIndex(a => a.TelegramLinkCodeHash);
+        builder.Property(a => a.TelegramLinkCodeExpiresAt);
+        builder.Property(a => a.SituationalDashboardConfigJson).HasMaxLength(4000);
 
         builder.HasMany(a => a.Mandates).WithOne()
             .HasForeignKey("ActorId").OnDelete(DeleteBehavior.Cascade);

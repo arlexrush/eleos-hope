@@ -20,7 +20,10 @@ public sealed class ProviderTools(
 {
     [McpServerTool(Name = "publish_capacity"), Description(
         "Publish available capacity (beds, showers, food, blankets...) for your provider " +
-        "profile, with an availability window and an expiry. Stale capacity is deprioritised, " +
+        "profile, with an availability window and an expiry. Every offer must be located " +
+        "on the map to be manageable and trackable: always ask your person for the " +
+        "address and coordinates where the resource or service can be disposed of. " +
+        "Stale capacity is deprioritised, " +
         "so republish or confirm regularly.")]
     public async Task<string> PublishCapacity(
         [Description("Your provider id.")] Guid providerId,
@@ -31,12 +34,17 @@ public sealed class ProviderTools(
         [Description("Available until (ISO 8601).")] DateTimeOffset availableUntil,
         [Description("When this offer expires if not confirmed again (ISO 8601).")] DateTimeOffset expiresAt,
         [Description("Optional node id when the capacity sits at a specific place.")] Guid? nodeId = null,
+        [Description("Textual address where the offer is located; ask your person for it so logistics can place the offer.")] string? address = null,
+        [Description("Latitude of the offer's place.")] double? latitude = null,
+        [Description("Longitude of the offer's place.")] double? longitude = null,
+        [Description("Service radius in km around the offer (default 10).")] double radiusKm = 10,
         CancellationToken cancellationToken = default)
     {
         var command = new PublishCapacityCommand(
             providerId, nodeId,
             ToolSupport.ParseEnum<ResourceType>(resource, "resource"),
-            totalCapacity, availableFrom, availableUntil, expiresAt);
+            totalCapacity, availableFrom, availableUntil, expiresAt,
+            address, latitude, longitude, radiusKm);
         return ToolSupport.Ok(await publishCapacity.HandleAsync(command, cancellationToken));
     }
 
@@ -66,7 +74,7 @@ public sealed class ProviderTools(
 
     [McpServerTool(Name = "find_resources"), Description(
         "Find fresh, available capacity of one resource type near a point, nearest first. " +
-        "Coordinator tool: use it to build a response for a case.")]
+        "Eleos_Coordinador tool: the coordinating software uses it to build a response for a case.")]
     public async Task<string> FindResources(
         [Description("Resource type to look for.")] string resource,
         [Description("Latitude of the case (exact location stays server-side).")] double latitude,

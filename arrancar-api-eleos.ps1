@@ -53,6 +53,7 @@ $env:Auth__Clients__0__ClientId = if ($envDev["AUTH_INSPECTOR_CLIENT_ID"]) { $en
 $env:Auth__Clients__0__DisplayName = if ($envDev["AUTH_INSPECTOR_DISPLAY_NAME"]) { $envDev["AUTH_INSPECTOR_DISPLAY_NAME"] } else { "MCP Inspector (development)" }
 $env:Auth__Clients__0__RedirectUris__0 = if ($envDev["AUTH_INSPECTOR_REDIRECT_URI"]) { $envDev["AUTH_INSPECTOR_REDIRECT_URI"] } else { "http://localhost:6274/oauth/callback" }
 if ($envDev["LOG_LEVEL"]) { $env:Logging__LogLevel__Default = $envDev["LOG_LEVEL"] }
+$env:Logging__LogLevel__Microsoft.EntityFrameworkCore = if ($envDev["LOG_LEVEL_EF"]) { $envDev["LOG_LEVEL_EF"] } else { "Warning" }
 
 # 4) Verificacion visible antes de arrancar (sin mostrar claves)
 Write-Host "Base de datos  : $($envDev['POSTGRES_DB']) (usuario $($envDev['POSTGRES_USER']), puerto $postgresPort)"
@@ -64,3 +65,5 @@ Write-Host "Arrancando Api en $urls (Ctrl+C para parar)..."
 # --no-launch-profile: que el launchSettings.json de Visual Studio no
 # pise entorno, URLs ni variables de esta terminal.
 dotnet run --project src/EleosHope.Api --no-launch-profile --urls $urls
+
+if ($envDev["DATA_PROTECTION_KEYS_PATH"]) { $env:DataProtection__KeysPath = $envDev["DATA_PROTECTION_KEYS_PATH"] }

@@ -19,7 +19,7 @@ public sealed class ClaimsCurrentActorTests
         var (id, role, scopes) = CurrentActorFactory.FromClaims(user);
 
         Assert.Equal(actorId, id);
-        Assert.Equal(ActorRole.Coordinator, role);
+        Assert.Equal(ActorRole.EleosCoordinador, role);
         Assert.Equal(["cases:report", "coordination:manage"], scopes);
     }
 

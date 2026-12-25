@@ -67,6 +67,9 @@ services:
       DOTNET_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
       ASPNETCORE_URLS: http://+:${API_INTERNAL_PORT:-5080}
       Logging__LogLevel__Default: ${LOG_LEVEL:-Information}
+      # EF Core SQL (outbox polling every 2s) stays out of the log by
+      # default; Relayed/Handling remain Information. Raise via .env.
+      Logging__LogLevel__Microsoft.EntityFrameworkCore: ${LOG_LEVEL_EF:-Warning}
       ConnectionStrings__EleosHope: Host=postgres;Port=5432;Database=${POSTGRES_DB:-eleoshope};Username=${POSTGRES_USER:-eleoshope};Password=${POSTGRES_PASSWORD:-change-me}
       Auth__BootstrapAdminEmail: ${AUTH_BOOTSTRAP_ADMIN_EMAIL:-admin@eleoshope.local}
       Auth__BootstrapAdminPassword: ${AUTH_BOOTSTRAP_ADMIN_PASSWORD:-change-me-admin}
@@ -84,8 +87,29 @@ services:
       Auth__Clients__0__DisplayName: ${AUTH_INSPECTOR_DISPLAY_NAME:-MCP Inspector (development)}
       Auth__Clients__0__RedirectUris__0: ${AUTH_INSPECTOR_REDIRECT_URI:-http://localhost:6274/oauth/callback}
       Security__KnownProxiesCsv: ${API_KNOWN_PROXIES:-172.31.77.10}
+      # DataProtection keys on a volume: antiforgery/auth cookies must
+      # survive api recreates (see Program.cs). The mount path below
+      # must stay equal to this path, and the Dockerfile creates it
+      # owned by the non-root app user so a fresh volume is writable.
+      # A volume created before that fix is root-owned and login fails
+      # with "Permission denied": remove only that volume once
+      # (docker volume rm <project>_api-data-protection-keys) and
+      # recreate the api; it holds keys only, never application data.
+      DataProtection__KeysPath: ${DATA_PROTECTION_KEYS_PATH:-/home/app/.aspnet/DataProtection-Keys}
       Cors__AllowedOriginsCsv: ${API_CORS_ORIGINS:-http://localhost:6274,http://127.0.0.1:6274}
+      # Telegram notifications: webhook + link handler read these;
+      # token/secret only in the real .env.dev (docs/telegram-notificaciones.md).
+      Telegram__Enabled: ${TELEGRAM_ENABLED:-false}
+      Telegram__BotToken: ${TELEGRAM_BOT_TOKEN:-}
+      Telegram__BotUsername: ${TELEGRAM_BOT_USERNAME:-}
+      Telegram__WebhookSecret: ${TELEGRAM_WEBHOOK_SECRET:-}
+      Telegram__PublicBaseUrl: ${TELEGRAM_PUBLIC_BASE_URL:-${EMAIL_PUBLIC_BASE_URL:-}}
+      # Coverage waves: get_case_status reads thresholds for the human state.
+      Coverage__WaveEtaThresholdsMinutesCsv: ${COVERAGE_WAVE_ETA_THRESHOLDS_MINUTES_CSV:-30,45,60,90,120}
+      Coverage__ResponseWindowMinutes: ${COVERAGE_RESPONSE_WINDOW_MINUTES:-15}
     # No published port: only the Gateway reaches the Api.
+    volumes:
+      - api-data-protection-keys:/home/app/.aspnet/DataProtection-Keys
     depends_on:
       postgres:
         condition: service_healthy
@@ -113,6 +137,9 @@ services:
       # Wolverine assumes Production and demands pre-generated code.
       DOTNET_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
       Logging__LogLevel__Default: ${LOG_LEVEL:-Information}
+      # EF Core SQL (outbox polling every 2s) stays out of the log by
+      # default; Relayed/Handling remain Information. Raise via .env.
+      Logging__LogLevel__Microsoft.EntityFrameworkCore: ${LOG_LEVEL_EF:-Warning}
       ConnectionStrings__EleosHope: Host=postgres;Port=5432;Database=${POSTGRES_DB:-eleoshope};Username=${POSTGRES_USER:-eleoshope};Password=${POSTGRES_PASSWORD:-change-me}
       # RabbitMQ credentials travel inside a URI: keep them alphanumeric in
       # .env.dev or URL-encode special characters (@, #, /, ...).
@@ -122,6 +149,38 @@ services:
       Worker__OutboxMaxAttempts: ${WORKER_OUTBOX_MAX_ATTEMPTS:-10}
       Worker__DeadlineCheckSeconds: ${WORKER_DEADLINE_CHECK_SECONDS:-60}
       Worker__InboxLeaseSeconds: ${WORKER_INBOX_LEASE_SECONDS:-120}
+      # Email notifications (slice 2): all values from .env; develop
+      # test sender + tunnel links, production @eleoshope.org + domain.
+      Email__Enabled: ${EMAIL_ENABLED:-false}
+      Email__SmtpHost: ${EMAIL_SMTP_HOST:-}
+      Email__SmtpPort: ${EMAIL_SMTP_PORT:-587}
+      Email__UseSsl: ${EMAIL_USE_SSL:-true}
+      Email__SmtpUser: ${EMAIL_SMTP_USER:-}
+      Email__SmtpPassword: ${EMAIL_SMTP_PASSWORD:-}
+      Email__FromAddress: ${EMAIL_FROM_ADDRESS:-}
+      Email__FromName: ${EMAIL_FROM_NAME:-Eleos Hope}
+      Email__PublicBaseUrl: ${EMAIL_PUBLIC_BASE_URL:-}
+      # OAuth2 transport (Outlook personal, Kynakee registration reused):
+      # EMAIL_AUTH_MODE=OAuth2 + client id/username/cache key in .env.dev;
+      # the encrypted token cache lives in the mail-oauth-cache volume.
+      Email__AuthMode: ${EMAIL_AUTH_MODE:-Password}
+      Email__OAuthClientId: ${EMAIL_OAUTH_CLIENT_ID:-}
+      Email__OAuthTenantId: ${EMAIL_OAUTH_TENANT_ID:-consumers}
+      Email__OAuthUsername: ${EMAIL_OAUTH_USERNAME:-}
+      Email__OAuthCachePath: ${EMAIL_OAUTH_CACHE_PATH:-/home/app/.eleos/mail-oauth/mail.cache}
+      Email__OAuthCacheKey: ${EMAIL_OAUTH_CACHE_KEY:-}
+      # Telegram notifications (slice 3): same .env pattern; disabled or
+      # unlinked actor breaks nothing (inbox/email keep working).
+      Telegram__Enabled: ${TELEGRAM_ENABLED:-false}
+      Telegram__BotToken: ${TELEGRAM_BOT_TOKEN:-}
+      Telegram__BotUsername: ${TELEGRAM_BOT_USERNAME:-}
+      Telegram__WebhookSecret: ${TELEGRAM_WEBHOOK_SECRET:-}
+      Telegram__PublicBaseUrl: ${TELEGRAM_PUBLIC_BASE_URL:-${EMAIL_PUBLIC_BASE_URL:-}}
+      # Coverage waves: get_case_status reads thresholds for the human state.
+      Coverage__WaveEtaThresholdsMinutesCsv: ${COVERAGE_WAVE_ETA_THRESHOLDS_MINUTES_CSV:-30,45,60,90,120}
+      Coverage__ResponseWindowMinutes: ${COVERAGE_RESPONSE_WINDOW_MINUTES:-15}
+    volumes:
+      - mail-oauth-cache:/home/app/.eleos/mail-oauth
     depends_on:
       postgres:
         condition: service_healthy
@@ -145,6 +204,7 @@ services:
       # Every gateway route and the cluster destination come from .env.dev.
       Gateway__ApiAddress: ${GATEWAY_API_ADDRESS_CONTAINER:-http://api:5080/}
       Gateway__AuthHost: ${GATEWAY_AUTH_HOST:-}
+      Gateway__RootPath: "${GATEWAY_ROUTE_ROOT_PATH:-/}"
       Gateway__ApiPath: "${GATEWAY_ROUTE_API_PATH:-/api/{**catch-all}}"
       Gateway__McpPath: "${GATEWAY_ROUTE_MCP_PATH:-/mcp/{**catch-all}}"
       Gateway__OAuthMetadataPath: "${GATEWAY_ROUTE_OAUTH_METADATA_PATH:-/.well-known/{**catch-all}}"
@@ -152,6 +212,8 @@ services:
       Gateway__SituationRoomPath: "${GATEWAY_ROUTE_SITUATION_ROOM_PATH:-/sala/{**catch-all}}"
       Gateway__ConnectPath: "${GATEWAY_ROUTE_CONNECT_PATH:-/connect/{**catch-all}}"
       Gateway__AccountPath: "${GATEWAY_ROUTE_ACCOUNT_PATH:-/account/{**catch-all}}"
+      Gateway__TelegramPath: "${GATEWAY_ROUTE_TELEGRAM_PATH:-/telegram/{**catch-all}}"
+      Gateway__StatusPath: "${GATEWAY_ROUTE_STATUS_PATH:-/estado}"
       Gateway__RateLimitPermitLimit: ${GATEWAY_RATE_LIMIT_PERMIT_LIMIT:-120}
       Gateway__RateLimitWindowSeconds: ${GATEWAY_RATE_LIMIT_WINDOW_SECONDS:-60}
       Gateway__ClusterActivityTimeoutSeconds: ${GATEWAY_CLUSTER_ACTIVITY_TIMEOUT_SECONDS:-300}
@@ -184,3 +246,5 @@ networks:
 
 volumes:
   postgres-data:
+  api-data-protection-keys:
+  mail-oauth-cache:

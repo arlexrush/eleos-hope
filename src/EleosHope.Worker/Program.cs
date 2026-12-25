@@ -2,6 +2,7 @@ using System.Text.Json;
 using EleosHope.Application;
 using EleosHope.Application.Abstractions;
 using EleosHope.Application.Common;
+using EleosHope.Application.Features.Coordination;
 using Microsoft.Extensions.Configuration;
 using EleosHope.Application.IntegrationEvents;
 using EleosHope.Infrastructure;
@@ -25,13 +26,21 @@ if (string.IsNullOrWhiteSpace(rabbitMq))
         "Set it via environment (ConnectionStrings__RabbitMq); never commit production credentials.");
 
 builder.Services.Configure<WorkerOptions>(builder.Configuration.GetSection("Worker"));
+// Email notifications (slice 2): every value comes from the .env file
+// (Email__* environment variables mapped in compose / scripts).
+builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection("Email"));
+// Telegram notifications: same .env pattern (Telegram__* variables).
+builder.Services.Configure<TelegramOptions>(builder.Configuration.GetSection("Telegram"));
+// Geographic coverage waves (Arlex, 2026-12-21): ETA thresholds and
+// response window from the .env file (Coverage__* mapped in compose).
+builder.Services.Configure<CoverageOptions>(builder.Configuration.GetSection("Coverage"));
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(postgres);
 // AddApplication registers slices that require an ICurrentActor; the Worker
 // has no access tokens, so it acts as the coordinator itself. Without this
 // registration DI validation fails at startup in Development.
 builder.Services.AddSingleton<ICurrentActor, SystemCurrentActor>();
-builder.Services.AddSingleton<INotificationChannel, LogNotificationChannel>();
+builder.Services.AddScoped<INotificationChannel, InboxNotificationChannel>();
 builder.Services.AddHostedService<OutboxRelay>();
 builder.Services.AddHostedService<DeadlineWatcher>();
 
@@ -48,7 +57,9 @@ builder.UseWolverine(opts =>
     opts.UseRabbitMq(rabbitMq).AutoProvision();
     opts.PublishMessage<CaseReported>().ToRabbitQueue(queue);
     opts.PublishMessage<CapacityPublished>().ToRabbitQueue(queue);
+    opts.PublishMessage<CommitmentProposed>().ToRabbitQueue(queue);
     opts.PublishMessage<CommitmentAccepted>().ToRabbitQueue(queue);
+    opts.PublishMessage<CommitmentDeclined>().ToRabbitQueue(queue);
     opts.PublishMessage<CommitmentExpired>().ToRabbitQueue(queue);
     opts.PublishMessage<OutcomeRecorded>().ToRabbitQueue(queue);
     opts.ListenToRabbitQueue(queue);

@@ -1,6 +1,8 @@
 using EleosHope.Application.Abstractions;
 using EleosHope.Application.IntegrationEvents;
 using EleosHope.Domain.Cases.Enums;
+using EleosHope.Domain.Notifications.Aggregates;
+using EleosHope.Domain.Notifications.Enums;
 using EleosHope.Worker;
 using EleosHope.Worker.Handlers;
 using EleosHope.Worker.Services;
@@ -36,9 +38,11 @@ public class IntegrationEventHandlerTests
     private sealed class FakeNotifications(bool fail = false) : INotificationChannel
     {
         public int Sent;
-        public Task NotifyAsync(string kind, string summary, CancellationToken cancellationToken = default)
+        public List<ActorNotification> Notices { get; } = [];
+        public Task NotifyAsync(ActorNotification notification, CancellationToken cancellationToken = default)
         {
             Sent++;
+            Notices.Add(notification);
             return fail ? Task.FromException(new InvalidOperationException("boom")) : Task.CompletedTask;
         }
     }
@@ -48,15 +52,16 @@ public class IntegrationEventHandlerTests
         public DateTimeOffset UtcNow => Now;
     }
 
-    private static CaseReported Event() => new(
-        Guid.NewGuid(), Now, Guid.NewGuid(), Guid.NewGuid(),
-        "Benimàmet", UrgencyLevel.Medium, 1);
+    private static CommitmentProposed Event() => new(
+        Guid.NewGuid(), Now, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+        Guid.NewGuid(), "Benimàmet", 2, Now.AddHours(3),
+        [new CommitmentLegEvent(Guid.NewGuid(), "Deliver 2 blankets", Now.AddHours(2))]);
 
     private static Task Handle(IInboxStore inbox, INotificationChannel notifications) =>
         IntegrationEventHandler.HandleAsync(
             Event(), inbox, notifications, new FixedClock(),
             Options.Create(new WorkerOptions()),
-            NullLogger<CaseReported>.Instance, CancellationToken.None);
+            NullLogger<CommitmentProposed>.Instance, CancellationToken.None);
 
     [Fact]
     public async Task Claimed_RunsWork_AndCompletes()
@@ -65,6 +70,10 @@ public class IntegrationEventHandlerTests
         var notifications = new FakeNotifications();
         await Handle(inbox, notifications);
         Assert.Equal(1, notifications.Sent);
+        var notice = Assert.Single(notifications.Notices);
+        Assert.Equal(NotificationKind.CommitmentProposed, notice.Kind);
+        Assert.Equal("Benimàmet", notice.PublicArea);
+        Assert.Contains("compromiso", notice.Summary);
         Assert.Equal(1, inbox.Completed);
         Assert.Equal(0, inbox.Released);
     }

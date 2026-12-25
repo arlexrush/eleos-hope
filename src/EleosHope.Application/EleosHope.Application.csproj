@@ -5,5 +5,7 @@
   <ItemGroup>
     <!-- Only for AddApplication(IServiceCollection); no other framework dependency. -->
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <!-- Only for IOptions<TelegramOptions> in the link handler. -->
+    <PackageReference Include="Microsoft.Extensions.Options" />
   </ItemGroup>
 </Project>

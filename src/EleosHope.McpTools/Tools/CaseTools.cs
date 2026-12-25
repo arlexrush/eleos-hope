@@ -11,15 +11,22 @@ public sealed class CaseTools(
     CreateCaseHandler createCase,
     AddObservationHandler addObservation,
     GetCaseStatusHandler getCaseStatus,
+    TrackCaseResourcesHandler trackCaseResources,
     RecordOutcomeHandler recordOutcome)
 {
     [McpServerTool(Name = "create_case"), Description(
         "Report a person in a street situation or another situation needing social care. " +
-        "Geolocate and characterise the situation as well as possible before calling. " +
+        "Geolocate and characterise the situation as well as possible before calling: " +
+        "when the report is made from a mobile phone, coordinates come from the " +
+        "phone GPS/geolocation service with the monitor consent; never invent them. " +
+        "Always ask the monitor to share their geolocation in the report flow " +
+        "before calling; if they decline, report with the public area only. " +
         "The exact location is only visible to the coordinator and the assigned provider; " +
         "the public area is a neighbourhood-level name. Include resources already at the " +
         "scene (your presence, water, food, phone...) so Eleos only mobilises what is missing. " +
-        "Never include photos, names or identifying data of the person affected.")]
+        "Never include photos, names or identifying data of the person affected. " +
+        "The response carries a logistics confirmation (state, summary, next steps): " +
+        "relay it to your person; commitments appear later via get_case_status.")]
     public async Task<string> CreateCase(
         [Description("Exact latitude of the situation.")] double latitude,
         [Description("Exact longitude of the situation.")] double longitude,
@@ -64,11 +71,33 @@ public sealed class CaseTools(
 
     [McpServerTool(Name = "get_case_status"), Description(
         "Read the status of a case you reported (or any case if you coordinate). " +
-        "Returns the public view and remaining needs; never the exact location.")]
+        "Returns the public view, remaining needs and the logistics confirmation: " +
+        "commitments with provider name, reserved quantity and legs (who does what, " +
+        "by when) so you can tell your person what help arrives, plus the geographic " +
+        "coverage state (searching near, expanding search, nearest viable provider at " +
+        "X estimated minutes, or no viable provider yet): relay its message as-is. " +
+        "Never the exact location.")]
     public async Task<string> GetCaseStatus(
         [Description("Case id.")] Guid caseId,
         CancellationToken cancellationToken = default) =>
         ToolSupport.Ok(await getCaseStatus.HandleAsync(new GetCaseStatusQuery(caseId), cancellationToken));
+
+    [McpServerTool(Name = "track_case_resources"), Description(
+        "Track the committed resources travelling to a case you reported (or any case " +
+        "if you coordinate): per proposed/accepted commitment, the resource, provider, " +
+        "status, current distance to the case and estimated arrival in minutes, from " +
+        "the provider's consented live on-duty position (positionSource Live, with its " +
+        "timestamp) or the offer's located node (Node). Unknown position means unknown " +
+        "ETA: say so, never invent an arrival time. ETA is an estimate: relay it as " +
+        "'llega en unos X min'. Exact provider position is included only while the " +
+        "commitment is active and only for the reporting monitor/coordinator; use it " +
+        "to show your person where help is coming from (map/route) and never share it " +
+        "beyond them.")]
+    public async Task<string> TrackCaseResources(
+        [Description("Case id.")] Guid caseId,
+        CancellationToken cancellationToken = default) =>
+        ToolSupport.Ok(await trackCaseResources.HandleAsync(
+            new TrackCaseResourcesQuery(caseId), cancellationToken));
 
     [McpServerTool(Name = "record_outcome"), Description(
         "Close a case with its outcome, or with a closure reason when there is no outcome. " +

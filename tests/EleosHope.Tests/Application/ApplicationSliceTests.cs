@@ -10,6 +10,7 @@ using EleosHope.Domain.Providers.Aggregates;
 using EleosHope.Domain.Providers.Enums;
 using EleosHope.Domain.Providers.ValueObjects;
 using EleosHope.Domain.SharedKernel.ValueObjects;
+using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace EleosHope.Tests.Application;
@@ -25,7 +26,7 @@ public class ApplicationSliceTests
         new(_monitorId, ActorRole.Monitor, Scopes.CasesReport, Scopes.CasesReadOwn);
 
     private FakeCurrentActor Coordinator() =>
-        new(_coordinatorId, ActorRole.Coordinator, Scopes.CoordinationManage, Scopes.CasesReport);
+        new(_coordinatorId, ActorRole.EleosCoordinador, Scopes.CoordinationManage, Scopes.CasesReport);
 
     private async Task<(FakeCareCaseRepository Cases, Guid CaseId)> SeedCaseAsync()
     {
@@ -68,6 +69,10 @@ public class ApplicationSliceTests
         Assert.Single(result.Value.RemainingNeeds);
         Assert.Equal(NeedType.Blanket, result.Value.RemainingNeeds[0].Type);
         Assert.Single(events.Published.OfType<CaseReported>());
+        // Logistics confirmation for the agent to relay (Arlex, 2026-12-17).
+        Assert.Equal("received", result.Value.Logistics.State);
+        Assert.NotEmpty(result.Value.Logistics.NextSteps);
+        Assert.Empty(result.Value.Logistics.Commitments);
     }
 
     [Fact]
@@ -103,7 +108,7 @@ public class ApplicationSliceTests
             Assert.True(published.IsSuccess);
         }
 
-        var find = new FindResourcesHandler(providers, new FakeClock(Now), Coordinator());
+        var find = new FindResourcesHandler(providers, new FakeActorRepository(), new FakeClock(Now), Coordinator());
         var result = await find.HandleAsync(new FindResourcesQuery(ResourceType.Blanket, 39.4699, -0.3763));
 
         Assert.True(result.IsSuccess);
@@ -126,7 +131,7 @@ public class ApplicationSliceTests
         var events = new FakeEventPublisher();
 
         var reserve = new ReserveResourceHandler(
-            cases, providers, commitments, new FakeUnitOfWork(), new FakeClock(Now), Coordinator());
+            cases, providers, commitments, new FakeUnitOfWork(), events, new FakeClock(Now), Coordinator());
         var reserved = await reserve.HandleAsync(new ReserveResourceCommand(
             caseId, provider.Id, offer.Id, 2,
             [new CommitmentLegInput(_providerActorId, "Deliver 2 blankets", Now.AddHours(2))],
@@ -134,16 +139,39 @@ public class ApplicationSliceTests
 
         Assert.True(reserved.IsSuccess);
         Assert.Equal(CommitmentStatus.Proposed, reserved.Value.Status);
+        Assert.Equal("resources_proposed", reserved.Value.Logistics.State);
+        Assert.Equal("Church", reserved.Value.Logistics.Commitments[0].ProviderName);
+        Assert.Equal("Deliver 2 blankets",
+            reserved.Value.Logistics.Commitments[0].Legs[0].Description);
         Assert.Equal(3, offer.Capacity.Available);
 
         var accept = new AcceptCommitmentHandler(
-            commitments, providers, new FakeUnitOfWork(), events, new FakeClock(Now),
+            cases, commitments, providers, new FakeUnitOfWork(), events, new FakeClock(Now),
             new FakeCurrentActor(_providerActorId, ActorRole.Provider, Scopes.CommitmentsRespond));
         var accepted = await accept.HandleAsync(new AcceptCommitmentCommand(reserved.Value.CommitmentId));
 
         Assert.True(accepted.IsSuccess);
         Assert.Equal(CommitmentStatus.Accepted, accepted.Value.Status);
+        Assert.Equal(caseId, accepted.Value.CaseId);
+        Assert.Equal("resources_confirmed", accepted.Value.Logistics.State);
+
+        // The monitor's agent reads the confirmed logistics operation.
+        var status = await new GetCaseStatusHandler(
+            cases, commitments, providers, new FakeActorRepository(),
+            new FakeClock(Now), Monitor(), Options.Create(new CoverageOptions()))
+            .HandleAsync(new GetCaseStatusQuery(caseId));
+        Assert.True(status.IsSuccess);
+        Assert.Equal("resources_confirmed", status.Value.Logistics.State);
+        Assert.Equal(2, status.Value.Logistics.Commitments[0].ReservedQuantity);
         Assert.Single(events.Published.OfType<CommitmentAccepted>());
+        // Slice 1 notifications: proposal event for the provider actor,
+        // confirmation event addressed to the monitor who reported.
+        var proposed = Assert.Single(events.Published.OfType<CommitmentProposed>());
+        Assert.Equal(_providerActorId, proposed.ProviderActorId);
+        Assert.Equal("Benimaclet", proposed.PublicArea);
+        Assert.Equal("Deliver 2 blankets", proposed.Legs[0].Description);
+        var acceptedEvent = Assert.Single(events.Published.OfType<CommitmentAccepted>());
+        Assert.Equal(_monitorId, acceptedEvent.ReportedByActorId);
     }
 
     [Fact]
@@ -167,7 +195,10 @@ public class ApplicationSliceTests
     {
         var (cases, caseId) = await SeedCaseAsync();
         var other = new FakeCurrentActor(Guid.NewGuid(), ActorRole.Monitor, Scopes.CasesReadOwn);
-        var handler = new GetCaseStatusHandler(cases, other);
+        var handler = new GetCaseStatusHandler(
+            cases, new FakeCommitmentRepository(), new FakeProviderRepository(),
+            new FakeActorRepository(), new FakeClock(Now), other,
+            Options.Create(new CoverageOptions()));
 
         var result = await handler.HandleAsync(new GetCaseStatusQuery(caseId));
 

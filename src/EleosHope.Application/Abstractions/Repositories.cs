@@ -9,6 +9,10 @@ namespace EleosHope.Application.Abstractions;
 public interface ICareCaseRepository
 {
     Task<CareCase?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
+    /// <summary>All non-closed cases (situational room aggregate).</summary>
+    Task<IReadOnlyList<CareCase>> ListActiveAsync(CancellationToken cancellationToken = default);
+    /// <summary>Every case, closed included (Administrator dashboard history/impact).</summary>
+    Task<IReadOnlyList<CareCase>> ListAllAsync(CancellationToken cancellationToken = default);
     Task AddAsync(CareCase careCase, CancellationToken cancellationToken = default);
 }
 
@@ -24,6 +28,15 @@ public interface ICommitmentRepository
 {
     Task<Commitment?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task AddAsync(Commitment commitment, CancellationToken cancellationToken = default);
+    /// <summary>All commitments mobilised for a case, legs included (logistics confirmation).</summary>
+    Task<IReadOnlyList<Commitment>> ListByCaseIdAsync(Guid caseId, CancellationToken cancellationToken = default);
+    /// <summary>Proposed + accepted commitments (situational room aggregate).</summary>
+    Task<IReadOnlyList<Commitment>> ListActiveAsync(CancellationToken cancellationToken = default);
+    /// <summary>Every commitment, any status (Administrator dashboard mobilisation).</summary>
+    Task<IReadOnlyList<Commitment>> ListAllAsync(CancellationToken cancellationToken = default);
+    /// <summary>Accepted commitments of one provider (route tracking / nearby alert).</summary>
+    Task<IReadOnlyList<Commitment>> ListAcceptedByProviderIdAsync(
+        Guid providerId, CancellationToken cancellationToken = default);
     /// <summary>Proposed commitments whose deadline passed before <paramref name="now"/> (deadline watcher).</summary>
     Task<IReadOnlyList<Commitment>> ListExpiredProposedAsync(
         DateTimeOffset now, int limit, CancellationToken cancellationToken = default);
@@ -45,5 +58,14 @@ public interface IActorRepository
     Task<Actor?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<Actor?> GetBySubjectIdAsync(string subjectId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Actor>> ListRecentActorsAsync(int take = 50, CancellationToken cancellationToken = default);
+    /// <summary>Actors currently sharing an unexpired on-duty location. Coordinator-only data.</summary>
+    Task<IReadOnlyList<Actor>> ListOnDutyAsync(DateTimeOffset now, CancellationToken cancellationToken = default);
+    /// <summary>Actor holding this Telegram link-code hash, if any.</summary>
+    Task<Actor?> GetByTelegramLinkCodeHashAsync(string codeHash, CancellationToken cancellationToken = default);
+    /// <summary>Actor who linked this Telegram chat, if any.</summary>
+    Task<Actor?> GetByTelegramChatIdAsync(long chatId, CancellationToken cancellationToken = default);
+    /// <summary>Actors by id, for zone lookup in aggregates.</summary>
+    Task<IReadOnlyList<Actor>> ListByIdsAsync(
+        IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default);
     Task AddAsync(Actor actor, CancellationToken cancellationToken = default);
 }

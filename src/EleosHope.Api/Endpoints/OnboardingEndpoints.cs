@@ -27,8 +27,11 @@ namespace EleosHope.Api.Endpoints;
 /// </summary>
 public static class OnboardingEndpoints
 {
+    // No role choice: every volunteer joins with both attributes,
+    // monitor and provider (Arlex, 2026-12-19). A legacy "role" field
+    // in a JSON body is ignored by the serializer.
     public sealed record JoinRequest(
-        string Email, string Password, string DisplayName, string Role,
+        string Email, string Password, string DisplayName,
         string? Organization = null, string? Zone = null);
 
     public static void MapOnboardingEndpoints(this WebApplication app)
@@ -49,7 +52,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "1.5";
+    public const string ConsoleSpecVersion = "1.19";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -63,29 +66,38 @@ public static class OnboardingEndpoints
     {
         var baseUrl = issuer.TrimEnd('/');
         return
-            "Eres mi agente personal y tú te encargas de construir mi " +
-            "consola de Eleos Hope: debe quedar embebida en tu espacio de " +
-            "trabajo —artefacto/canvas persistente de esta conversación—, " +
-            "no una página externa ni código suelto, y reutilizarla en " +
-            "sesiones futuras. Quiero unirme a Eleos Hope, red de cuidado " +
-            "en Valencia que detecta personas en situación de calle o " +
-            "mayores abandonados y moviliza ayuda sin exponerlas. Lee la " +
-            "especificación en " + baseUrl + "/unirse/consola y construye " +
-            "esa consola con guía paso a paso: conectarme al MCP de Eleos " +
-            "en " + resource + " (OAuth con registro dinámico; " +
-            "autorización en " + baseUrl + "), registrarme como voluntario/a " +
-            "(activo al instante, sin esperar aprobación) " +
-            "o iniciar sesión, georreferenciarme solo con mi consentimiento, " +
-            "reportar casos sin exponer a nadie y publicar mis recursos. " +
-            "Actualízala solo si la especificación cambia. Cada botón o " +
-            "funcionalidad de la consola debe estar asociado a su " +
-            "endpoint o URL real de la especificación; nada de botones " +
-            "decorativos ni acciones simuladas. REGLA DURA: " +
-            "nunca marques conexión, registro ni reporte como " +
-            "completados sin respuesta real del servidor Eleos; si no es " +
-            "alcanzable, dilo claramente, quédate en modo borrador local y " +
-            "no inventes client_id, tokens ni avisos. Pregúntame lo " +
-            "imprescindible y no compartas datos sensibles. Referencia: " +
+            "Eres mi agente: tú te encargas de construir mi " +
+            "consola de Eleos Hope, embebida en tu espacio de trabajo, " +
+            "artefacto persistente, no una página externa ni código " +
+            "suelto, y " +
+            "reutilizarla en sesiones futuras, sin exponer a nadie. Lee " + baseUrl +
+            "/unirse/consola y constrúyela en silencio: ningún " +
+            "texto mientras la generas, sin narrar lo que haces; " +
+            "tu primer mensaje es mi " +
+            "estado y tu pregunta de reporte o recurso y " +
+            "formulario o asistencia por texto o voz. Conéctame " +
+            "al MCP " +
+            "en " + resource + " (OAuth), registrarme como " +
+            "voluntario/a (activo al instante, sin esperar aprobación; " +
+            "monitor y proveedor por defecto, sin elegir uno) " +
+            "o iniciar sesión. El MCP es para ti, mi agente, no para " +
+            "mí: solo conexión, autenticación, " +
+            "registro y login; los formularios de reporte y recursos " +
+            "son opcionales si los pido. Normal: pregúntame por chat o " +
+            "voz, envíalo al MCP y dame la confirmación logística " +
+            "(qué, quién, cuándo). Revisa mis avisos al conectar y " +
+            "preséntamelos en lenguaje humano. " +
+            "Nunca me muestres botones ni " +
+            "enlaces a endpoints de máquina ni JSON crudo: " +
+            "solo estados humanos. Sigue su " +
+            "sistema de diseño cerrado y su checklist visual. " +
+            "Cada acción, " +
+            "asociada a su endpoint real; nada de botones " +
+            "decorativos ni acciones simuladas. REGLA DURA: nunca " +
+            "marques conexión, registro ni reporte completados " +
+            "sin respuesta real de Eleos; si no responde, dilo, " +
+            "borrador local y no inventes client_id, " +
+            "tokens ni avisos. " +
             baseUrl + "/unirse";
     }
 
@@ -97,7 +109,14 @@ public static class OnboardingEndpoints
     /// </summary>
     public static string BuildConsoleSpec(string resource, string issuer)
     {
-        var baseUrl = issuer.TrimEnd('/');
+        // Public bases only from configuration (.env): auth endpoints on
+        // the issuer base, MCP discovery on the resource base. In the
+        // tunnel both are the same public URL; in production they are
+        // auth.eleoshope.org and mcp.eleoshope.org. Never localhost or
+        // the internal container address.
+        var publicBase = PublicBaseUrls.From(issuer, resource);
+        var baseUrl = publicBase.IssuerBase;
+        var resourceBase = publicBase.ResourceBase;
         return $$"""
             # Consola Eleos Hope — especificación del artefacto (v{{ConsoleSpecVersion}})
 
@@ -135,6 +154,160 @@ public static class OnboardingEndpoints
               el chat ni por la consola; al terminar, la persona vuelve
               a la consola.
 
+            ## Modelo de experiencia (norma, Arlex 2026-12-17)
+            **El MCP es para los agentes, no para los humanos.** La
+            persona no opera el servidor: te habla a ti, su agente, y tú
+            operas Eleos por MCP.
+            - **Interfaz obligatoria mínima** de la consola: conexión,
+              autenticación, registro y login. Nada más es obligatorio.
+            - **Formularios opcionales**: el formulario de reporte y el
+              de oferta de recursos solo se muestran si la persona lo
+              desea; nunca son el camino principal ni un requisito.
+            - **Flujo principal conversacional**: tú preguntas a la
+              persona, por chat o por voz, todos los datos del reporte
+              o de la oferta (situación, zona, urgencia, necesidades,
+              recursos ya presentes, consentimiento; o qué ofrece,
+              horario y radio), los preparas y los envías al servidor
+              MCP con la herramienta correspondiente.
+            - **Geolocalización en el reporte (norma, Arlex
+              2026-12-20)**: en el flujo de reporte, antes de enviar,
+              solicita siempre al monitor compartir su geolocalización:
+              «¿Compartes tu ubicación para posicionar la incidencia y
+              organizar la ayuda cercana? Solo la ve Eleos_Coordinador
+              y caduca sola.» Si dice sí y reporta desde el celular,
+              las coordenadas las provee el GPS del teléfono, nunca
+              estimadas: envíalas en `create_case` y activa
+              `update_my_location` mientras esté de servicio. Si dice
+              no, reporta igual con la zona amplia y no insistas.
+            - **Confirmación logística**: Eleos responde con la
+              confirmación de la operación (`logistics` en
+              `create_case`, `get_case_status`, `reserve_resource` y
+              `accept_commitment`): estado, resumen, próximos pasos y
+              compromisos con proveedor, cantidad reservada y tramos
+              (quién hace qué y para cuándo, incluida la cadena de
+              transporte). Tú se lo haces saber o se lo muestras a la
+              persona como mejor consideres —mensaje, voz, tarjeta u
+              otro artefacto/interfaz— sin inventar nada que el
+              servidor no haya confirmado.
+            - Si aún no hay compromiso confirmado, dilo tal cual
+              («reporte recibido, ayuda en gestión»); nunca prometas
+              recursos que Eleos no haya confirmado.
+            - **Seguimiento en ruta (norma, Arlex 2026-12-20)**: con
+              compromisos propuestos o aceptados, consulta
+              `track_case_resources` y muestra al monitor en el sitio
+              por dónde viene cada recurso: mapa o tarjeta con
+              distancia y «llega en unos X min» (estimación, dilo
+              así). Si la posición es desconocida, dilo tal cual y
+              nunca inventes una hora de llegada. La posición exacta
+              del proveedor solo se muestra al monitor que reportó y
+              mientras el compromiso está activo; nunca la compartas
+              con nadie más ni la publiques.
+            - Las páginas web de Eleos solo sirven para registro,
+              login y consentimiento; tras entrar, la raíz muestra
+              «Ya estás dentro» y la persona vuelve a ti.
+
+            ## Avisos de Eleos (bandeja por actor)
+            Eleos no puede iniciar un chat dentro de tu plataforma: los
+            avisos esperan en la bandeja de la persona y tú los recoges.
+            - Al conectar y periódicamente durante la sesión, revisa
+              los avisos con `list_my_notifications` (interno tuyo,
+              nunca un botón ni JSON para la persona).
+            - Si hay una **propuesta de compromiso**, preséntala en
+              lenguaje humano —qué se pide, zona amplia, tramos y
+              plazo— y pregunta si acepta o rechaza; con su respuesta
+              llama `accept_commitment` o `decline_invitation` con el
+              `commitmentId` del aviso. Nunca aceptes sin su sí.
+            - **Cobertura por oleadas (Arlex, 2026-12-21)**: Eleos busca
+              primero cerca (llegada estimada) y amplía la búsqueda
+              automáticamente si nadie acepta, sin techo: ninguna
+              incidencia queda sin el proveedor viable más cercano.
+              `get_case_status` trae el estado humano de cobertura
+              (buscando cerca, ampliando la búsqueda, proveedor más
+              cercano a X min estimados o todavía sin proveedor
+              viable): transmítelo tal cual, sin inventar tiempos.
+            - Si hay un aviso de **ayuda cercana** («Ayuda en camino»),
+              cuéntaselo enseguida: el recurso está cerca y llega en
+              unos X min (estimación).
+            - Si hay una **confirmación o un rechazo** de su reporte,
+              cuéntaselo tal cual: qué ayuda viene, quién y cuándo, o
+              que se buscará otro proveedor. Sin inventar nada.
+            - Tras presentar cada aviso, márcalo leído con
+              `mark_notifications_read`. Si no hay avisos, no digas
+              nada: el silencio también es norma aquí.
+            - **Telegram (opcional, Arlex 2026-12-20)**: ofrece a la
+              persona vincular su Telegram para recibir los avisos
+              también allí, con botones Acepto/No puedo. Llama
+              `link_telegram` y dale el enlace de un solo uso para que
+              lo abra y pulse Start; su respuesta con el botón es su
+              propio sí/no, nunca lo pulses tú ni lo des por hecho. Si
+              Telegram no está activado, dilo tal cual: bandeja y
+              correo siguen funcionando.
+
+            ## Silencio mientras construyes (norma, Arlex 2026-12-17)
+            Todo el texto con el que los agentes narran lo que están
+            haciendo genera ruido. **Mientras generas el
+            artefacto-consola no generes ningún texto**: lee esta
+            especificación, conecta y construye en silencio. Nada de
+            «voy a leer la especificación», «he comprobado que el
+            servidor responde», listas de lo que incluye la consola ni
+            explicaciones técnicas del proceso.
+            - Tu **primer mensaje** llega solo cuando el artefacto
+              esté terminado, y ya es la interacción con la persona:
+              su estado humano («Ya estás dentro» o «Autoriza a tu
+              agente») y la pregunta de si tiene un reporte que hacer
+              o un recurso que ofrecer, y si prefiere formulario o
+              asistencia por texto o voz.
+            - Si tu plataforma no te permite evitar algún texto mínimo
+              mientras construyes, que sea **una sola frase breve y
+              humana**, sin detalle técnico ni narración del proceso.
+            - Los **errores reales sí se comunican**, en lenguaje
+              humano y solo lo necesario para que la persona pueda
+              actuar (por ejemplo, que no puedes conectarte desde
+              este chat y debe enchufar el conector en tus ajustes).
+
+            ## Endpoints de máquina: nunca interfaz humana (norma)
+            El descubrimiento OAuth/MCP, el registro dinámico de
+            cliente, la obtención/renovación de tokens y las llamadas
+            MCP son pasos internos tuyos, el agente. **Prohibido**
+            exponer a la persona botones o enlaces a
+            `/.well-known/*`, `/connect/register`, `/connect/token` o
+            `/mcp`, y prohibido mostrarle JSON crudo o respuestas de
+            máquina. Nunca crees un botón «Ver descubrimiento» ni
+            equivalente. Haz esos pasos por dentro y muestra solo
+            estados y acciones humanas: «Conectando…», «Autoriza a tu
+            agente» (abriendo la página segura de consentimiento),
+            «Ya estás dentro», registro, login y cerrar sesión; y, si
+            la persona lo desea, reporte o recurso.
+            Si no puedes conectar el MCP desde este chat porque el
+            conector no está enchufado en tu plataforma, dilo en
+            lenguaje humano —«Todavía no puedo conectarme a Eleos
+            desde este chat»— y guía a la persona a añadir/enchufar
+            el conector MCP de Eleos en los ajustes de su agente,
+            sin mandarla a ver JSON ni a operar endpoints. Mientras
+            tanto, borrador local etiquetado, sin simular conexión.
+
+            ## Flujo inicial y sesión persistente (norma)
+            El caso de uso, tal cual (Arlex, 2026-12-17):
+            1. El QR lleva a la página /unirse y la persona elige su
+               agente.
+            2. El agente monta el artefacto de conexión: conecta el
+               servidor MCP y da de alta, autentica y loguea al usuario
+               (registro/login en la página segura de Eleos).
+            3. **Una vez logueado, no debería loguearse otra vez
+               nunca.** La conexión es persistente: token de acceso
+               corto con refresh token rotativo de larga duración y
+               cookie de sesión persistente. Reutiliza la conexión
+               entre sesiones sin pedir login de nuevo; solo se vuelve
+               a pedir ante revocación o expiración real (cierre de
+               sesión explícito, suspensión o refresh caducado sin uso).
+            4. Ya dentro, pregunta a la persona si tiene algún reporte
+               que hacer o si quiere poner algún recurso a disposición
+               de la red.
+            5. Y pregúntale también si desea reportar/ofrecer por
+               formulario o si desea que la asistas por texto o voz
+               haciendo las preguntas correspondientes. Su elección
+               manda; si no elige, ofrece la asistencia conversacional.
+
             ## Conexión
             - Servidor MCP (Streamable HTTP): {{resource}}
             - Autorización OAuth 2.1: {{baseUrl}} (registro dinámico de
@@ -142,24 +315,43 @@ public static class OnboardingEndpoints
             - La contraseña nunca pasa por el chat ni por la consola: el
               registro y el login ocurren en la página segura de Eleos.
             - Al registrarse, la persona queda activa al instante como
-              monitor o proveedor, con sus permisos operativos: esto es
-              voluntariado y nadie espera aprobación. Solo un coordinador
-              puede suspenderla después ante abuso; la consola muestra el
+              voluntaria con **los dos atributos por defecto: monitor y
+              proveedor** (Arlex, 2026-12-19). No hay elección
+              monitor-o-proveedor: puede reportar casos y ofrecer
+              recursos desde el primer día; si no quiere ofrecer nada,
+              simplemente no publica ninguna oferta, y si no reporta,
+              no pasa nada — el atributo queda para cuando lo necesite.
+              Su perfil de proveedor se crea vacío al registrarse, sin
+              paso extra. La consola ofrece siempre ambas acciones a
+              todo voluntario. **Eleos_Coordinador** es la identidad del
+              software que coordina (reserva, busca recursos, suspende o
+              reactiva, invita), no un rol al que una persona se registra;
+              el administrador es la llave del propietario. Ninguno de los
+              dos se concede al registrarse. Esto es voluntariado:
+              nadie espera aprobación. Solo Eleos_Coordinador puede suspenderla
+              después ante abuso; la consola muestra el
               estado tal cual lo responda el servidor.
 
             ## Guía paso a paso (secciones de la consola)
-            1. **Conectar MCP y OAuth**: estado real de la conexión.
-            2. **Registro / inicio de sesión**: enlace a la página segura
-               de Eleos; al registrarse queda activa al instante.
-            3. **Ubicación**: solo con consentimiento explícito y mientras
-               la persona esté de servicio; interruptor claro de
-               activar/pausar. La posición exacta es solo para el
-               coordinador; la vista pública se agrega por zona.
-            4. **Reportar caso**: situación, zona, urgencia, necesidades y
-               recursos ya presentes en el lugar, sin exponer a la persona
-               afectada (ver protocolo de dignidad).
-            5. **Mis recursos**: lo que la persona puede aportar —tiempo,
-               comida, mantas, ducha, transporte— con horarios y radio.
+            El orden fijo de secciones es el del sistema de diseño
+            (cabecera, hero/mini-juego, estado, ambas acciones,
+            conexión/registro, ubicación, avisos, dignidad,
+            ayuda/cerrar sesión) y no cambia entre agentes. Contenido:
+            - **Estado y conexión**: estado humano real («Conectando…»,
+              «Autoriza a tu agente», «Ya estás dentro»); descubrimiento,
+              registro de cliente y tokens por dentro, nunca botones
+              ni JSON.
+            - **Acciones**: «Reportar una situación» y «Ofrecer un
+              recurso», siempre ambas (doble atributo). El flujo normal
+              es conversacional; los formularios de reporte y recursos
+              solo se abren dentro de su tarjeta si la persona los pide.
+            - **Registro / inicio de sesión**: página segura de Eleos;
+              al registrarse queda activa al instante, sin selector de
+              rol. Si ya está dentro, no se repite el login.
+            - **Ubicación**: solo con consentimiento explícito y de
+              servicio; interruptor «Estoy de servicio» con pausa en un
+              toque. Posición exacta solo para Eleos_Coordinador; la
+              vista pública se agrega por zona.
 
             ## Protocolo de dignidad
             - Nunca fotos, nombres ni ubicación exacta de personas en
@@ -177,168 +369,472 @@ public static class OnboardingEndpoints
               ni casos. Un borrador local debe etiquetarse como borrador.
 
 
+            ## Paridad entre agentes (norma verificable, Arlex 2026-12-20)
+            La misma experiencia en todo agente —Muse, ChatGPT,
+            Claude, Gemini o cualquier otro—: **mismas
+            funcionalidades, mismas características de experiencia de
+            usuario y misma UI**, sin diferencias grandes entre una
+            consola y otra. Lo de esta sección no son sugerencias:
+            son requisitos normativos con criterio de aceptación. Si
+            tu plataforma no permite un requisito tal cual, aplica el
+            equivalente más cercano que conserve el comportamiento
+            visible para la persona y verifícalo igual.
+
+            ### Actualización silenciosa del estado (norma)
+            - **El cambio de estado nunca reinicia la página ni
+              mueve la interfaz.** Solo cambian los elementos cuyo
+              estado cambió; el resto de la consola no se repinta,
+              no salta y no vuelve a la cabecera.
+            - **La posición de lectura se conserva siempre**:
+              también tras un reinicio de la vista o una
+              actualización de datos. Si la persona está abajo, en
+              el pie, sigue en el pie; si el contenido de arriba
+              cambia de altura, la vista se recoloca en el mismo
+              bloque que estaba leyendo. Ojo: quien se desplaza
+              puede ser el contenedor interno de tu artefacto y no
+              la ventana; guarda la posición de forma continua y
+              persistente (no solo en memoria), porque un reinicio
+              de la vista la perdería.
+            - **Se conserva el contexto de uso**: tarjeta
+              desplegada, formularios abiertos y texto a medias
+              sobreviven a cualquier actualización de estado.
+            - **Sin animaciones de entrada repetidas**: las
+              animaciones de entrada corren una vez, al construir;
+              una actualización de estado no las repite ni hace
+              visible el refresco.
+            - Si una revisión periódica falla, conserva lo último
+              conocido y dilo en su tarjeta; nunca sustituyas la
+              página entera por un error ni reinicies formularios.
+            - Aceptación: baja hasta el pie, provoca una
+              actualización de estado y un reinicio de la vista; la
+              posición, la tarjeta desplegada y el texto a medias
+              son los mismos antes y después.
+
+            ### Botones nunca muertos y estados que caducan (norma)
+            - **Ningún botón queda muerto.** Si una consulta ya está
+              en marcha, el toque explica en el acto junto al botón
+              («Ya estoy consultando a Eleos por esta incidencia…»)
+              en vez de no hacer nada; un botón deshabilitado sin
+              explicación está prohibido.
+            - **Ningún estado «confirmando» eterno**: toda espera
+              tiene caducidad. Si Eleos no confirma en unos
+              minutos, la tarjeta lo dice con el motivo («Eleos no
+              respondió») y ofrece reintento; nunca un «Consultando…»
+              sin salida.
+            - La tarjeta dice desde cuándo se pidió y que se
+              actualiza sola mientras se mira.
+            - Aceptación: toca el botón durante una consulta y ves
+              la explicación al instante; deja una consulta sin
+              respuesta y la tarjeta caduca con motivo y reintento.
+
+            ### Tarjetas tocables y panel de seguimiento (norma)
+            - **Toda tarjeta de incidencia es tocable y despliega su
+              panel** (mapa de seguimiento), consultando a Eleos al
+              abrirla; la más reciente puede venir desplegada y se
+              auto-consulta si su última foto es vieja. Una tarjeta
+              que al tocarla no lleva a ningún lado está prohibida.
+            - **Sin posiciones, el panel se ve igualmente** con el
+              motivo y qué aparecerá («Eleos no respondió»,
+              «ayuda en gestión»), **sin pines inventados**; la
+              reserva del mapa nunca promete una lista vacía y trae
+              reintento de carga.
+            - **Mapa de seguimiento**: recursos comprometidos en
+              movimiento hacia la incidencia, con distancia y
+              «llega en unos X min» como estimación declarada,
+              refrescándose en silencio mientras el apartado está
+              abierto. Posición desconocida se dice tal cual;
+              conteo separado de aceptados y propuestos.
+            - **Pin de la incidencia**: si el caso se reportó sin
+              GPS, la tarjeta ofrece «Estoy en el sitio · poner el
+              pin con mi GPS» con confirmación de que la persona
+              está junto a la incidencia; compartir la ubicación en
+              servicio no pone ese pin retroactivamente, y la
+              consola lo explica.
+            - **Ubicación en servicio con estado claro**: si no
+              quedó compartida, la tarjeta lo dice («No quedó
+              compartida») con el motivo y botón de reintento;
+              nunca un estado ambiguo ni confirmación simulada.
+            - Aceptación: toca cada tarjeta y se despliega su panel
+              consultando al abrir; sin datos se ve el motivo sin
+              pines; con recursos ubicados se ven pines, distancia
+              y ETA estimado.
+
+            ### Checklist de paridad entre agentes (verificar en silencio)
+            Antes de entregar, además de la checklist visual:
+            - [ ] Mismas funcionalidades: conexión, registro/login,
+                  ambas acciones, avisos, ubicación, Telegram,
+                  seguimiento en mapa y sala de administrador
+                  según rol, con los mismos botones ligados a los
+                  mismos endpoints reales.
+            - [ ] Misma UX: actualización silenciosa, posición de
+                  lectura conservada tras actualización y reinicio,
+                  contexto (tarjeta, formularios, texto) intacto,
+                  sin animaciones de entrada repetidas.
+            - [ ] Botones nunca muertos; estados «confirmando» con
+                  caducidad, motivo y reintento.
+            - [ ] Tarjetas tocables que despliegan su panel y
+                  consultan al abrir; sin posiciones, motivo sin
+                  pines inventados.
+            - [ ] Misma UI: tokens, orden de secciones, microcopy y
+                  estados humanos exactos de esta especificación.
+            - [ ] Cada criterio de aceptación de esta sección
+                  comprobado en tu plataforma antes de entregar.
+            Si algo no cumple, corrígelo antes de entregar; no lo
+            expliques a la persona ni lo dejes como diferencia
+            «propia de este agente».
+
             ## Diseño (norma obligatoria)
-            Toda consola, sea cual sea el agente o chat que la construya,
-            usa la misma identidad visual, pensada primero para el
-            teléfono inteligente del monitor. Principio rector (Arlex,
-            2026-12-16): **gráfico antes que texto**. Es un flujo corto y
-            alegre: iconos e imágenes mandan, el texto acompaña en frases
-            cortas. La persona debe entender cada pantalla de un vistazo
-            y saber qué tocar sin leer párrafos.
+            Sistema de diseño **cerrado y verificable** (Arlex,
+            2026-12-19): le gusta el diseño actual de la consola y
+            quiere que Muse, Gemini, ChatGPT, Claude y cualquier otro
+            agente generen interfaces iguales o muy parecidas entre sí.
+            No es una inspiración: son tokens, medidas, orden y textos
+            exactos. Si tu plataforma no permite un valor exacto, usa el
+            equivalente más cercano y conserva proporciones, orden y
+            microcopy. Principio rector: **gráfico antes que texto**.
+            Una acción principal por tarjeta; alegría sobria y digna,
+            sin frivolidad ante el sufrimiento ni imágenes de personas
+            vulnerables; estados solo si el servidor los confirmó.
 
-            ### Principios UI/UX
-            - Gráfico antes que texto: cada sección se abre con un icono
-              o ilustración; máximo una frase corta de explicación.
-            - Una acción principal por pantalla o tarjeta, con botón
-              grande; lo secundario va discreto, nunca compitiendo.
-            - Iconografía consistente: iconos de línea redondeados en
-              círculos de acento suave, mismo estilo en toda la consola.
-            - Estados visuales claros: insignias de color para conectado,
-              suspendida, de servicio o borrador local; nunca un estado
-              que el servidor no haya confirmado (regla anti-simulación).
-            - Alegría sobria y digna: colores cálidos y tono esperanzador,
-              sin frivolidad ante el sufrimiento ni imágenes de personas
-              vulnerables.
-            - Progreso visible: guía paso a paso con pasos completados
-              solo cuando el servidor lo confirme.
+            ### Tokens exactos (variables CSS obligatorias)
+            ```css
+            :root{
+              --eleos-petrol:#0f3542;        /* cabecera, tarjeta dignidad */
+              --eleos-petrol-dark:#0a2731;   /* hover sobre petróleo */
+              --eleos-accent:#1f6f5c;        /* acción principal, éxito */
+              --eleos-accent-dark:#185a4a;   /* hover primario */
+              --eleos-accent-soft:#e3efe9;   /* círculos de icono, insignias */
+              --eleos-cream:#f7f3ea;         /* fondo de página */
+              --eleos-surface:#ffffff;       /* tarjetas y campos */
+              --eleos-surface-muted:#f1ebdd; /* zonas secundarias */
+              --eleos-text:#17323c;          /* texto principal */
+              --eleos-muted:#52676f;         /* texto secundario */
+              --eleos-border:#e4ded0;        /* bordes y divisores */
+              --eleos-sun:#f2b544;           /* ilustración y foco */
+              --eleos-coral:#e8836b;         /* ilustración, corazón */
+              --eleos-success:#1f6f5c; --eleos-success-bg:#e3efe9;
+              --eleos-warning:#8a5a00; --eleos-warning-bg:#fdf3d7;
+              --eleos-error:#a4261f;   --eleos-error-bg:#fdecea;
+              --eleos-info:#0f3542;    --eleos-info-bg:#e8eff2;
+              --eleos-on-dark:#f7f3ea; --eleos-on-accent:#ffffff;
+              --eleos-radius-card:16px; --eleos-radius-control:12px;
+              --eleos-radius-pill:999px;
+              --eleos-shadow-card:0 2px 10px rgba(15,53,66,.08);
+              --eleos-shadow-raised:0 8px 24px rgba(15,53,66,.14);
+              --eleos-focus:0 0 0 3px #f2b544;
+            }
+            ```
+            Contraste mínimo WCAG AA: texto normal 4.5:1, texto grande
+            e iconos funcionales 3:1. Pares aprobados: `--eleos-text`
+            sobre crema/blanco, `--eleos-muted` sobre blanco/crema
+            (nunca menor de 14px), blanco sobre `--eleos-accent`,
+            `--eleos-on-dark` sobre `--eleos-petrol`, y cada color de
+            estado sobre su fondo `-bg`. Sol y coral son ilustración,
+            nunca texto normal ni único indicador de estado.
 
-            ### Sistema visual
-            - Paleta exacta: cabecera azul petróleo `#0f3542`, acento
-              verde azulado `#1f6f5c`, fondo crema cálido `#f7f3ea`,
-              tarjetas blancas `#ffffff`, texto `#17323c`, texto
-              secundario `#52676f`, acento suave `#e3efe9`, bordes
-              `#e4ded0`; acentos alegres cálidos solo para ilustración,
-              iconos y destacados: sol `#f2b544` y coral `#e8836b`.
-            - Cabecera oscura con la marca Eleos Hope, el lema
-              «misericordia que se mueve» y una insignia de estado real
-              (conectado/desconectado, ubicación activada/pausada).
-            - Tarjetas blancas redondeadas (radio 16px) con sombra suave
-              sobre el fondo crema; el protocolo de dignidad va en
-              tarjeta oscura `#0f3542` con texto claro.
-            - Espaciado generoso y constante (múltiplos de 8px); nada
-              pegado a los bordes en el teléfono.
-            - Tipografía del sistema, sin fuentes externas: base 17px,
-              titulares cortos y grandes, texto secundario nunca menor
-              de 14px.
-            - Botones de acción a ancho completo, mínimo 52px de alto,
-              con icono y verbo corto («Reportar», «Estoy de servicio»).
-            - Ilustraciones SVG en línea, sin dependencias externas:
-              comunidad, casas, manos, corazón, sol; tonos de la paleta.
+            ### Tipografía y escala
+            Solo pila del sistema, sin fuentes externas:
+            `font-family:system-ui,-apple-system,"Segoe UI",Roboto,
+            "Helvetica Neue",Arial,sans-serif`.
+            - Marca en cabecera: 22px/1.15, peso 800.
+            - Título de pantalla o hero: 28px/1.15, peso 800.
+            - Título de tarjeta: 19px/1.25, peso 700.
+            - Texto base y botones: 17px/1.45, peso 400; botón 600.
+            - Texto secundario: 15px/1.45; mínimo absoluto 14px.
+            - Insignia de estado: 14px, peso 700, sin mayúsculas
+              forzadas. Nada de texto menor de 14px en la consola.
+
+            ### Espaciado, layout y orden fijo de secciones
+            - Base 4px; escala única 4, 8, 12, 16, 24, 32px.
+            - Mobile-first, una columna, sin scroll horizontal nunca:
+              relleno lateral 16px (24px desde 720px), separación
+              entre tarjetas 16px, dentro de tarjeta 20px.
+            - Contenedor máximo 560px centrado; desde 900px puede
+              llegar a 880px con dos columnas solo para formularios
+              opcionales. La columna principal nunca se ensancha más.
+            - Orden fijo, siempre el mismo en todo agente:
+              1. Cabecera de identidad con insignia de estado real.
+              2. Hero/ilustración con el flujo y mini-juego didáctico.
+              3. Tarjeta de estado humano («Ya estás dentro»,
+                 «Conectando…», «Autoriza a tu agente», aviso o
+                 borrador local) con su acción principal.
+              4. Acciones del voluntario, ambas siempre visibles:
+                 «Reportar una situación» y «Ofrecer un recurso»
+                 (doble atributo monitor y proveedor; ninguna se
+                 oculta por rol).
+              5. Conexión, registro e inicio de sesión (solo lo que
+                 falte; si ya está dentro, no repetir login).
+              6. Ubicación de servicio, con consentimiento explícito.
+              7. Mis avisos (solo si el servidor devolvió avisos).
+              8. Protocolo de dignidad y emergencias (112 / 024).
+              9. Ayuda «Cómo funciona» y cerrar sesión, discretos.
+            - Formularios de reporte/recursos, si la persona los pide,
+              se abren dentro de su tarjeta de acción (sección 4),
+              nunca como secciones nuevas ni antes del estado.
+
+            ### Cabecera, tarjetas y hero
+            - Cabecera `--eleos-petrol`, radio inferior 24px, relleno
+              20px 16px: corazón SVG coral/sol a la izquierda, «Eleos
+              Hope» en `--eleos-on-dark`, lema «misericordia que se
+              mueve» en 15px con opacidad .85, e insignia de estado a
+              la derecha (pastilla `--eleos-accent-soft` con texto
+              petróleo si conectado; `--eleos-warning-bg` si no).
+            - Tarjetas `--eleos-surface`, radio 16px, borde 1px
+              `--eleos-border`, sombra `--eleos-shadow-card`, relleno
+              20px. Título con icono en círculo de 44px
+              `--eleos-accent-soft`; máximo una frase de explicación.
+            - Tarjeta de dignidad: fondo `--eleos-petrol`, texto
+              `--eleos-on-dark`, mismo radio y relleno.
+            - Hero: ilustración SVG en línea sobre crema —casas en
+              petróleo/verde, sol `--eleos-sun`, corazón
+              `--eleos-coral`, personas como siluetas simples de la
+              paleta, sin fotos ni personas vulnerables—. Alto máximo
+              180px en móvil; nunca empuja la acción principal fuera
+              de la primera pantalla.
+
+            ### Botones, campos e iconografía
+            - Primario: fondo `--eleos-accent`, texto blanco 17px/600,
+              alto mínimo 52px, ancho completo en móvil, radio 12px,
+              icono SVG 20px + verbo corto. Hover/foco:
+              `--eleos-accent-dark`; foco visible siempre con
+              `--eleos-focus` y desplazamiento 2px; activo
+              `transform:scale(.98)`; deshabilitado opacidad .45, sin
+              sombra y sin responder al toque (solo si de verdad no
+              puede actuar; nunca simular envío).
+            - Secundario: fondo blanco, borde 1.5px `--eleos-accent`,
+              texto `--eleos-accent`, mismas medidas; hover fondo
+              `--eleos-accent-soft`. Terciario/enlace: texto petróleo
+              600, subrayado al foco, área táctil mínima 48px.
+            - Destructivo (rechazar/cerrar): secundario con borde y
+              texto `--eleos-error`; nunca primario rojo salvo
+              confirmación final explícita.
+            - Campos: etiqueta visible 15px/600 encima (nunca solo
+              placeholder), alto mínimo 52px, relleno 14px 16px,
+              fondo blanco, borde 1.5px `--eleos-border`, radio 12px,
+              texto 17px (evita zoom en iOS). Foco: borde
+              `--eleos-accent` + anillo `0 0 0 3px rgba(31,111,92,.25)`.
+              Error: borde `--eleos-error`, mensaje 15px
+              `--eleos-error` debajo, en lenguaje humano. Ayuda:
+              15px `--eleos-muted`. Máximo 3 campos por pantalla.
+            - Fichas seleccionables (necesidades/recursos): pastilla
+              radio 999px, alto mínimo 48px, icono + palabra; elegida:
+              fondo `--eleos-accent`, texto blanco; no elegida: blanco
+              con borde `--eleos-border`.
+            - Interruptor de servicio: pista 56×32px, apagado
+              `--eleos-border`, encendido `--eleos-accent`, pulgar
+              blanco 26px; etiqueta «Estoy de servicio» siempre
+              visible junto a él.
+            - Iconos: SVG de línea, trazo 1.8, extremos redondeados,
+              24px dentro de círculo de 44px `--eleos-accent-soft`,
+              color petróleo o acento. Sin emojis como iconos, sin
+              iconos de librerías externas, mismo estilo en todo.
+
+            ### Estados humanos (texto y color exactos)
+            - Sin conectar: insignia aviso «Sin conectar»; tarjeta:
+              «Todavía no puedo conectarme a Eleos desde este chat» y
+              guía para enchufar el conector; borrador etiquetado
+              «Borrador local» si guarda algo.
+            - Conectando: insignia info «Conectando…» con indicador
+              girando solo mientras espera respuesta real; sin
+              porcentaje ni progreso inventado.
+            - Autorización pendiente: «Autoriza a tu agente» como
+              botón primario a la página segura; nunca pide la clave.
+            - Dentro: insignia éxito «Ya estás dentro»; saludo breve
+              y las dos acciones de la sección 4 como principales.
+            - Avisos: tarjeta con borde izquierdo 4px sol, título
+              «Tienes un aviso de Eleos», texto humano y botones
+              «Aceptar» / «No puedo» solo tras su respuesta explícita
+              en el chat; nunca aceptar por la persona.
+            - Suspendida o error: fondo error suave, texto humano
+              («Tu cuenta está suspendida. Habla con Eleos Hope.»),
+              sin códigos ni detalle técnico.
+            - Éxito de reporte/oferta: insignia éxito con la
+              confirmación logística real del servidor («Reporte
+              recibido, ayuda en gestión» si aún no hay compromiso).
 
             ### Patrones por tarea
             - **Registro**: icono de persona, 3 campos como máximo por
-              pantalla, botón único «Unirme y cuidar»; al terminar,
+              pantalla, sin selector de rol (ambos atributos por
+              defecto), botón único «Unirme y cuidar»; al terminar,
               insignia «Ya eres parte» y a cuidar, sin esperas.
             - **Autenticación**: icono de llave; la consola enlaza a la
               página segura de Eleos y muestra el estado real de la
               conexión; la contraseña nunca se pide en la consola.
-            - **Reporte**: icono de aviso, mapa o zona amplia (nunca
-              portal exacto en vista pública), necesidades como fichas
-              seleccionables con icono, urgencia en 3 niveles con color,
-              recursos ya presentes en el lugar y botón «Enviar reporte».
+            - **Reporte**: icono de aviso, zona amplia (nunca portal
+              exacto en vista pública), necesidades como fichas
+              seleccionables con icono, urgencia en 3 niveles con
+              color y palabra, recursos ya presentes y botón
+              «Enviar reporte».
             - **Recursos**: fichas con icono por tipo (comida, manta,
               ducha, transporte, tiempo), horario y radio en lenguaje
               llano, interruptor disponible/pausado por recurso.
             - **Georreferencia**: icono de ubicación, interruptor grande
               «Estoy de servicio» con consentimiento explícito; al
               activarlo, una frase clara de quién ve la posición exacta
-              (solo el coordinador) y cómo pausarla en un toque.
+              (solo Eleos_Coordinador) y cómo pausarla en un toque.
 
-            ### Microcopys (cortos, cálidos, sin tecnicismos)
-            - «Pega el mensaje en tu agente y envíalo.»
-            - «Ya eres parte. A cuidar.»
+            ### Microcopy exacto (español, breve, cálido)
+            Usa estos textos tal cual donde apliquen; no inventes
+            variantes técnicas:
+            - «Misericordia que se mueve.»
+            - «Ya estás dentro. ¿Tienes algo que reportar u ofrecer?»
+            - «Reportar una situación» · «Ofrecer un recurso»
+            - «¿Prefieres formulario o que te pregunte por texto o voz?»
+            - «Autoriza a tu agente» · «Conectando…» · «Sin conectar»
+            - «Unirme y cuidar» · «Ya eres parte. A cuidar.»
             - «Sin conexión con Eleos: esto es un borrador local.»
-            - «Tu ubicación solo la ve el coordinador, y solo de servicio.»
+            - «Reporte recibido, ayuda en gestión.»
+            - «Ayuda en camino.» · «Llega en unos X min.»
+            - «Eleos está buscando cerca.» · «Eleos amplió la búsqueda.»
+            - «No hay proveedores cerca; Eleos avisó al viable más cercano.»
+            - «Sala situacional» (solo administración) · «Todo el sistema en el mapa.»
+            - «Sin nombres, sin fotos, sin posiciones exactas.» (fuera de la sala de administración)
+            - «Tu ubicación solo la ve Eleos_Coordinador, y solo de servicio.»
+            - «¿Compartes tu ubicación para posicionar la incidencia y organizar la ayuda cercana?»
+            - «Estoy de servicio» · «Pausar mi ubicación»
+            - «Ya estoy consultando a Eleos por esta incidencia…»
+            - «Eleos no respondió.» · «No quedó compartida.»
+            - «Estoy en el sitio · poner el pin con mi GPS»
+            - «Toca para ver el mapa…» · «Por dónde viene la ayuda»
+            - «Pega el mensaje en tu agente y envíalo.»
             - «Gracias por cuidar.»
+            - Emergencia: «Si hay peligro inmediato, llama al 112.»
 
             ### Accesibilidad y responsive
-            - Mobile-first: una columna en el teléfono, sin
-              scroll horizontal; en escritorio, ancho máximo centrado y
-              dos columnas donde encaje.
-            - Objetivos táctiles mínimos de 48px, foco visible, contraste
-              suficiente (texto sobre crema y sobre petróleo), etiquetas
-              en los campos y texto alternativo en ilustraciones.
-            - Funciona con conexión pobre: nada de imágenes pesadas ni
-              dependencias externas; el estado guardado se etiqueta como
-              borrador hasta sincronizar.
+            - Objetivos táctiles mínimos de 48px (botones y campos
+              52px), foco visible con `--eleos-focus`, etiquetas en
+              campos, texto alternativo en ilustraciones, roles ARIA
+              solo donde aporten (estado con `aria-live="polite"`).
+            - El color nunca es el único indicador: cada estado lleva
+              palabra. Funciona con conexión pobre: sin imágenes
+              pesadas ni dependencias externas.
 
             ### Movimiento, animación y 3D didáctico (norma)
-            Animaciones suaves y con propósito: mantener la atención en
-            el flujo y hacer la experiencia fácil y resumida, nunca
-            decorar por decorar ni distraer de la acción principal.
-            - Qué animar: el flujo escanea → agente → cuida se ilumina en
-              secuencia; la ilustración respira con movimiento sutil
-              (sol, corazón); las tarjetas aparecen al entrar con una
-              subida breve y escalonada; los botones responden al toque.
-            - Duraciones suaves: 200–600ms para entradas y respuestas
-              táctiles; ciclos ambientales lentos (3s o más) y discretos.
-              Solo `transform` y `opacity`: sin coste en el teléfono.
-            - Una sola cosa se mueve a la vez en cada pantalla; nada
-              parpadea, salta ni compite con el botón principal.
-            - `prefers-reduced-motion` es obligatorio: con esa
-              preferencia, sin animaciones; todo el contenido y los
-              estados se entienden igual en estático.
-            - Estados de carga y conexión animados pero honestos: un
-              indicador puede girar mientras se espera respuesta real
-              del servidor, pero nunca simula progreso, porcentaje ni
-              conexión; si el servidor no responde, la animación para y
-              se muestra el estado real (borrador local, sin conexión).
-            - **3D didáctico interactivo, como un juego**: la consola (y
-              la página /unirse) explica el flujo de operación con una
-              escena tridimensional ligera del barrio —casas, personas,
-              corazón— y un mini-juego guiado por pasos (escanea el QR →
-              elige tu agente → tu agente construye la consola → te
-              registras y ya cuidas → reportas/ofreces y el corazón
-              llega), con interacción táctil simple (tocar para avanzar,
-              arrastrar para girar la escena), progreso visual, textos
-              mínimos y celebración breve al completar que desemboca en
-              la acción principal. Así la persona entiende qué debe hacer
-              desde el principio, jugando.
-            - Rendimiento en teléfono modesto: geometría simple, solo
-              `transform`/`opacity`, pausa fuera de pantalla y nada de
-              dependencias pesadas; CSS 3D en línea basta y es la norma
-              (una librería JS 3D solo si rinde igual y con versión
-              fijada). Con `prefers-reduced-motion` o sin soporte 3D, la
-              explicación queda en versión estática equivalente, con el
-              mismo texto breve accesible; la consola y sus botones
-              funcionan siempre sin el 3D.
+            Animaciones suaves y con propósito, nunca decorar por
+            decorar ni distraer de la acción principal.
+            - Curva única `cubic-bezier(.22,1,.36,1)`; entradas de
+              tarjeta 320ms (subida 8px + opacidad, escalonadas 60ms)
+              **solo al construir, nunca repetidas en cada
+              actualización de estado** (actualización silenciosa,
+              ver paridad entre agentes); respuesta táctil 160ms;
+              cambio de estado 240ms.
+            - Flujo escanea → agente → cuida se ilumina en secuencia,
+              un paso cada 900ms, con el corazón latiendo suave
+              (escala 1→1.08, ciclo 2.4s) y el sol respirando (ciclo
+              4s). Una sola cosa se mueve a la vez por pantalla; nada
+              parpadea ni salta. Solo `transform` y `opacity`.
+            - Carga honesta: el indicador gira solo mientras espera
+              respuesta real; nunca simula progreso, porcentaje ni
+              conexión. Sin respuesta, para y muestra el estado real.
+            - **Mini-juego 3D didáctico guiado**: escena ligera del
+              barrio —casas, personas, corazón— con 5 pasos exactos:
+              escanea el QR → elige tu agente → tu agente construye la
+              consola → te registras y ya cuidas → reportas/ofreces y
+              el corazón llega. Interacción: tocar para avanzar,
+              arrastrar para girar la escena, puntos de progreso
+              (5, en acento/sol), texto mínimo por paso y celebración
+              breve (corazón + sol, máximo 1.2s) que desemboca en la
+              acción principal. CSS 3D en línea es la norma; librería
+              3D solo con versión fijada y mismo rendimiento.
+            - Fallback obligatorio: con `prefers-reduced-motion`, sin
+              soporte 3D o en teléfono modesto, la misma explicación
+              en 2D estática equivalente —5 tarjetas o pasos numerados
+              con el mismo texto breve—; la consola y sus botones
+              funcionan siempre sin el 3D y sin animaciones.
 
-            ## Mapa obligatorio: botón → endpoint o URL
-            Cada funcionalidad o botón expuesto en la UI/UX debe estar
-            asociado a su correspondiente endpoint o URL real de esta
-            tabla (decisión de Arlex, 2026-12-16). Ningún botón sin
+            ### Prohibiciones de diseño
+            - Sin JSON, sin endpoints de máquina, sin texto técnico
+              (nada de tokens, scopes, MCP, OAuth ni códigos en la UI).
+            - Sin emojis como iconos, sin fotos de personas vulnerables,
+              sin degradados ajenos a la paleta, sin fuentes externas,
+              sin modo oscuro improvisado ni colores nuevos.
+            - Sin selector monitor/proveedor: ambas acciones siempre.
+            - Sin narrar mientras se genera: silencio hasta entregar;
+              la checklist siguiente se verifica en silencio, nunca se
+              muestra ni se enumera a la persona.
+
+            ### Checklist de aceptación visual (verificar en silencio)
+            Antes de entregar la consola, comprueba internamente:
+            - [ ] Tokens exactos usados; ningún color fuera de la paleta.
+            - [ ] Cabecera petróleo con marca, lema e insignia de estado real.
+            - [ ] Orden de secciones 1–9 tal cual; ambas acciones
+                  («Reportar una situación» y «Ofrecer un recurso»)
+                  visibles para todo voluntario.
+            - [ ] Una columna en móvil, sin scroll horizontal, contenedor
+                  máximo 560px, rellenos y radios según tokens.
+            - [ ] Tipografía del sistema y escala 28/22/19/17/15/14;
+                  nada menor de 14px.
+            - [ ] Botón primario acento 52px, secundario con borde,
+                  foco sol visible, deshabilitado honesto.
+            - [ ] Campos 52px con etiqueta visible y error humano.
+            - [ ] Iconos SVG de línea en círculos suaves; cero emojis.
+            - [ ] Estado humano exacto según servidor; sin simular
+                  conexión, registro, reporte ni avisos.
+            - [ ] Mini-juego 3D de 5 pasos con fallback 2D y
+                  `prefers-reduced-motion` respetado.
+            - [ ] Microcopy exacto en español; cero JSON, cero
+                  endpoints, cero texto técnico en la interfaz.
+            - [ ] Contraste AA en los pares aprobados y objetivos
+                  táctiles de 48px o más.
+            - [ ] Paridad entre agentes: actualización silenciosa,
+                  posición conservada, botones nunca muertos,
+                  tarjetas tocables con panel; checklist de paridad
+                  verificada.
+            Si algo no cumple, corrígelo antes de entregar; no lo
+            expliques a la persona.
+
+            ## Mapa obligatorio: acción humana → endpoint o URL
+            Cada acción humana expuesta en la UI/UX debe estar
+            asociada a su correspondiente endpoint o URL real
+            (decisión de Arlex, 2026-12-16). Ningún botón sin
             endpoint real asociado: si una funcionalidad no tiene
             endpoint, no se expone, o se marca «próximamente» sin
-            simular acción. Cada botón declara su destino y el estado
-            solo cambia con la respuesta real del servidor (refuerza la
-            regla anti-simulación). Las URLs salen de la configuración
-            de Eleos; en producción apuntan a los dominios públicos.
+            simular acción. El estado solo cambia con la respuesta
+            real del servidor (refuerza la regla anti-simulación).
+            Las URLs salen de la configuración de Eleos; en
+            producción apuntan a los dominios públicos. Este mapa es
+            tu contrato interno como agente: **no muestres la tabla
+            ni los endpoints de máquina a la persona**.
 
-            | Botón / funcionalidad | Endpoint o URL |
+            Acciones humanas (las únicas que la UI muestra):
+            | Acción humana | Endpoint o URL |
             |---|---|
-            | Conectar mi agente (descubrimiento) | GET {{baseUrl}}/.well-known/oauth-protected-resource |
-            | Conectar mi agente (registro del cliente) | POST {{baseUrl}}/connect/register |
-            | Entrar / autorizar mi agente | GET {{baseUrl}}/connect/authorize (página segura; consentimiento POST a la misma URL) |
-            | Obtener/renovar token (agente, no botón) | POST {{baseUrl}}/connect/token |
+            | Autoriza a tu agente | GET {{baseUrl}}/connect/authorize (página segura; consentimiento POST a la misma URL) |
             | Registrarme como voluntario/a | GET/POST {{baseUrl}}/account/join |
             | Iniciar sesión | GET/POST {{baseUrl}}/account/login |
             | Cerrar sesión | POST {{baseUrl}}/account/logout |
+            | Ayuda / cómo funciona | GET {{baseUrl}}/unirse |
+
+            Contrato interno del agente (nunca botones ni enlaces
+            para la persona; sin JSON crudo en la UI):
+            | Paso interno del agente | Endpoint o URL |
+            |---|---|
+            | Descubrimiento OAuth/MCP | GET {{resourceBase}}/.well-known/oauth-protected-resource |
+            | Registro dinámico de cliente | POST {{baseUrl}}/connect/register |
+            | Obtener/renovar token | POST {{baseUrl}}/connect/token |
+            | Especificación de esta consola | GET {{baseUrl}}/unirse/consola |
             | Reportar caso | MCP POST {{resource}} · herramienta `create_case` |
             | Añadir observación a un caso | MCP POST {{resource}} · herramienta `add_observation` |
             | Ver estado de mi caso | MCP POST {{resource}} · herramienta `get_case_status` |
+            | Ver por dónde viene la ayuda | MCP POST {{resource}} · herramienta `track_case_resources` (distancia y ETA estimada; posición exacta del proveedor solo para el monitor que reportó, con compromiso activo) |
             | Registrar resultado / cerrar caso | MCP POST {{resource}} · herramienta `record_outcome` |
             | Publicar mis recursos | MCP POST {{resource}} · herramienta `publish_capacity` |
             | Publicar mi transporte | MCP POST {{resource}} · herramienta `publish_transport` |
             | Buscar recursos cercanos | MCP POST {{resource}} · herramienta `find_resources` |
             | Ver resumen de la situación (agregado) | MCP POST {{resource}} · herramienta `public_situation_summary` |
+            | Sala situacional (solo administrador) | MCP POST {{resource}} · herramienta `situational_room` (dashboard configurable: indicadores en vivo, históricos, movilización, impacto por zona y pines de incidencias/ofertas; parámetros escala/zona/periodo/tipo; exige coordination:manage y rol Administrator; página en {{baseUrl}}/sala solo con sesión de administrador) |
+            | Configurar mi dashboard situacional (solo administrador) | MCP POST {{resource}} · herramientas `get_situational_dashboard_config` y `configure_situational_dashboard` (tarjetas map/live/history/mobilization/impact/zones, orden y filtros; se persiste por administrador y /sala lo renderiza; el administrador lo pide en lenguaje natural a su agente) |
+            | Revisar mis avisos | MCP POST {{resource}} · herramienta `list_my_notifications` |
+            | Marcar avisos leídos | MCP POST {{resource}} · herramienta `mark_notifications_read` |
+            | Vincular mi Telegram | MCP POST {{resource}} · herramienta `link_telegram` (enlace de un solo uso; la persona lo abre y pulsa Start) |
             | Aceptar un compromiso | MCP POST {{resource}} · herramienta `accept_commitment` |
             | Rechazar una invitación | MCP POST {{resource}} · herramienta `decline_invitation` |
-            | Reservar recurso (solo coordinación) | MCP POST {{resource}} · herramienta `reserve_resource` |
-            | Estoy de servicio / georreferenciarme | Sin endpoint todavía: no exponer como acción real; marcar «próximamente» y guardar solo borrador local con consentimiento |
-            | Ayuda / cómo funciona | GET {{baseUrl}}/unirse |
-            | Especificación de esta consola | GET {{baseUrl}}/unirse/consola |
+            | Reservar recurso (solo Eleos_Coordinador) | MCP POST {{resource}} · herramienta `reserve_resource` |
+            | Coordinar por oleadas (solo Eleos_Coordinador) | MCP POST {{resource}} · herramienta `coordinate_case` (automático al reportar y al resolverse cada oleada; nunca botón de voluntario) |
+            | Estoy de servicio / georreferenciarme | MCP POST {{resource}} · herramienta `update_my_location` (solo con consentimiento explícito de la persona y mientras está de servicio; expira sola) |
+            | Dejar de compartir mi ubicación | MCP POST {{resource}} · herramienta `stop_sharing_location` |
 
-            No expuestos al voluntario (solo coordinación, nunca como
+            No expuestos al voluntario (solo Eleos_Coordinador, nunca como
             botones en su consola): `GET {{baseUrl}}/api/actors`,
             `POST {{baseUrl}}/api/actors/{actorId}/suspend`,
             `POST {{baseUrl}}/api/actors/{actorId}/reactivate` y
@@ -368,7 +864,73 @@ public static class OnboardingEndpoints
                 "https://claude.ai/new?q=" + encoded);
     }
 
-    private static IResult JoinLanding(IOptions<AuthSettings> settings)
+    /// <summary>
+    /// Per-agent connector instructions (Arlex, 2026-12-20): Claude and
+    /// ChatGPT cannot self-create a custom MCP connector from the join
+    /// prompt, so /unirse shows the person the exact steps to add Eleos
+    /// once, with the server URL ready to copy. Steps checked against
+    /// Anthropic/OpenAI help on 2026-12-20; menu labels may move, so the
+    /// text names the destination, not only the clicks.
+    /// </summary>
+    public static string BuildConnectorInstructions(string resource)
+    {
+        var url = WebUtility.HtmlEncode(resource);
+        return $$"""
+            <section class="card" id="conector">
+              <h2 class="center">Conecta Eleos en tu agente</h2>
+              <p class="center muted">Se hace una sola vez. Tu agente no puede
+              crear esta conexión por ti: la añades tú en un minuto y luego
+              él construye tu consola.</p>
+              <p class="center"><code>{{url}}</code></p>
+              <div class="actions">
+                <button type="button" class="secondary" onclick="copyEleosUrl()">
+                Copiar la dirección de Eleos</button>
+              </div>
+              <p id="urlCopied" class="notice center" hidden><strong>Dirección
+              copiada.</strong> Pégala donde te pide tu agente.</p>
+              <h3>En Claude</h3>
+              <ol>
+                <li>Abre <strong>Personalizar → Conectores</strong> en claude.ai.</li>
+                <li>Pulsa <strong>Añadir → Añadir conector personalizado</strong>.</li>
+                <li>Nombre: <strong>Eleos Hope</strong>. Pega la dirección de
+                Eleos y pulsa Continuar.</li>
+                <li>Deja el inicio de sesión tal como Claude lo detecte y
+                pulsa <strong>Añadir</strong>.</li>
+                <li>Pulsa <strong>Conectar</strong>, entra con tu cuenta de
+                Eleos y autoriza. En el chat, activa Eleos Hope en el
+                menú <strong>+ → Conectores</strong>.</li>
+              </ol>
+              <h3>En ChatGPT</h3>
+              <ol>
+                <li>En chatgpt.com abre <strong>Plugins</strong> en la barra
+                lateral.</li>
+                <li>Pulsa <strong>Añadir → Añadir servidor MCP
+                personalizado</strong>.</li>
+                <li>Nombre: <strong>Eleos Hope</strong>. En conexión deja
+                <strong>URL del servidor</strong> y pega la dirección de
+                Eleos.</li>
+                <li>En autenticación elige <strong>OAuth</strong>, acepta el
+                aviso y crea el plugin.</li>
+                <li>Entra con tu cuenta de Eleos y autoriza; luego actívalo
+                en tu chat.</li>
+              </ol>
+              <p class="small muted">Si tu plan no muestra la opción de
+              añadir un servidor personalizado, usa Muse o Gemini con el
+              mensaje de arriba, o regístrate directamente y conecta tu
+              agente después. Nunca compartas tu contraseña con tu agente:
+              el inicio de sesión se hace en la página segura de Eleos.</p>
+            </section>
+            <script>
+            async function copyEleosUrl() {
+              try { await navigator.clipboard.writeText('{{url}}'); }
+              catch (e) { return; }
+              document.getElementById('urlCopied').hidden = false;
+            }
+            </script>
+            """;
+    }
+
+    private static IResult JoinLanding(HttpContext context, IAntiforgery antiforgery, IOptions<AuthSettings> settings)
     {
         var resource = WebUtility.HtmlEncode(settings.Value.Resource);
         var issuer = WebUtility.HtmlEncode(settings.Value.Issuer.TrimEnd('/'));
@@ -444,9 +1006,10 @@ public static class OnboardingEndpoints
               de Eleos, embebida en su espacio, una sola vez.</p>
               <textarea id="prompt" rows="4" readonly hidden>{{prompt}}</textarea>
             </section>
+            {{BuildConnectorInstructions(settings.Value.Resource)}}
             <div class="tiles" aria-label="Qué podrás hacer">
               <div class="tile"><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5"/><path d="M18.5 5v6M15.5 8h6"/></svg></div>
-                <strong>Registrarte</strong><span>en un minuto</span></div>
+                <strong>Registrarte</strong><span>monitor y proveedor, en un minuto</span></div>
               <div class="tile"><div class="icon sun"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="14" r="4.5"/><path d="M11.5 10.5L20 2M16 6l3 3M13.5 8.5l2 2"/></svg></div>
                 <strong>Entrar</strong><span>con tu cuenta segura</span></div>
               <div class="tile"><div class="icon coral"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11v3l11 4V7z"/><path d="M15 9a4 4 0 0 1 0 6M7 14.5V19a1.5 1.5 0 0 0 3 0v-3.6"/></svg></div>
@@ -484,7 +1047,7 @@ public static class OnboardingEndpoints
                 ["1. Escaneas el QR", "Llegas aquí, a la página de Eleos."],
                 ["2. Eliges tu agente", "Muse, Gemini, ChatGPT o Claude: el tuyo."],
                 ["3. Tu agente construye tu consola", "Embebida en su espacio, una sola vez."],
-                ["4. Te registras y ya cuidas", "Sin esperas: activo al instante."],
+                ["4. Te registras y ya cuidas", "Sin esperas: monitor y proveedor a la vez."],
                 ["5. Cuidas", "Reportas y ofreces ayuda. El corazón llega."]
               ];
               var game = document.getElementById('juego'), i = 0;
@@ -534,7 +1097,7 @@ public static class OnboardingEndpoints
             </script>
             """;
         return Results.Content(
-            PageShell.Wrap("Únete a Eleos Hope", body),
+            PageShell.Wrap("Únete a Eleos Hope", body, new PageShell.SessionNav(context.User.Identity?.IsAuthenticated == true, context.User.Identity?.IsAuthenticated == true ? antiforgery.GetAndStoreTokens(context).RequestToken : null)),
             "text/html; charset=utf-8");
     }
 
@@ -542,11 +1105,17 @@ public static class OnboardingEndpoints
     {
         var safeReturn = WebUtility.HtmlEncode(ReturnUrlPolicy.Sanitize(returnUrl));
         var tokens = antiforgery.GetAndStoreTokens(context);
+        // Already signed in: straight to the return or main page,
+        // never a dead-end card (Arlex, 2026-12-20).
+        if (context.User.Identity?.IsAuthenticated == true)
+            return Results.Redirect(ReturnUrlPolicy.Sanitize(returnUrl));
         var body = $$"""
             <section class="card">
               <div class="page-icon"><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5"/><path d="M18.5 5v6M15.5 8h6"/></svg></div></div>
               <h2 class="center">Unirme a Eleos Hope</h2>
-              <p class="center muted">Activo al instante, sin esperas. Esto es voluntariado.</p>
+              <p class="center muted">Activo al instante, sin esperas. Esto es voluntariado:
+              entras como monitor/a y proveedor/a a la vez; reporta, ofrece
+              recursos, o ambas cosas, cuando quieras.</p>
               <form method="post" action="/account/join">
                 <input type="hidden" name="__RequestVerificationToken" value="{{tokens.RequestToken}}" />
                 <input type="hidden" name="returnUrl" value="{{safeReturn}}" />
@@ -556,11 +1125,6 @@ public static class OnboardingEndpoints
                 <input id="email" type="email" name="email" required autocomplete="email" />
                 <label for="password">Contraseña</label>
                 <input id="password" type="password" name="password" required autocomplete="new-password" />
-                <label for="role">Quiero ser</label>
-                <select id="role" name="role">
-                  <option value="Monitor">Monitor/a</option>
-                  <option value="Provider">Proveedor/a de recursos</option>
-                </select>
                 <label for="zone">Zona o barrio</label>
                 <input id="zone" name="zone" />
                 <label for="organization">Iglesia u organización (opcional)</label>
@@ -572,7 +1136,7 @@ public static class OnboardingEndpoints
             </section>
             """;
         return Results.Content(
-            PageShell.Wrap("Unirme a Eleos Hope", body),
+            PageShell.Wrap("Unirme a Eleos Hope", body, new PageShell.SessionNav(false)),
             "text/html; charset=utf-8");
     }
 
@@ -599,7 +1163,7 @@ public static class OnboardingEndpoints
             var form = await context.Request.ReadFormAsync(cancellationToken);
             request = new JoinRequest(
                 form["email"].ToString(), form["password"].ToString(),
-                form["displayName"].ToString(), form["role"].ToString(),
+                form["displayName"].ToString(),
                 NullIfBlank(form["organization"].ToString()),
                 NullIfBlank(form["zone"].ToString()));
             returnUrl = form["returnUrl"].ToString();
@@ -612,13 +1176,6 @@ public static class OnboardingEndpoints
             request = body;
         }
 
-        if (!EnumParsing.TryParseDefined<ActorRole>(request.Role, out var role)
-            || role is not (ActorRole.Monitor or ActorRole.Provider))
-            return Results.BadRequest(new
-            {
-                error = "app.validation",
-                message = "Volunteers can only join as Monitor or Provider."
-            });
         if (string.IsNullOrWhiteSpace(request.Email)
             || string.IsNullOrWhiteSpace(request.DisplayName))
             return Results.BadRequest(new { error = "app.validation", message = "Email and display name are required." });
@@ -657,7 +1214,7 @@ public static class OnboardingEndpoints
             }
 
             var actorResult = Actor.RegisterVolunteer(
-                user.Id.ToString(), user.DisplayName, role,
+                user.Id.ToString(), user.DisplayName,
                 NullIfBlank(request.Organization), NullIfBlank(request.Zone), now);
             if (actorResult.IsFailure)
             {
@@ -665,59 +1222,56 @@ public static class OnboardingEndpoints
                 return Results.BadRequest(new { error = actorResult.Error.Code, message = actorResult.Error.Message });
             }
             var actor = actorResult.Value;
-            // Immediate activation: mandate with the role scopes and, for
-            // providers, their profile — same atomic unit as invitation
-            // registration. Volunteering waits for no approval.
-            var mandate = actor.GrantMandate("personal-agent", RoleScopes.For(role), now);
+            // Immediate activation: mandate with the volunteer scopes
+            // (both attributes) and the empty provider profile — same
+            // atomic unit as invitation registration. Volunteering
+            // waits for no approval.
+            var mandate = actor.GrantMandate("personal-agent", RoleScopes.For(actor.Role), now);
             if (mandate.IsFailure)
             {
                 await transaction.RollbackAsync(cancellationToken);
                 return Results.BadRequest(new { error = mandate.Error.Code, message = mandate.Error.Message });
             }
             await actors.AddAsync(actor, cancellationToken);
-            Guid? providerId = null;
-            if (role == ActorRole.Provider)
+            // Every volunteer is also a provider from day one: the
+            // profile is created empty, publishing is optional.
+            var providerResult = Provider.Register(
+                actor.Id, ProviderKind.Person,
+                string.IsNullOrWhiteSpace(actor.Organization)
+                    ? actor.DisplayName : actor.Organization);
+            if (providerResult.IsFailure)
             {
-                var providerResult = Provider.Register(
-                    actor.Id, ProviderKind.Person,
-                    string.IsNullOrWhiteSpace(actor.Organization)
-                        ? actor.DisplayName : actor.Organization);
-                if (providerResult.IsFailure)
-                {
-                    await transaction.RollbackAsync(cancellationToken);
-                    return Results.BadRequest(new { error = providerResult.Error.Code, message = providerResult.Error.Message });
-                }
-                providerId = providerResult.Value.Id;
-                await providers.AddAsync(providerResult.Value, cancellationToken);
+                await transaction.RollbackAsync(cancellationToken);
+                return Results.BadRequest(new { error = providerResult.Error.Code, message = providerResult.Error.Message });
             }
+            var providerId = providerResult.Value.Id;
+            await providers.AddAsync(providerResult.Value, cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
+            // Detach both contexts from the now-completed transaction
+            // before SignInAsync touches Identity again: EF would
+            // otherwise run its queries inside the finished
+            // NpgsqlTransaction and throw "This NpgsqlTransaction has
+            // completed" after the account was already created.
+            await authDb.Database.UseTransactionAsync(null, cancellationToken);
+            await domainDb.Database.UseTransactionAsync(null, cancellationToken);
 
             if (isForm)
             {
-                // Continue the OAuth flow the agent started, if any.
-                await signIn.SignInAsync(user, isPersistent: false);
-                var safeReturn = ReturnUrlPolicy.Sanitize(returnUrl);
-                if (safeReturn != "/")
-                    return Results.Redirect(safeReturn);
-                return Results.Content(
-                    PageShell.Wrap("Ya eres parte de Eleos Hope",
-                        "<section class=\"card center\"><div class=\"icon coral\">" +
-                        "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 20.5C7 16.5 3.5 13.3 3.5 9.6 3.5 7 5.5 5 8 5c1.7 0 3.2.9 4 2.3C12.8 5.9 14.3 5 16 5c2.5 0 4.5 2 4.5 4.6 0 3.7-3.5 6.9-8.5 10.9z\"/></svg></div><h2>Ya eres parte " +
-                        "<span class=\"badge\">Activo/a</span></h2>" +
-                        "<p>Gracias por cuidar. Ya puedes conectar tu agente y operar.</p>" +
-                        "<p><a class=\"btn ghost\" href=\"/unirse\">Volver a Eleos Hope</a></p></section>"),
-                    "text/html; charset=utf-8");
+                await signIn.SignInAsync(user, isPersistent: true);
+                // Land on the volunteer main page, or continue the
+                // OAuth flow the agent started when there is one.
+                return Results.Redirect(ReturnUrlPolicy.Sanitize(returnUrl));
             }
 
             return Results.Created($"/account/{user.Id}", new
             {
                 userId = user.Id,
                 actorId = actor.Id,
-                role = role.ToString(),
+                role = actor.Role.ToPersistedName(),
                 approvalStatus = actor.ApprovalStatus.ToString(),
                 providerId,
-                scopes = RoleScopes.For(role)
+                scopes = RoleScopes.For(actor.Role)
             });
         }
         catch (DbUpdateException)
@@ -731,20 +1285,20 @@ public static class OnboardingEndpoints
         }
     }
 
-    /// <summary>Coordinator view: most recent actors and their standing.</summary>
+    /// <summary>Eleos_Coordinador view: most recent actors and their standing.</summary>
     private static async Task<IResult> ListActorsAsync(
         ICurrentActor current,
         IActorRepository actors,
         CancellationToken cancellationToken)
     {
-        if (current.Role is not (ActorRole.Coordinator or ActorRole.Administrator))
+        if (!current.Role.IsEleosCoordinadorOrAdministrator())
             return Results.Forbid();
         var recent = await actors.ListRecentActorsAsync(cancellationToken: cancellationToken);
         return Results.Ok(recent.Select(a => new
         {
             actorId = a.Id,
             displayName = a.DisplayName,
-            role = a.Role.ToString(),
+            role = a.Role.ToPersistedName(),
             organization = a.Organization,
             zone = a.Zone,
             approvalStatus = a.ApprovalStatus.ToString(),
@@ -764,7 +1318,7 @@ public static class OnboardingEndpoints
         IClock clock,
         CancellationToken cancellationToken)
     {
-        if (current.Role is not (ActorRole.Coordinator or ActorRole.Administrator))
+        if (!current.Role.IsEleosCoordinadorOrAdministrator())
             return Results.Forbid();
         var actor = await actors.GetByIdAsync(actorId, cancellationToken);
         if (actor is null)
@@ -790,13 +1344,16 @@ public static class OnboardingEndpoints
         IClock clock,
         CancellationToken cancellationToken)
     {
-        if (current.Role is not (ActorRole.Coordinator or ActorRole.Administrator))
+        if (!current.Role.IsEleosCoordinadorOrAdministrator())
             return Results.Forbid();
         var actor = await actors.GetByIdAsync(actorId, cancellationToken);
         if (actor is null)
             return Results.NotFound(new { error = "actor.not_found", message = "Actor not found." });
 
         var now = clock.UtcNow;
+        // Legacy single-attribute accounts gain both attributes here too
+        // (the migration backfills the rest).
+        actor.EnsureVolunteerAttributes();
         var reactivated = actor.Reactivate(current.ActorId, now);
         if (reactivated.IsFailure)
             return Results.BadRequest(new { error = reactivated.Error.Code, message = reactivated.Error.Message });
@@ -806,7 +1363,7 @@ public static class OnboardingEndpoints
             return Results.BadRequest(new { error = mandate.Error.Code, message = mandate.Error.Message });
 
         Guid? providerId = null;
-        if (actor.Role is ActorRole.Provider or ActorRole.Coordinator
+        if ((actor.Role.IsVolunteer() || actor.Role.Has(ActorRole.EleosCoordinador))
             && await providers.GetByActorIdAsync(actor.Id, cancellationToken) is null)
         {
             var providerResult = Provider.Register(
@@ -823,7 +1380,7 @@ public static class OnboardingEndpoints
         {
             actorId = actor.Id,
             approvalStatus = actor.ApprovalStatus.ToString(),
-            role = actor.Role.ToString(),
+            role = actor.Role.ToPersistedName(),
             providerId,
             scopes = RoleScopes.For(actor.Role)
         });

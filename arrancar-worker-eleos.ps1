@@ -10,6 +10,8 @@
 # Puertos locales desde .env.dev: POSTGRES_HOST_PORT (15432), RABBITMQ_HOST_PORT (25672).
 # Opciones del Worker: WORKER_OUTBOX_POLL_SECONDS, WORKER_OUTBOX_BATCH_SIZE,
 # WORKER_OUTBOX_MAX_ATTEMPTS, WORKER_DEADLINE_CHECK_SECONDS, WORKER_INBOX_LEASE_SECONDS.
+# Correo de avisos (slice 2): EMAIL_ENABLED, EMAIL_SMTP_HOST/PORT/USER/PASSWORD,
+# EMAIL_USE_SSL, EMAIL_FROM_ADDRESS/NAME, EMAIL_PUBLIC_BASE_URL (ver docs/correo-notificaciones.md).
 
 $ErrorActionPreference = "Stop"
 
@@ -47,10 +49,20 @@ foreach ($pair in @(
     @("WORKER_OUTBOX_BATCH_SIZE", "Worker__OutboxBatchSize"),
     @("WORKER_OUTBOX_MAX_ATTEMPTS", "Worker__OutboxMaxAttempts"),
     @("WORKER_DEADLINE_CHECK_SECONDS", "Worker__DeadlineCheckSeconds"),
-    @("WORKER_INBOX_LEASE_SECONDS", "Worker__InboxLeaseSeconds"))) {
+    @("WORKER_INBOX_LEASE_SECONDS", "Worker__InboxLeaseSeconds"),
+    @("EMAIL_ENABLED", "Email__Enabled"),
+    @("EMAIL_SMTP_HOST", "Email__SmtpHost"),
+    @("EMAIL_SMTP_PORT", "Email__SmtpPort"),
+    @("EMAIL_USE_SSL", "Email__UseSsl"),
+    @("EMAIL_SMTP_USER", "Email__SmtpUser"),
+    @("EMAIL_SMTP_PASSWORD", "Email__SmtpPassword"),
+    @("EMAIL_FROM_ADDRESS", "Email__FromAddress"),
+    @("EMAIL_FROM_NAME", "Email__FromName"),
+    @("EMAIL_PUBLIC_BASE_URL", "Email__PublicBaseUrl"))) {
     if ($envDev[$pair[0]]) { Set-Item -Path "Env:$($pair[1])" -Value $envDev[$pair[0]] }
 }
 if ($envDev["LOG_LEVEL"]) { $env:Logging__LogLevel__Default = $envDev["LOG_LEVEL"] }
+$env:Logging__LogLevel__Microsoft.EntityFrameworkCore = if ($envDev["LOG_LEVEL_EF"]) { $envDev["LOG_LEVEL_EF"] } else { "Warning" }
 
 # 4) Verificacion visible antes de arrancar (sin mostrar claves)
 Write-Host "Base de datos  : $($envDev['POSTGRES_DB']) (usuario $($envDev['POSTGRES_USER']), puerto $postgresPort)"

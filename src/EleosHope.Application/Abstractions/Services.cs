@@ -32,9 +32,11 @@ public interface IEventPublisher
 public interface ICurrentActor
 {
     Guid ActorId { get; }
+    /// <summary>Combinable attributes: volunteers carry Monitor|Provider.</summary>
     ActorRole Role { get; }
     IReadOnlyCollection<string> Scopes { get; }
     bool HasScope(string scope) => Scopes.Contains(scope);
+    bool HasAttribute(ActorRole attribute) => Role.Has(attribute);
 }
 
 /// <summary>OAuth scopes granted to agent mandates; one per capability.</summary>

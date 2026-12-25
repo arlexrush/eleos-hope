@@ -40,7 +40,7 @@ devtunnel user login -g
 .\arrancar-tunel-devtunnels-eleos.ps1
 ```
 
-El script es idempotente: lee `DEVTUNNEL_ID` y `GATEWAY_HOST_PORT` de `.env.dev`, crea el túnel persistente si no existe (`devtunnel create <id> --allow-anonymous`), asegura el puerto (`devtunnel port create <id> -p 5090 --protocol http`) y el acceso anónimo (`devtunnel access create <id> --anonymous`), y levanta el host (`devtunnel host <id>`). Las siguientes veces solo levanta el host.
+El script es idempotente: resuelve `devtunnel` aunque el PATH de la terminal esté viejo (PATH actual, PATH refrescado del registro y carpeta WinGet `Packages`), comprueba que el Gateway responde en `http://localhost:5090/health` antes de crear nada (si no, indica el comando Compose con perfil `app` y sale), lee `DEVTUNNEL_ID` y `GATEWAY_HOST_PORT` de `.env.dev`, crea el túnel persistente si no existe —la primera vez «Tunnel not found» es el camino esperado, no un fallo—, asegura el puerto (`devtunnel port create <id> -p 5090 --protocol http`) y el acceso anónimo (`devtunnel access create <id> --anonymous`), captura la URL fija de `devtunnel show` y escribe `AUTH_ISSUER`/`AUTH_RESOURCE` en `.env.dev` solo si no coinciden (el resto del archivo queda intacto), levanta el host y verifica `<url>/unirse`. Ctrl+C cierra el host; el túnel y su URL quedan guardados. Las siguientes veces solo levanta el host.
 
 URL resultante, fija entre arranques:
 
@@ -48,13 +48,30 @@ URL resultante, fija entre arranques:
 https://<DEVTUNNEL_ID>-5090.<region>.devtunnels.ms
 ```
 
-Ponerla una vez en `.env.dev` y reiniciar Api/Gateway:
+El script la pone una vez en `.env.dev`; después hay que reiniciar Api/Gateway para que tomen la URL pública:
 
 ```ini
 DEVTUNNEL_ID=eleos-hope-dev
-AUTH_ISSUER=https://eleos-hope-dev-5090.<region>.devtunnels.ms/
-AUTH_RESOURCE=https://eleos-hope-dev-5090.<region>.devtunnels.ms/mcp
+AUTH_ISSUER=https://54d63tg5-5090.uks1.devtunnels.ms/
+AUTH_RESOURCE=https://54d63tg5-5090.uks1.devtunnels.ms/mcp
 ```
+
+(Valores reales del túnel de Arlex, verificados el 2026-12-17; la URL
+que anuncia Dev Tunnels manda sobre el patrón `<id>-5090.<region>`.)
+
+Tras escribirlos, recrear el Api para que tome la base pública (el
+Gateway solo si cambia su configuración):
+
+```powershell
+docker compose --env-file .env.dev -f docker-compose.dev.yml --profile app up -d --force-recreate api
+```
+
+Verificación: `https://54d63tg5-5090.uks1.devtunnels.ms/unirse/consola`
+y `https://54d63tg5-5090.uks1.devtunnels.ms/.well-known/oauth-protected-resource`
+deben anunciar solo la URL del túnel, sin `localhost` ni `api:5080`.
+La base pública sale siempre de `AUTH_ISSUER`/`AUTH_RESOURCE` del
+`.env`; si siguen en `localhost`, el prompt y la especificación
+anunciarán `localhost` aunque la petición llegue por el túnel.
 
 Probar `<url>/unirse` y conectar el agente con `<url>/mcp`. La primera visita en navegador puede mostrar una página intermedia anti-phishing de Microsoft: se confirma una vez con «Continue».
 
@@ -211,7 +228,8 @@ El override publica el Gateway también en `10.77.0.2:5090`, que es donde apunta
 
 ## Paso 5: verificación final
 
-1. `https://mcp.eleoshope.org/.well-known/oauth-protected-resource` responde el JSON de descubrimiento con `https://auth.eleoshope.org/` como servidor de autorización.
+1. `https://mcp.eleoshope.org/.well-known/oauth-protected-resource` responde el JSON de descubrimiento (verificación técnica interna;
+nunca se muestra a la persona como botón ni JSON) con `https://auth.eleoshope.org/` como servidor de autorización.
 2. `https://mcp.eleoshope.org/unirse` muestra la página gráfica de incorporación.
 3. Desde Muse (u otro agente), pegar el mensaje de `/unirse`: el agente descubre OAuth, registra su cliente dinámicamente, la persona se registra como voluntaria activa al instante y la consola embebida opera contra el servidor real.
 4. En el PC, el Worker registra el evento del primer caso de prueba; en la VM, Caddy no muestra errores de conexión al túnel.
@@ -221,3 +239,21 @@ Si algo falla, aislar por capas: DNS resuelve a la VM → Caddy sirve TLS → `p
 ## Paso a producción
 
 Cuando Eleos se despliegue en la VM, el proxy cambia el destino de `10.77.0.2:5090` (Gateway local) al contenedor Gateway de Eleos en la VM; el Api sigue sin puertos publicados. La URL pública no cambia y ningún monitor reconfigura su conector. El túnel puede retirarse o quedarse para administración.
+
+
+## Verificación del modelo de UX tras conectar
+
+1. `/unirse` carga y el agente elegido monta el artefacto de conexión.
+2. Registro/login una sola vez; al terminar, la raíz muestra «Ya estás
+   dentro» y en sesiones siguientes la consola reutiliza la conexión
+   sin pedir login (refresh rotativo; solo revocación/expiración real).
+3. Ya dentro, el agente pregunta reporte o recurso, y formulario o
+   asistencia por texto/voz.
+4. Ningún botón/enlace a descubrimiento, registro de cliente, token
+   o MCP, ni JSON crudo en la consola: son pasos internos del agente;
+   la UI solo muestra estados humanos («Conectando…», «Autoriza a tu
+   agente», «Ya estás dentro»).
+5. El agente construye el artefacto en silencio, sin texto narrando
+   el proceso; su primer mensaje, con la consola lista, ya es la
+   interacción (estado humano y pregunta reporte/recurso y
+   formulario o asistencia por texto/voz).
