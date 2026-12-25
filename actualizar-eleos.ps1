@@ -56,6 +56,19 @@ Get-ChildItem Env: | Where-Object { $_.Name -like 'EMAIL_*' } | ForEach-Object {
 # 1) git pull
 if (-not $SinPull) {
     Write-Host '== git pull =='
+    # Si la rama actual no tiene upstream y existe origin/<rama>, enlazarla
+    # una vez (develop y master viven en local y en remoto).
+    $branch = (& git rev-parse --abbrev-ref HEAD).Trim()
+    $upstream = & git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>$null
+    if (-not $upstream -and $branch -ne 'HEAD') {
+        $remoteBranch = & git rev-parse --verify --quiet "refs/remotes/origin/$branch" 2>$null
+        if ($remoteBranch) {
+            Write-Host "Enlazando $branch con origin/$branch (faltaba el upstream)."
+            if ((Invoke-Native 'git' @('branch', "--set-upstream-to=origin/$branch", $branch)) -ne 0) {
+                throw "No pude enlazar $branch con origin/$branch. Resuelve eso primero; no recree nada."
+            }
+        }
+    }
     if ((Invoke-Native 'git' @('pull', '--ff-only')) -ne 0) {
         throw 'git pull no pudo avanzar limpio. Resuelve eso primero; no recree nada.'
     }
