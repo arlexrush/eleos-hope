@@ -59,9 +59,17 @@ if (-not $SinPull) {
     # Si la rama actual no tiene upstream y existe origin/<rama>, enlazarla
     # una vez (develop y master viven en local y en remoto).
     $branch = (& git rev-parse --abbrev-ref HEAD).Trim()
-    $upstream = & git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>$null
-    if (-not $upstream -and $branch -ne 'HEAD') {
+    # Sin upstream, git escribe 'fatal:' en stderr y PowerShell con
+    # ErrorActionPreference Stop lo convierte en excepcion: bajarlo aqui.
+    $previousPreference = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $upstream = & git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>$null
         $remoteBranch = & git rev-parse --verify --quiet "refs/remotes/origin/$branch" 2>$null
+    } finally {
+        $ErrorActionPreference = $previousPreference
+    }
+    if (-not $upstream -and $branch -ne 'HEAD') {
         if ($remoteBranch) {
             Write-Host "Enlazando $branch con origin/$branch (faltaba el upstream)."
             if ((Invoke-Native 'git' @('branch', "--set-upstream-to=origin/$branch", $branch)) -ne 0) {
