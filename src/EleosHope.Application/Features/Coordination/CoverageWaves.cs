@@ -67,8 +67,8 @@ public static class NeedResourceMap
 
 /// <summary>
 /// Human coverage state for the monitor at the scene. State is one of
-/// covered | searching_near | expanding_search | waiting_wave |
-/// nearest_provider | no_providers. Message is ready to relay in
+/// covered | reporter_asked | searching_near | expanding_search |
+/// waiting_wave | nearest_provider | no_providers. Message is ready to relay in
 /// Spanish; ETA figures are estimates, never promises, and unknown
 /// positions stay unknown.
 /// </summary>
@@ -108,7 +108,12 @@ internal sealed record NeedAssessment(
     int RemainingQuantity,
     int PendingQuantity,
     int? ThresholdMinutes,
-    IReadOnlyList<CoverageCandidate> Candidates);
+    IReadOnlyList<CoverageCandidate> Candidates,
+    // The reporting monitor's own compatible offer, asked expressly
+    // and in parallel with the waves (Arlex, 2026-12-26). Candidates
+    // never contains it, so it can never be proposed twice.
+    CoverageCandidate? ReporterCandidate = null,
+    int ReporterPendingQuantity = 0);
 
 /// <summary>
 /// Pure wave arithmetic: ordering, wave selection and threshold
@@ -264,61 +269,126 @@ public sealed class CoordinateCaseHandler(
         CancellationToken cancellationToken)
     {
         if (assessment.RemainingQuantity < 1)
-            return CoverageAssessment.Covered();
-        if (assessment.PendingQuantity > 0)
-            return CoverageAssessment.WaitingWave(assessment);
-        if (assessment.Candidates.Count == 0)
-            return CoverageAssessment.NoProviders(assessment);
+            return assessment.ReporterPendingQuantity > 0
+                ? CoverageAssessment.ReporterAsked(assessment)
+                : CoverageAssessment.Covered();
 
-        var wave = CoveragePlanner.SelectWave(
-            assessment.Candidates, assessment.RemainingQuantity, assessment.ThresholdMinutes);
         var remaining = assessment.RemainingQuantity;
         var proposedHere = new List<CoverageCandidate>();
+        var reporterAsked = false;
+
+        // The reporting monitor is a provider by default (Arlex,
+        // 2026-12-26): if they published a compatible offer, Eleos
+        // asks expressly whether they want to use it in the incident
+        // they reported. The question runs in parallel with the
+        // waves below for the rest of the need — help never waits
+        // for the reporter, and their explicit yes is required,
+        // never an auto-assignment.
+        if (assessment.ReporterCandidate is { } reporter)
+        {
+            var quantity = Math.Min(reporter.Offer.Capacity.Available, remaining);
+            if (await ProposeAsync(careCase, reporter, quantity, reporterOwnOffer: true,
+                    proposedIds, now, cancellationToken))
+            {
+                reporterAsked = true;
+                proposedHere.Add(reporter);
+                remaining -= quantity;
+            }
+        }
+
+        if (remaining < 1)
+            return CoverageAssessment.ReporterAsked(assessment, proposedHere.Count);
+        if (assessment.PendingQuantity > 0)
+            return reporterAsked
+                ? CoverageAssessment.ReporterAsked(assessment, proposedHere.Count)
+                : CoverageAssessment.WaitingWave(assessment);
+        if (assessment.Candidates.Count == 0)
+            return reporterAsked
+                ? CoverageAssessment.ReporterAsked(assessment, proposedHere.Count)
+                : CoverageAssessment.NoProviders(assessment);
+
+        var wave = CoveragePlanner.SelectWave(
+            assessment.Candidates, remaining, assessment.ThresholdMinutes);
+        var waveProposed = new List<CoverageCandidate>();
 
         foreach (var candidate in wave)
         {
             if (remaining < 1)
                 break;
             var quantity = Math.Min(candidate.Offer.Capacity.Available, remaining);
-            var expiresAt = Min(now.AddMinutes(options.Value.ResponseWindow()), candidate.Offer.ExpiresAt);
-            if (expiresAt <= now)
-                continue;
-            if (candidate.Provider.ReserveCapacity(candidate.Offer.Id, quantity).IsFailure)
+            if (!await ProposeAsync(careCase, candidate, quantity, reporterOwnOffer: false,
+                    proposedIds, now, cancellationToken))
                 continue; // Raced with another reservation; next candidate/wave covers it.
-
-            var commitment = Commitment.Propose(
-                careCase.Id, candidate.Provider.Id, candidate.Offer.Id, quantity, expiresAt);
-            var dueAt = expiresAt.AddMinutes(candidate.EtaMinutes ?? 60);
-            var leg = commitment.AddLeg(
-                candidate.Provider.ActorId,
-                $"Llevar {quantity} × {candidate.Offer.Resource} a {careCase.PublicLocation.Area} " +
-                "(llegada estimada, no prometida).",
-                dueAt);
-            if (leg.IsFailure)
-            {
-                candidate.Provider.ReleaseCapacity(candidate.Offer.Id, quantity);
-                continue;
-            }
-
-            await commitments.AddAsync(commitment, cancellationToken);
-            // Outbox: the Worker notifies the provider (inbox, email,
-            // Telegram) with public area only, as for manual reserves.
-            await events.PublishAsync(new CommitmentProposed(
-                Guid.NewGuid(), now, commitment.Id, commitment.CaseId,
-                commitment.ProviderId, candidate.Provider.ActorId,
-                careCase.PublicLocation.Area, commitment.ReservedQuantity,
-                commitment.ExpiresAt,
-                commitment.Legs.Select(l => new CommitmentLegEvent(
-                    l.OwnerActorId, l.Description, l.DueAt)).ToList()),
-                cancellationToken);
-            proposedIds.Add(commitment.Id);
-            proposedHere.Add(candidate);
+            waveProposed.Add(candidate);
             remaining -= quantity;
         }
 
-        if (proposedHere.Count == 0)
-            return CoverageAssessment.NoProviders(assessment);
-        return CoverageAssessment.Proposed(assessment, proposedHere, options.Value);
+        if (waveProposed.Count == 0)
+            return reporterAsked
+                ? CoverageAssessment.ReporterAsked(assessment, proposedHere.Count)
+                : CoverageAssessment.NoProviders(assessment);
+        var state = CoverageAssessment.Proposed(assessment, waveProposed, options.Value);
+        return reporterAsked
+            ? state with
+            {
+                ProposedCount = state.ProposedCount + proposedHere.Count,
+                Message = state.Message +
+                    " Además, Eleos te preguntó si quieres aportar tu recurso " +
+                    "a la incidencia que reportaste; tu respuesta no bloquea " +
+                    "esta búsqueda."
+            }
+            : state;
+    }
+
+    private async Task<bool> ProposeAsync(
+        CareCase careCase,
+        CoverageCandidate candidate,
+        int quantity,
+        bool reporterOwnOffer,
+        List<Guid> proposedIds,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        var expiresAt = Min(now.AddMinutes(options.Value.ResponseWindow()), candidate.Offer.ExpiresAt);
+        if (expiresAt <= now || quantity < 1)
+            return false;
+        if (candidate.Provider.ReserveCapacity(candidate.Offer.Id, quantity).IsFailure)
+            return false;
+
+        var commitment = Commitment.Propose(
+            careCase.Id, candidate.Provider.Id, candidate.Offer.Id, quantity, expiresAt);
+        var dueAt = expiresAt.AddMinutes(candidate.EtaMinutes ?? 60);
+        var leg = commitment.AddLeg(
+            candidate.Provider.ActorId,
+            reporterOwnOffer
+                ? $"Aportar {quantity} × {candidate.Offer.Resource} de tu oferta " +
+                  $"publicada a la incidencia que reportaste en {careCase.PublicLocation.Area}, " +
+                  "solo si aceptas expresamente."
+                : $"Llevar {quantity} × {candidate.Offer.Resource} a {careCase.PublicLocation.Area} " +
+                  "(llegada estimada, no prometida).",
+            dueAt);
+        if (leg.IsFailure)
+        {
+            candidate.Provider.ReleaseCapacity(candidate.Offer.Id, quantity);
+            return false;
+        }
+
+        await commitments.AddAsync(commitment, cancellationToken);
+        // Outbox: the Worker notifies the provider (inbox, email,
+        // Telegram) with public area only, as for manual reserves.
+        // ReporterOwnOffer distinguishes the express question to the
+        // reporting monitor from an ordinary wave proposal.
+        await events.PublishAsync(new CommitmentProposed(
+            Guid.NewGuid(), now, commitment.Id, commitment.CaseId,
+            commitment.ProviderId, candidate.Provider.ActorId,
+            careCase.PublicLocation.Area, commitment.ReservedQuantity,
+            commitment.ExpiresAt,
+            commitment.Legs.Select(l => new CommitmentLegEvent(
+                l.OwnerActorId, l.Description, l.DueAt)).ToList(),
+            reporterOwnOffer),
+            cancellationToken);
+        proposedIds.Add(commitment.Id);
+        return true;
     }
 
     private static DateTimeOffset Min(DateTimeOffset a, DateTimeOffset b) => a <= b ? a : b;
@@ -358,17 +428,28 @@ internal static class CoverageAssessment
                 .ToList();
             var accepted = mine.Where(c => c.Status is CommitmentStatus.Accepted or CommitmentStatus.Completed)
                 .Sum(c => c.ReservedQuantity);
-            var pending = mine.Where(c => c.Status == CommitmentStatus.Proposed)
+            // The reporter's own proposal is not a wave: it neither
+            // blocks the waves nor advances their ceiling when it
+            // resolves, so declining it never penalises the reporter
+            // or the search (Arlex, 2026-12-26).
+            bool IsReporter(Commitment c) =>
+                offerById.TryGetValue(c.OfferId, out var x)
+                && x.Provider.ActorId == careCase.ReportedByActorId;
+            var pending = mine.Where(c => c.Status == CommitmentStatus.Proposed && !IsReporter(c))
                 .Sum(c => c.ReservedQuantity);
-            var remaining = Math.Max(0, wanted - atScene - accepted - pending);
+            var reporterPending = mine
+                .Where(c => c.Status == CommitmentStatus.Proposed && IsReporter(c))
+                .Sum(c => c.ReservedQuantity);
+            var remaining = Math.Max(0, wanted - atScene - accepted - pending - reporterPending);
 
-            var resolvedAttempts = mine.Count(c =>
-                c.Status is CommitmentStatus.Declined or CommitmentStatus.Expired
-                    or CommitmentStatus.Accepted or CommitmentStatus.Completed);
+            var resolvedAttempts = mine.Count(c => !IsReporter(c) &&
+                (c.Status is CommitmentStatus.Declined or CommitmentStatus.Expired
+                    or CommitmentStatus.Accepted or CommitmentStatus.Completed));
             var threshold = CoveragePlanner.NextThreshold(options.WaveThresholds(), resolvedAttempts);
 
             var candidates = new List<CoverageCandidate>();
-            if (remaining > 0 && pending == 0)
+            var reporterCandidates = new List<CoverageCandidate>();
+            if (remaining > 0)
             {
                 foreach (var provider in allProviders)
                 foreach (var offer in provider.CapacityOffers)
@@ -387,14 +468,26 @@ internal static class CoverageAssessment
                     var node = NodeOf(provider, offer);
                     if (node is not null && distance is { } km && km > node.Area.RadiusKm)
                         continue;
-                    candidates.Add(new CoverageCandidate(
-                        provider, offer, distance, RouteEta.EtaMinutes(distance)));
+                    var candidate = new CoverageCandidate(
+                        provider, offer, distance, RouteEta.EtaMinutes(distance));
+                    // Asked once per incident and need, never per wave
+                    // (Arlex, 2026-12-26): any earlier own proposal for
+                    // this need — accepted, declined or expired — means
+                    // Eleos does not ask again, even for another offer.
+                    if (provider.ActorId == careCase.ReportedByActorId)
+                    {
+                        if (!mine.Any(IsReporter))
+                            reporterCandidates.Add(candidate);
+                    }
+                    else
+                        candidates.Add(candidate);
                 }
             }
 
             assessments.Add(new NeedAssessment(
                 need, resource, remaining, pending, threshold,
-                CoveragePlanner.Order(candidates)));
+                CoveragePlanner.Order(candidates),
+                CoveragePlanner.Order(reporterCandidates).FirstOrDefault(), reporterPending));
         }
         return assessments;
     }
@@ -403,7 +496,9 @@ internal static class CoverageAssessment
     public static CoverageState StateOf(NeedAssessment assessment, CoverageOptions options)
     {
         if (assessment.RemainingQuantity < 1)
-            return Covered();
+            return assessment.ReporterPendingQuantity > 0
+                ? ReporterAsked(assessment)
+                : Covered();
         if (assessment.PendingQuantity > 0)
             return WaitingWave(assessment);
         if (assessment.Candidates.Count == 0)
@@ -419,7 +514,7 @@ internal static class CoverageAssessment
             return Covered();
         // The most urgent truth first: a need with nobody to call beats
         // a need already waiting on a wave.
-        foreach (var state in new[] { "no_providers", "expanding_search", "nearest_provider", "searching_near", "waiting_wave" })
+        foreach (var state in new[] { "no_providers", "expanding_search", "nearest_provider", "searching_near", "waiting_wave", "reporter_asked" })
         {
             var match = states.FirstOrDefault(s => s.State == state);
             if (match is not null)
@@ -435,6 +530,15 @@ internal static class CoverageAssessment
     public static CoverageState Covered() => new(
         "covered", "La necesidad está cubierta por la ayuda en camino o en el sitio.",
         null, null, 0, 0);
+
+    public static CoverageState ReporterAsked(
+        NeedAssessment assessment, int proposedCount = 0) => new(
+        "reporter_asked",
+        "Eleos te preguntó si quieres aportar tu recurso publicado a la " +
+        "incidencia que reportaste. La búsqueda de ayuda sigue en " +
+        "paralelo: la incidencia no espera tu respuesta, y decir que " +
+        "no no te penaliza.",
+        assessment.ThresholdMinutes, null, proposedCount, assessment.RemainingQuantity);
 
     public static CoverageState WaitingWave(NeedAssessment assessment) => new(
         "waiting_wave",

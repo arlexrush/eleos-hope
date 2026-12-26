@@ -79,19 +79,20 @@ public sealed class AcceptCommitmentHandler(
         if (commitment.Status == CommitmentStatus.Expired)
             await CommitmentCapacity.ReleaseReservedAsync(commitment, providers, cancellationToken);
         // Outbox: publish before saving so the event row shares the transaction.
+        var provider = await providers.GetByIdAsync(commitment.ProviderId, cancellationToken);
         if (accepted.IsSuccess)
         {
             var careCase = await cases.GetByIdAsync(commitment.CaseId, cancellationToken);
             await events.PublishAsync(new CommitmentAccepted(
                 Guid.NewGuid(), now, commitment.Id, commitment.CaseId, commitment.ProviderId,
                 careCase?.ReportedByActorId ?? Guid.Empty,
-                careCase?.PublicLocation.Area ?? string.Empty), cancellationToken);
+                careCase?.PublicLocation.Area ?? string.Empty,
+                provider?.ActorId ?? Guid.Empty), cancellationToken);
         }
         // Save even on expiry: the aggregate moved to Expired and that must persist.
         await unitOfWork.SaveChangesAsync(cancellationToken);
         if (accepted.IsFailure)
             return Result.Failure<CommitmentResponse>(accepted.Error);
-        var provider = await providers.GetByIdAsync(commitment.ProviderId, cancellationToken);
         var logistics = new LogisticsConfirmation(
             "resources_confirmed",
             "Commitment accepted: the legs below are the logistics " +
@@ -139,7 +140,9 @@ public sealed class DeclineInvitationHandler(
         await events.PublishAsync(new CommitmentDeclined(
             Guid.NewGuid(), clock.UtcNow, commitment.Id, commitment.CaseId,
             commitment.ProviderId, careCase?.ReportedByActorId ?? Guid.Empty,
-            careCase?.PublicLocation.Area ?? string.Empty), cancellationToken);
+            careCase?.PublicLocation.Area ?? string.Empty,
+            (await providers.GetByIdAsync(commitment.ProviderId, cancellationToken))?.ActorId
+                ?? Guid.Empty), cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         var provider = await providers.GetByIdAsync(commitment.ProviderId, cancellationToken);
         var logistics = new LogisticsConfirmation(

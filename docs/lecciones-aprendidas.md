@@ -373,3 +373,11 @@ de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.
   Regla: tras `CommitAsync`, `UseTransactionAsync(null)` en todo
   contexto enlazado antes de cualquier operación posterior en la
   misma petición.
+
+- **Pregunta al monitor, una vez y en paralelo (2026-12-26)**: todo
+  monitor es proveedor por defecto; si publicó una oferta compatible
+  con la incidencia que él mismo reporta, Eleos le pregunta
+  expresamente si quiere aportar su recurso, una sola vez por
+  incidencia y necesidad —nunca por oleada, ni por otra oferta suya—,
+  en paralelo con las oleadas para el resto. Su propuesta no bloquea
+  oleadas ni avanza su techo al resolverse: rechazar no penaliza.
