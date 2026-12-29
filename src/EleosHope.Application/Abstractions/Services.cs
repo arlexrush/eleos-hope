@@ -28,6 +28,16 @@ public interface IEventPublisher
     Task PublishAsync(IIntegrationEvent integrationEvent, CancellationToken cancellationToken = default);
 }
 
+/// <summary>
+/// Email of the Identity account behind a domain actor, by subject id.
+/// Only ever read for the authenticated person's own identity header.
+/// </summary>
+public interface IAccountEmailLookup
+{
+    Task<string?> GetEmailBySubjectIdAsync(
+        string subjectId, CancellationToken cancellationToken = default);
+}
+
 /// <summary>The actor behind the current request, resolved from the access token and mandate.</summary>
 public interface ICurrentActor
 {

@@ -455,3 +455,11 @@ de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.
   sesión, para no actuar creyendo ser otra cuenta (monitor con una
   cuenta, proveedor con otra). Especificación de consola v1.27 con
   la misma norma para la cabecera de la consola.
+
+- 2026-12-29: ninguna herramienta MCP devolvía la identidad del
+  autenticado, así que la consola no podía distinguir una cuenta de
+  otra. Nueva herramienta `get_my_identity`: nombre, correo,
+  atributos y hora del servidor, solo de la propia sesión, con la
+  autorización de voluntario existente. Especificación v1.28: la
+  cabecera lee la identidad de esta herramienta al conectar y en
+  cada actualización, nunca la adivina ni la guarda de otra sesión.
