@@ -87,11 +87,24 @@ public static class IntegrationEventHandler
         ILogger<CommitmentProposed> logger, CancellationToken cancellationToken) =>
         OnceAsync(inbox, message, clock, Lease(options), logger, cancellationToken, () =>
             notifications.NotifyAsync(ActorNotification.Create(
-                message.ProviderActorId, NotificationKind.CommitmentProposed, message.EventId,
+                message.ProviderActorId,
+                message.ReporterOwnOffer
+                    ? NotificationKind.ReporterOwnOfferProposed
+                    : NotificationKind.CommitmentProposed,
+                message.EventId,
                 message.CaseId, message.CommitmentId, message.PublicArea,
-                $"Eleos te propone un compromiso en {message.PublicArea}: " +
-                $"{message.ReservedQuantity} unidad(es) reservadas. " +
-                $"Acepta o rechaza antes de {message.ExpiresAt:u}.",
+                message.ReporterOwnOffer
+                    ? "Has publicado un recurso compatible con la incidencia " +
+                      $"que reportaste en {message.PublicArea}. " +
+                      "¿Quieres aportar tu recurso a la incidencia que reportaste? " +
+                      $"{message.ReservedQuantity} unidad(es) quedarían reservadas. " +
+                      "Eleos sigue buscando ayuda en paralelo, así que la " +
+                      "incidencia no espera tu respuesta. " +
+                      $"Acepta o rechaza antes de {message.ExpiresAt:u}; " +
+                      "nunca sin tu sí, y decir que no no te penaliza."
+                    : $"Eleos te propone un compromiso en {message.PublicArea}: " +
+                      $"{message.ReservedQuantity} unidad(es) reservadas. " +
+                      $"Acepta o rechaza antes de {message.ExpiresAt:u}.",
                 JsonSerializer.Serialize(message.Legs.Select(l => new
                 {
                     ownerActorId = l.OwnerActorId,
@@ -113,9 +126,14 @@ public static class IntegrationEventHandler
                 await notifications.NotifyAsync(ActorNotification.Create(
                     message.ReportedByActorId, NotificationKind.CommitmentAccepted, message.EventId,
                     message.CaseId, message.CommitmentId, message.PublicArea,
-                    $"Buenas noticias: un proveedor aceptó el compromiso para tu " +
-                    $"reporte en {message.PublicArea}. La ayuda está confirmada; " +
-                    "consulta el estado del caso para ver quién trae qué y para cuándo.",
+                    message.ProviderActorId == message.ReportedByActorId
+                        ? "Confirmaste aportar tu recurso a la incidencia que " +
+                          $"reportaste en {message.PublicArea}. Esa parte de la " +
+                          "necesidad queda cubierta por ti; Eleos sigue " +
+                          "coordinando solo lo que falte."
+                        : $"Buenas noticias: un proveedor aceptó el compromiso para tu " +
+                          $"reporte en {message.PublicArea}. La ayuda está confirmada; " +
+                          "consulta el estado del caso para ver quién trae qué y para cuándo.",
                     null, null, clock.UtcNow, null),
                     cancellationToken);
             // Partial acceptance: the uncovered remainder enters the
@@ -135,8 +153,12 @@ public static class IntegrationEventHandler
                 await notifications.NotifyAsync(ActorNotification.Create(
                     message.ReportedByActorId, NotificationKind.CommitmentDeclined, message.EventId,
                     message.CaseId, message.CommitmentId, message.PublicArea,
-                    $"El proveedor invitado no pudo aceptar el compromiso para tu " +
-                    $"reporte en {message.PublicArea}. La coordinación buscará otro proveedor.",
+                    message.ProviderActorId == message.ReportedByActorId
+                        ? "No usarás tu recurso en la incidencia que reportaste " +
+                          $"en {message.PublicArea}. No pasa nada y no te " +
+                          "penaliza: Eleos sigue buscando otro proveedor."
+                        : $"El proveedor invitado no pudo aceptar el compromiso para tu " +
+                          $"reporte en {message.PublicArea}. La coordinación buscará otro proveedor.",
                     null, null, clock.UtcNow, null),
                     cancellationToken);
             // Next wave enters automatically (Arlex, 2026-12-21).
@@ -157,6 +179,40 @@ public static class IntegrationEventHandler
                     $"Ayuda en camino: un recurso comprometido para tu reporte en " +
                     $"{message.PublicArea} está cerca. Llega en unos {message.EtaMinutes} min " +
                     "(estimación).",
+                    null, null, clock.UtcNow, null),
+                    cancellationToken));
+
+    /// <summary>Departure notice for the reporting monitor (Arlex, 2026-12-29).</summary>
+    public static Task HandleAsync(
+        ResourceDepartureConfirmed message, IInboxStore inbox, INotificationChannel notifications,
+        IClock clock, IOptions<WorkerOptions> options,
+        ILogger<ResourceDepartureConfirmed> logger, CancellationToken cancellationToken) =>
+        OnceAsync(inbox, message, clock, Lease(options), logger, cancellationToken, () =>
+            message.ReportedByActorId == Guid.Empty
+                ? Task.CompletedTask
+                : notifications.NotifyAsync(ActorNotification.Create(
+                    message.ReportedByActorId, NotificationKind.ResourceDepartureConfirmed,
+                    message.EventId, message.CaseId, message.CommitmentId, message.PublicArea,
+                    message.ProviderActorId == message.ReportedByActorId
+                        ? $"Confirmaste la salida de tu recurso hacia la incidencia que reportaste en {message.PublicArea}. Cuando llegue, confirma la llegada."
+                        : $"Salida confirmada: el recurso para tu reporte en {message.PublicArea} ya salió y viene en camino. Cuando llegue, confirma la llegada con tu agente.",
+                    null, null, clock.UtcNow, null),
+                    cancellationToken));
+
+    /// <summary>Arrival notice for the provider (Arlex, 2026-12-29).</summary>
+    public static Task HandleAsync(
+        ResourceArrivalConfirmed message, IInboxStore inbox, INotificationChannel notifications,
+        IClock clock, IOptions<WorkerOptions> options,
+        ILogger<ResourceArrivalConfirmed> logger, CancellationToken cancellationToken) =>
+        OnceAsync(inbox, message, clock, Lease(options), logger, cancellationToken, () =>
+            message.ProviderActorId == Guid.Empty
+                ? Task.CompletedTask
+                : notifications.NotifyAsync(ActorNotification.Create(
+                    message.ProviderActorId, NotificationKind.ResourceArrivalConfirmed,
+                    message.EventId, message.CaseId, message.CommitmentId, message.PublicArea,
+                    message.ProviderActorId == message.ReportedByActorId
+                        ? $"Confirmaste la llegada de tu recurso a la incidencia que reportaste en {message.PublicArea}. La incidencia seguirá visible un día más en tu consola."
+                        : $"Llegada confirmada: el monitor confirmó que tu recurso llegó a la incidencia en {message.PublicArea}. Gracias por ayudar.",
                     null, null, clock.UtcNow, null),
                     cancellationToken));
 

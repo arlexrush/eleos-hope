@@ -37,12 +37,24 @@ public sealed class Commitment : AggregateRoot<Guid>
     /// on-duty position updates afterwards.
     /// </summary>
     public DateTimeOffset? NearbyAlertSentAt { get; private set; }
+    /// <summary>When the provider confirmed, through their agent, that the resource left (Arlex, 2026-12-29).</summary>
+    public DateTimeOffset? DepartureConfirmedAt { get; private set; }
+    /// <summary>When the reporting monitor confirmed, through their agent, that the resource arrived.</summary>
+    public DateTimeOffset? ArrivalConfirmedAt { get; private set; }
+    /// <summary>Still travelling or awaiting a confirmation: proposed, accepted or departure confirmed.</summary>
+    public bool IsActive => Status is CommitmentStatus.Proposed
+        or CommitmentStatus.Accepted or CommitmentStatus.DepartureConfirmed;
+    /// <summary>Counts as covered help: accepted, on its way, arrived or completed.</summary>
+    public bool IsCovering => Status is CommitmentStatus.Accepted
+        or CommitmentStatus.DepartureConfirmed or CommitmentStatus.ArrivalConfirmed
+        or CommitmentStatus.Completed;
     public IReadOnlyCollection<CommitmentLeg> Legs => _legs.AsReadOnly();
 
     /// <summary>Claims the one-time nearby alert. True only for the first caller.</summary>
     public bool TryMarkNearbyAlertSent(DateTimeOffset now)
     {
-        if (Status != CommitmentStatus.Accepted || NearbyAlertSentAt is not null)
+        if (Status is not (CommitmentStatus.Accepted or CommitmentStatus.DepartureConfirmed)
+            || NearbyAlertSentAt is not null)
             return false;
         NearbyAlertSentAt = now;
         return true;
@@ -95,6 +107,43 @@ public sealed class Commitment : AggregateRoot<Guid>
             return Result.Failure(new Error("commitment.state", "Only a proposed commitment can be declined."));
         Status = CommitmentStatus.Declined;
         return Result.Success();
+    }
+
+    /// <summary>
+    /// Provider confirms the resource left (Arlex, 2026-12-29).
+    /// Idempotent: confirming again (or after arrival) succeeds without
+    /// changing anything, so callers publish no duplicate notification.
+    /// Returns true only when this call made the transition.
+    /// </summary>
+    public Result<bool> ConfirmDeparture(DateTimeOffset now)
+    {
+        if (Status is CommitmentStatus.DepartureConfirmed
+            or CommitmentStatus.ArrivalConfirmed or CommitmentStatus.Completed)
+            return Result.Success(false);
+        if (Status != CommitmentStatus.Accepted)
+            return Result.Failure<bool>(new Error("commitment.state",
+                "Only an accepted commitment can confirm departure."));
+        Status = CommitmentStatus.DepartureConfirmed;
+        DepartureConfirmedAt = now;
+        return Result.Success(true);
+    }
+
+    /// <summary>
+    /// Reporting monitor confirms the resource arrived. Allowed from
+    /// Accepted too: if the provider forgot to confirm departure, the
+    /// monitor at the scene must never be stuck. Idempotent like
+    /// departure; true only when this call made the transition.
+    /// </summary>
+    public Result<bool> ConfirmArrival(DateTimeOffset now)
+    {
+        if (Status is CommitmentStatus.ArrivalConfirmed or CommitmentStatus.Completed)
+            return Result.Success(false);
+        if (Status is not (CommitmentStatus.Accepted or CommitmentStatus.DepartureConfirmed))
+            return Result.Failure<bool>(new Error("commitment.state",
+                "Only an accepted or departed commitment can confirm arrival."));
+        Status = CommitmentStatus.ArrivalConfirmed;
+        ArrivalConfirmedAt = now;
+        return Result.Success(true);
     }
 
     public Result CompleteLeg(Guid legId)

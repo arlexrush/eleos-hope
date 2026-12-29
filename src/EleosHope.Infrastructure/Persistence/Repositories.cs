@@ -1,4 +1,5 @@
 using EleosHope.Application.Abstractions;
+using EleosHope.Domain.Audit.Aggregates;
 using EleosHope.Domain.Cases.Aggregates;
 using EleosHope.Domain.Cases.Enums;
 using EleosHope.Domain.Coordination.Aggregates;
@@ -86,7 +87,8 @@ public sealed class CommitmentRepository(EleosHopeDbContext db) : ICommitmentRep
         CancellationToken cancellationToken = default) =>
         await db.Commitments
             .Where(c => c.Status == CommitmentStatus.Proposed
-                        || c.Status == CommitmentStatus.Accepted)
+                        || c.Status == CommitmentStatus.Accepted
+                        || c.Status == CommitmentStatus.DepartureConfirmed)
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<Commitment>> ListAllAsync(
@@ -97,7 +99,7 @@ public sealed class CommitmentRepository(EleosHopeDbContext db) : ICommitmentRep
         Guid providerId, CancellationToken cancellationToken = default) =>
         await db.Commitments
             .Include(c => c.Legs)
-            .Where(c => c.ProviderId == providerId && c.Status == CommitmentStatus.Accepted)
+            .Where(c => c.ProviderId == providerId && (c.Status == CommitmentStatus.Accepted || c.Status == CommitmentStatus.DepartureConfirmed))
             .OrderBy(c => c.ExpiresAt)
             .ToListAsync(cancellationToken);
 
@@ -225,4 +227,30 @@ public sealed class EfNotificationInbox(EleosHopeDbContext db) : INotificationIn
             notice.MarkRead(now);
         return notices.Count;
     }
+}
+
+/// <summary>
+/// Append-only confirmation audit log: insert and read, nothing else.
+/// There is intentionally no update/delete path; the DbContext guard
+/// and the migration's database trigger reject both.
+/// </summary>
+public sealed class EfConfirmationAuditLog(EleosHopeDbContext db) : IConfirmationAuditLog
+{
+    public async Task AppendAsync(
+        ConfirmationAuditEntry entry, CancellationToken cancellationToken = default) =>
+        await db.ConfirmationAuditEntries.AddAsync(entry, cancellationToken);
+
+    public async Task<IReadOnlyList<ConfirmationAuditEntry>> ListByCommitmentIdAsync(
+        Guid commitmentId, CancellationToken cancellationToken = default) =>
+        await db.ConfirmationAuditEntries
+            .Where(e => e.CommitmentId == commitmentId)
+            .OrderBy(e => e.OccurredAt)
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<ConfirmationAuditEntry>> ListByCaseIdAsync(
+        Guid caseId, CancellationToken cancellationToken = default) =>
+        await db.ConfirmationAuditEntries
+            .Where(e => e.CaseId == caseId)
+            .OrderBy(e => e.OccurredAt)
+            .ToListAsync(cancellationToken);
 }

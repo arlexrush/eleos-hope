@@ -42,7 +42,9 @@ public sealed record TrackedResource(
     double? DistanceKm,
     int? EtaMinutes,
     TransportMode? TransportMode,
-    DateTimeOffset ExpiresAt);
+    DateTimeOffset ExpiresAt,
+    DateTimeOffset? DepartureConfirmedAt = null,
+    DateTimeOffset? ArrivalConfirmedAt = null);
 
 public sealed record TrackCaseResourcesResponse(
     Guid CaseId,
@@ -98,7 +100,8 @@ public sealed class TrackCaseResourcesHandler(
         {
             // Only active commitments are tracked; declined/expired/
             // completed ones expose no position at all.
-            if (commitment.Status is not (CommitmentStatus.Proposed or CommitmentStatus.Accepted))
+            if (commitment.Status is not (CommitmentStatus.Proposed or CommitmentStatus.Accepted
+                    or CommitmentStatus.DepartureConfirmed))
                 continue;
 
             var provider = await providers.GetByIdAsync(commitment.ProviderId, cancellationToken);
@@ -163,7 +166,9 @@ public sealed class TrackCaseResourcesHandler(
                 distanceKm,
                 etaMinutes,
                 mode,
-                commitment.ExpiresAt));
+                commitment.ExpiresAt,
+                commitment.DepartureConfirmedAt,
+                commitment.ArrivalConfirmedAt));
         }
 
         // Nearest first, unknown last; accepted before proposed on ties.

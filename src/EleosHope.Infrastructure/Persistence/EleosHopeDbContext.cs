@@ -1,3 +1,4 @@
+using EleosHope.Domain.Audit.Aggregates;
 using EleosHope.Domain.Cases.Aggregates;
 using EleosHope.Domain.Coordination.Aggregates;
 using EleosHope.Domain.Identity.Aggregates;
@@ -21,8 +22,35 @@ public sealed class EleosHopeDbContext(DbContextOptions<EleosHopeDbContext> opti
     public DbSet<Commitment> Commitments => Set<Commitment>();
     public DbSet<Actor> Actors => Set<Actor>();
     public DbSet<ActorNotification> ActorNotifications => Set<ActorNotification>();
+    public DbSet<ConfirmationAuditEntry> ConfirmationAuditEntries => Set<ConfirmationAuditEntry>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
     public DbSet<ProcessedMessage> ProcessedMessages => Set<ProcessedMessage>();
+
+    // Audit entries are append-only (Arlex, 2026-12-29): refuse any
+    // update or delete at the application layer too. The migration's
+    // PostgreSQL trigger enforces the same at the database itself, so
+    // even raw SQL from the application role cannot rewrite history.
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        GuardAuditEntries();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(
+        bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        GuardAuditEntries();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    private void GuardAuditEntries()
+    {
+        var tampered = ChangeTracker.Entries<ConfirmationAuditEntry>()
+            .Any(e => e.State is EntityState.Modified or EntityState.Deleted);
+        if (tampered)
+            throw new InvalidOperationException(
+                "Confirmation audit entries are append-only and cannot be modified or deleted.");
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

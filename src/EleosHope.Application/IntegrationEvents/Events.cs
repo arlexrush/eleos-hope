@@ -52,7 +52,12 @@ public sealed record CommitmentProposed(
     string PublicArea,
     int ReservedQuantity,
     DateTimeOffset ExpiresAt,
-    IReadOnlyList<CommitmentLegEvent> Legs) : IIntegrationEvent;
+    IReadOnlyList<CommitmentLegEvent> Legs,
+    // True when the provider is the monitor who reported the case:
+    // Eleos asks expressly whether they want to use their own
+    // published resource in their incident (Arlex, 2026-12-26).
+    // Optional so older outbox rows still deserialize.
+    bool ReporterOwnOffer = false) : IIntegrationEvent;
 
 public sealed record CommitmentAccepted(
     Guid EventId,
@@ -63,7 +68,8 @@ public sealed record CommitmentAccepted(
     // Monitor who reported the case, notified of the confirmation.
     // Optional so outbox rows written before this field still deserialize.
     Guid ReportedByActorId = default,
-    string PublicArea = "") : IIntegrationEvent;
+    string PublicArea = "",
+    Guid ProviderActorId = default) : IIntegrationEvent;
 
 /// <summary>The invited provider declined; the monitor is notified so
 /// coordination can mobilise another provider.</summary>
@@ -74,7 +80,8 @@ public sealed record CommitmentDeclined(
     Guid CaseId,
     Guid ProviderId,
     Guid ReportedByActorId,
-    string PublicArea) : IIntegrationEvent;
+    string PublicArea,
+    Guid ProviderActorId = default) : IIntegrationEvent;
 
 /// <summary>
 /// An accepted resource entered the nearby radius of the case (or its
@@ -91,6 +98,30 @@ public sealed record ResourceNearby(
     Guid ReportedByActorId,
     string PublicArea,
     int EtaMinutes) : IIntegrationEvent;
+
+/// <summary>Provider confirmed through their agent that the resource
+/// left; the reporting monitor is notified (Arlex, 2026-12-29).</summary>
+public sealed record ResourceDepartureConfirmed(
+    Guid EventId,
+    DateTimeOffset OccurredAt,
+    Guid CommitmentId,
+    Guid CaseId,
+    Guid ProviderId,
+    Guid ReportedByActorId,
+    string PublicArea,
+    Guid ProviderActorId = default) : IIntegrationEvent;
+
+/// <summary>Reporting monitor confirmed through their agent that the
+/// resource arrived; the provider is notified.</summary>
+public sealed record ResourceArrivalConfirmed(
+    Guid EventId,
+    DateTimeOffset OccurredAt,
+    Guid CommitmentId,
+    Guid CaseId,
+    Guid ProviderId,
+    Guid ReportedByActorId,
+    string PublicArea,
+    Guid ProviderActorId = default) : IIntegrationEvent;
 
 public sealed record OutcomeRecorded(
     Guid EventId,

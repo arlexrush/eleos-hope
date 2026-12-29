@@ -67,7 +67,8 @@ public static class TelegramComposer
             sb.AppendLine($"- {leg}");
         if (notification.ExpiresAt is { } expires)
             sb.AppendLine($"Responde antes de: {expires:yyyy-MM-dd HH:mm} UTC");
-        if (notification.Kind == NotificationKind.CommitmentProposed)
+        if (notification.Kind is NotificationKind.CommitmentProposed
+                or NotificationKind.ReporterOwnOfferProposed)
             sb.AppendLine(
                 "Pulsa Acepto si puedes asumirlo o No puedo si no. " +
                 "Nunca sin tu sí.");
@@ -75,7 +76,8 @@ public static class TelegramComposer
     }
 
     public static IReadOnlyList<TelegramButton>? Buttons(ActorNotification notification) =>
-        notification.Kind == NotificationKind.CommitmentProposed
+        notification.Kind is NotificationKind.CommitmentProposed
+            or NotificationKind.ReporterOwnOfferProposed
         && notification.CommitmentId is { } commitmentId
             ?
             [

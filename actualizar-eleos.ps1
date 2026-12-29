@@ -29,7 +29,9 @@ function Invoke-Native {
     $previous = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {
-        & $Exe @Arguments
+        # La salida va a la consola, no al retorno: si no, la funcion
+        # devuelve salida + codigo y las comparaciones -ne 0 mienten.
+        & $Exe @Arguments | Out-Host
         $code = $LASTEXITCODE
     } finally {
         $ErrorActionPreference = $previous
@@ -56,6 +58,27 @@ Get-ChildItem Env: | Where-Object { $_.Name -like 'EMAIL_*' } | ForEach-Object {
 # 1) git pull
 if (-not $SinPull) {
     Write-Host '== git pull =='
+    # Si la rama actual no tiene upstream y existe origin/<rama>, enlazarla
+    # una vez (develop y master viven en local y en remoto).
+    $branch = (& git rev-parse --abbrev-ref HEAD).Trim()
+    # Sin upstream, git escribe 'fatal:' en stderr y PowerShell con
+    # ErrorActionPreference Stop lo convierte en excepcion: bajarlo aqui.
+    $previousPreference = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $upstream = & git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>$null
+        $remoteBranch = & git rev-parse --verify --quiet "refs/remotes/origin/$branch" 2>$null
+    } finally {
+        $ErrorActionPreference = $previousPreference
+    }
+    if (-not $upstream -and $branch -ne 'HEAD') {
+        if ($remoteBranch) {
+            Write-Host "Enlazando $branch con origin/$branch (faltaba el upstream)."
+            if ((Invoke-Native 'git' @('branch', "--set-upstream-to=origin/$branch", $branch)) -ne 0) {
+                throw "No pude enlazar $branch con origin/$branch. Resuelve eso primero; no recree nada."
+            }
+        }
+    }
     if ((Invoke-Native 'git' @('pull', '--ff-only')) -ne 0) {
         throw 'git pull no pudo avanzar limpio. Resuelve eso primero; no recree nada.'
     }
