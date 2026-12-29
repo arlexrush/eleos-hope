@@ -53,7 +53,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "1.22";
+    public const string ConsoleSpecVersion = "1.26";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -779,21 +779,32 @@ public static class OnboardingEndpoints
             - Carga honesta: el indicador gira solo mientras espera
               respuesta real; nunca simula progreso, porcentaje ni
               conexión. Sin respuesta, para y muestra el estado real.
-            - **Flujo guiado en 5 clics** (Arlex, 2026-12-29; sustituye
-              a la escena 3D arrastrable, que no funcionaba): camino
-              completo visible con las 5 fases —escanea el QR → elige
-              tu agente → tu agente construye la consola → te
-              registras (monitor y proveedor, sin esperas) → cuidas:
-              reportas, Eleos coordina, el recurso sale y llega con
-              confirmaciones—. Cada clic en Empezar/Siguiente avanza
-              una fase y Atrás retrocede; la fase actual va destacada,
-              las recorridas marcadas, con línea de progreso, puntos
-              (5) y texto mínimo por paso; el último clic lleva a
-              elegir agente. Sin arrastre y sin 3D: gráfico 2D en
-              línea, accesible (`aria-current` en la fase actual),
-              móvil primero; con `prefers-reduced-motion` o sin
-              JavaScript el camino completo sigue visible y los
-              botones de agente funcionan siempre.
+            - **Flujo guiado automático en 5 fases** (Arlex,
+              2026-12-29; sustituye a la escena 3D arrastrable, que
+              no funcionaba, y su avance es automático, no manual):
+              camino completo visible con las 5 fases —escanea el
+              QR → elige tu agente → tu agente construye la consola
+              → te registras (monitor y proveedor, sin esperas) →
+              cuidas: reportas, Eleos coordina, el recurso sale y
+              llega con confirmaciones—. El vídeo de la fase
+              empieza solo al cargar y, al terminar, avanza solo a
+              la siguiente fase, con nodo, línea de progreso,
+              puntos (5), texto mínimo por paso y `aria-current`
+              sincronizados; al terminar la fase 5 vuelve solo a
+              la fase 1 y sigue en bucle continuo, sin parar
+              (Arlex, 2026-12-29: «el flujo debe repetirse
+              continuamente»). Sin botones Atrás ni
+              Empezar/Siguiente (Arlex, 2026-12-29: «elimina los
+              botones atrás y siguiente»): los clics en nodos
+              quedan solo para saltar manualmente, y tocar el
+              vídeo lo pausa o lo reanuda. La fase actual va
+              destacada y las
+              recorridas marcadas. Sin arrastre y sin 3D: gráfico
+              2D en línea, accesible, móvil primero; con
+              `prefers-reduced-motion` no hay autoplay, avance ni
+              bucle automático (navegación manual con controles y
+              nodos), y sin JavaScript el camino completo sigue
+              visible y los botones de agente funcionan siempre.
             - **Vídeo por fase encima del flujo** (Arlex,
               2026-12-29): encima del camino de 5 nodos va el vídeo
               de la fase actual —1 escanea el QR con el móvil, 2
@@ -801,8 +812,9 @@ public static class OnboardingEndpoints
               elegido escribe código y construye la consola, 4 se
               registra en el ordenador, 5 atiende a la persona en
               situación de calle hablando con su agente por el
-              móvil— y cambia al avanzar, retroceder o tocar un
-              nodo. Los vídeos se sirven desde el almacenamiento de
+              móvil— y cambia solo al terminar cada vídeo, o al
+              saltar manualmente tocando un nodo.
+              Los vídeos se sirven desde el almacenamiento de
               Eleos (SeaweedFS local, bucket `eleos-media`) en
               `{{baseUrl}}/unirse/videos/fase-1.mp4` …
               `fase-5.mp4` (póster `fase-N.jpg`): **nunca los
@@ -810,7 +822,10 @@ public static class OnboardingEndpoints
               externos. Autoplay silenciado con controles,
               `playsinline`, póster por fase y, si el vídeo no
               carga, aviso breve y el flujo sigue funcionando sin
-              vídeo.
+              vídeo. Sin texto bajo el vídeo que explique el
+              bucle o la pausa (Arlex, 2026-12-29): nada de
+              «Reproduciéndose solo en bucle. Toca el vídeo para
+              pausar» ni equivalente.
 
             ### Prohibiciones de diseño
             - Sin JSON, sin endpoints de máquina, sin texto técnico
@@ -840,13 +855,20 @@ public static class OnboardingEndpoints
             - [ ] Iconos SVG de línea en círculos suaves; cero emojis.
             - [ ] Estado humano exacto según servidor; sin simular
                   conexión, registro, reporte ni avisos.
-            - [ ] Flujo guiado en 5 clics, sin arrastre ni 3D, fase
-                  actual destacada y recorridas marcadas;
-                  `prefers-reduced-motion` respetado.
+            - [ ] Flujo guiado automático en 5 fases, sin arrastre
+                  ni 3D, fase actual destacada y recorridas marcadas;
+                  avanza solo al terminar cada vídeo y al acabar
+                  la 5 vuelve a la 1 en bucle continuo, sin parar;
+                  sin botones Atrás ni Empezar/Siguiente, solo
+                  saltos manuales tocando nodos;
+                  `prefers-reduced-motion` sin autoplay, avance ni
+                  bucle automático.
             - [ ] Vídeo de la fase encima del flujo, servido desde
-                  Eleos (`/unirse/videos/fase-N.mp4`), cambia con la
-                  fase, autoplay silenciado con controles y póster;
-                  sin vídeo el flujo sigue funcionando.
+                  Eleos (`/unirse/videos/fase-N.mp4`), empieza solo
+                  al cargar, autoplay silenciado con controles y
+                  póster, tocarlo pausa/reanuda; sin texto bajo el
+                  vídeo que explique el bucle o la pausa; sin vídeo
+                  el flujo sigue funcionando.
             - [ ] Microcopy exacto en español; cero JSON, cero
                   endpoints, cero texto técnico en la interfaz.
             - [ ] Contraste AA en los pares aprobados y objetivos
@@ -1009,15 +1031,22 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>
-    /// Five-click flow guide on /unirse (Arlex, 2026-12-29): replaces
-    /// the draggable 3D scene, which did not work. The whole path is
-    /// server-rendered and visible without JavaScript; the script only
-    /// moves the done/current state as Empezar/Siguiente/Atrás are
-    /// tapped. No drag, no 3D.
+    /// Automatic five-phase flow guide on /unirse (Arlex,
+    /// 2026-12-29): replaces the draggable 3D scene, which did not
+    /// work, and its advance is automatic, not manual. The whole
+    /// path is server-rendered and visible without JavaScript; the
+    /// script plays each phase video and, when it ends, moves
+    /// done/current state to the next phase; after phase 5 it
+    /// wraps back to phase 1 and keeps looping continuously
+    /// (Arlex, 2026-12-29). No Atrás or Empezar/Siguiente
+    /// buttons (Arlex, 2026-12-29); node taps only jump
+    /// manually; tapping the video pauses/resumes;
+    /// prefers-reduced-motion means no autoplay and no automatic
+    /// advance or loop. No drag, no 3D.
     /// </summary>
     public static string BuildFlowGuide() => """
         <figure class="flow-video">
-          <video id="flowVideo" controls muted autoplay loop playsinline
+          <video id="flowVideo" controls muted playsinline
                  preload="metadata" poster="/unirse/videos/fase-1.jpg"
                  aria-label="Vídeo de la fase actual del flujo de Eleos Hope">
             <source id="flowVideoSource" src="/unirse/videos/fase-1.mp4"
@@ -1146,10 +1175,6 @@ public static class OnboardingEndpoints
               {{BuildFlowGuide()}}
               <p class="game-caption" id="gameCaption" aria-live="polite"></p>
               <div class="dots" id="gameDots" aria-hidden="true"></div>
-              <div class="game-nav">
-                <button type="button" class="ghost" id="gameBack">Atrás</button>
-                <button type="button" id="gameNext">Empezar</button>
-              </div>
               <p class="small muted">En resumen: escaneas el QR, eliges tu
               agente, él construye tu consola, te registras y ya puedes
               reportar y ofrecer ayuda sin exponer a nadie.</p>
@@ -1218,17 +1243,41 @@ public static class OnboardingEndpoints
               var game = document.getElementById('juego'), i = 0;
               var cap = document.getElementById('gameCaption');
               var dots = document.getElementById('gameDots');
-              var next = document.getElementById('gameNext');
-              var back = document.getElementById('gameBack');
               var phases = document.querySelectorAll('#flowPath .phase');
               var fill = document.getElementById('flowFill');
               var video = document.getElementById('flowVideo');
               var videoSource = document.getElementById('flowVideoSource');
               var videoFallback = document.getElementById('flowVideoFallback');
+              var reducedMotion = window.matchMedia
+                && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+              function playVideo() {
+                if (!video || reducedMotion) return;
+                var play = video.play();
+                if (play) play.catch(function () { /* controls remain */ });
+              }
               if (video) {
                 video.addEventListener('error', function () {
                   videoFallback.hidden = false;
                 }, true);
+                // Automatic continuous loop (Arlex, 2026-12-29):
+                // when a phase video ends, advance on its own;
+                // after phase 5 wrap back to phase 1 and keep
+                // going without stopping. Reduced motion: no
+                // autoplay and no automatic advance or loop,
+                // manual navigation only.
+                video.addEventListener('ended', function () {
+                  if (reducedMotion) return;
+                  i = (i + 1) % steps.length;
+                  show();
+                });
+                // Tapping the video pauses/resumes it.
+                video.addEventListener('click', function (e) {
+                  e.preventDefault();
+                  if (video.paused) {
+                    var play = video.play();
+                    if (play) play.catch(function () { /* controls remain */ });
+                  } else { video.pause(); }
+                });
               }
               steps.forEach(function () { dots.appendChild(document.createElement('i')); });
               function show() {
@@ -1250,23 +1299,12 @@ public static class OnboardingEndpoints
                   video.poster = '/unirse/videos/fase-' + (i + 1) + '.jpg';
                   videoSource.src = '/unirse/videos/fase-' + (i + 1) + '.mp4';
                   video.load();
-                  var play = video.play();
-                  if (play) play.catch(function () { /* controls remain */ });
+                  playVideo();
+                } else if (video && video.ended && i === 0) {
+                  video.currentTime = 0;
+                  playVideo();
                 }
-                back.disabled = i === 0;
-                next.textContent = i === 0 ? 'Empezar'
-                  : i === steps.length - 1 ? '¡A cuidar! Elige tu agente' : 'Siguiente';
               }
-              next.onclick = function () {
-                if (i < steps.length - 1) { i++; show(); }
-                else {
-                  cap.innerHTML = "<span class='celebrate'>&#10084; &#10022; &#10084;</span>"
-                    + "<span>Ya sabes cómo va. Elige tu agente:</span>";
-                  document.getElementById('agentes')
-                    .scrollIntoView({ behavior: 'smooth' });
-                }
-              };
-              back.onclick = function () { if (i > 0) { i--; show(); } };
               Array.prototype.forEach.call(phases, function (ph, j) {
                 ph.style.cursor = 'pointer';
                 ph.onclick = function () { i = j; show(); };

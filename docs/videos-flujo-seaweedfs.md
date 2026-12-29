@@ -1,6 +1,6 @@
 # Vídeos del flujo en SeaweedFS local
 
-Decisión de Arlex (2026-12-29): encima del flujo guiado de 5 clics va
+Decisión de Arlex (2026-12-29): encima del flujo guiado automático de 5 fases va
 un vídeo por fase —1 escanea el QR con el móvil, 2 aparecen los 4
 robots agente y elige uno, 3 el robot elegido escribe código y
 construye la consola, 4 se registra en el ordenador, 5 atiende a la
@@ -23,11 +23,18 @@ comunitaria ya no tiene soporte.
   en `/unirse/videos/fase-N.mp4` (con Range para móvil). Escribir
   exige la clave admin de `.env.dev`. Así no se expone ningún puerto
   nuevo y la consola usa la misma URL pública de Eleos.
-- Página `/unirse`: reproductor encima del camino de 5 nodos, cambia
-  con Empezar/Siguiente/Atrás y al tocar un nodo; autoplay silenciado
-  con controles, póster por fase y, si el vídeo no carga, aviso breve
-  y el flujo sigue funcionando.
-- Especificación de consola v1.22: misma norma; ningún agente
+- Página `/unirse`: reproductor encima del camino de 5 nodos. El
+  flujo es **automático** (Arlex, 2026-12-29): el vídeo empieza solo
+  al cargar y, al terminar, avanza solo a la siguiente fase con
+  nodo, progreso y texto sincronizados; al terminar la fase 5 vuelve
+  solo a la fase 1 y sigue en bucle continuo, sin parar (Arlex,
+  2026-12-29). Sin botones Atrás ni Empezar/Siguiente
+  (Arlex, 2026-12-29): tocar un nodo solo salta manualmente
+  y tocar el vídeo lo pausa/reanuda. Autoplay silenciado
+  con controles y póster por fase; con `prefers-reduced-motion` no
+  hay autoplay ni avance automático, y si el vídeo no carga, aviso
+  breve y el flujo sigue funcionando.
+- Especificación de consola v1.25: misma norma automática con bucle continuo y sin botones Atrás/Siguiente; ningún agente
   regenera los vídeos ni los descarga de servicios externos.
 
 ## Qué correr en el PC (una vez)

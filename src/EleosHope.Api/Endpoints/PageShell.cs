@@ -160,8 +160,6 @@ public static class PageShell
         .dots{display:flex;gap:.45rem;justify-content:center;margin:.5rem 0}
         .dots i{width:.7rem;height:.7rem;border-radius:50%;background:#e4ded0}
         .dots i.on{background:#1f6f5c}
-        .game-nav{display:grid;grid-template-columns:1fr 2fr;gap:.7rem}
-        .celebrate{font-size:1.6rem;letter-spacing:.4rem;color:#e8836b}
 
         @keyframes rise{from{opacity:0;transform:translateY(10px)}
           to{opacity:1;transform:none}}
