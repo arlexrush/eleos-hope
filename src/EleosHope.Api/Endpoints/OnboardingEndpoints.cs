@@ -58,7 +58,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "1.35";
+    public const string ConsoleSpecVersion = "1.36";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -74,7 +74,7 @@ public static class OnboardingEndpoints
         return
             "Eres mi agente: tú te encargas de construir mi " +
             "consola de Eleos Hope, embebida en tu espacio de trabajo, " +
-            "artefacto persistente, no una página externa ni código " +
+            "artefacto, no una página externa ni código " +
             "suelto, y " +
             "reutilizarla en sesiones futuras, sin exponer a nadie. Lee " + baseUrl +
             "/unirse/consola y constrúyela en silencio: ningún " +
@@ -86,21 +86,21 @@ public static class OnboardingEndpoints
             "en " + resource + " (OAuth), registrarme como " +
             "voluntario/a (activo al instante, sin esperar aprobación; " +
             "monitor y proveedor a la vez) " +
-            "o confirmar en Eleos: solo te " +
+            "o confirmar: solo te " +
             "autenticas como tu dueño, sin usuario ni " +
-            "contraseña. QR en tu consola. El MCP es para ti, mi agente, " +
+            "contraseña. El MCP es para ti, mi agente, " +
             "no para mí: solo conexión y autorización; los " +
             "formularios de reporte y recursos son opcionales si " +
             "los pido. Pregúntame por chat o " +
-            "voz, envíalo al MCP y dame la confirmación logística " +
-            "(qué, quién, cuándo). Revisa mis avisos al conectar y " +
-            "preséntamelos en lenguaje humano. " +
+            "voz, envíalo al MCP y dame la confirmación logística. " +
+            "Revisa mis avisos al conectar. " +
             "Nunca me muestres botones ni " +
             "enlaces a endpoints de máquina ni JSON crudo: " +
             "solo estados humanos. Sigue su " +
-            "sistema de diseño cerrado y su checklist visual. " +
-            "Cada acción, " +
-            "asociada a su endpoint real; nada de botones " +
+            "sistema de diseño cerrado y su checklist visual, literal " +
+            "y sin margen: si algo no está en la especificación, " +
+            "no lo inventes, pregúntame. " +
+            "Cada acción asociada a su endpoint real; nada de botones " +
             "decorativos ni acciones simuladas. REGLA DURA: nunca " +
             "marques conexión, registro ni reporte completados " +
             "sin respuesta real de Eleos; si no responde, dilo, " +
@@ -139,6 +139,246 @@ public static class OnboardingEndpoints
 
             Eres el agente personal de una persona que se une a Eleos Hope,
             red de cuidado en Valencia.
+
+            ## Contrato cerrado: sin margen de desviación (norma, Arlex 2026-12-29)
+            Claude construyó una interfaz errática, distinta de la de
+            Muse; eso queda prohibido. Esta especificación es un
+            contrato cerrado, no una inspiración: **en todos los
+            agentes debe aparecer prácticamente el mismo artefacto**
+            —mismas tarjetas, mismo orden, mismos textos literales,
+            mismos botones, mismos estados y mismas conexiones—.
+            - Todo texto entre «» en esta especificación es **literal**:
+              se copia carácter a carácter; no se parafrasea, no se
+              traduce, no se abrevia y no se le añaden variantes.
+            - **Si algo no está en la especificación, no se inventa,
+              se pregunta.** Detén solo esa parte, pregunta a la
+              persona en lenguaje humano y sigue con el resto; nunca
+              rellenes el hueco con un diseño, un texto, un botón, una
+              URL, un identificador o un paso manual de tu cosecha.
+            - Ninguna tarjeta, botón, campo, enlace ni sección que no
+              esté enumerado aquí. Lo que no está enumerado no existe
+              en la consola.
+            - Si tu plataforma impide un punto exacto, aplica el
+              equivalente más cercano que conserve orden, textos y
+              comportamiento visible, y márcalo en tu checklist de
+              conformidad; nunca lo conviertas en otro diseño.
+
+            ### Layout exacto, tarjeta por tarjeta, en orden fijo
+            Una columna, en este orden y ningún otro. Una tarjeta
+            condicional que no aplica no deja hueco ni se sustituye
+            por otra cosa.
+            0. **Cabecera** (siempre): corazón SVG, «Eleos Hope»,
+               «misericordia que se mueve», insignia de estado y, en
+               su propia fila visible en móvil, el usuario
+               autenticado (nombre y correo de `get_my_identity`) o
+               «Sin sesión»; con mandato, botón «Cerrar sesión» en
+               la cabecera. Sin botón de cambiar de cuenta.
+            1. **«Conectar mi gente»** (siempre, primera tarjeta):
+               vídeo de la fase encima del camino de 5 nodos en
+               bucle continuo automático, sin botones Atrás ni
+               Empezar/Siguiente y sin texto bajo el vídeo; debajo,
+               QR de unión grande (`{{baseUrl}}/unirse/qr.svg`) y el
+               enlace `{{baseUrl}}/unirse` en texto. Ningún otro
+               control en esta tarjeta.
+            2. **Estado** (siempre): título literal según estado —
+               «Conectando…», «Autoriza a tu agente», «Ya estás
+               dentro», «Sin conectar» o «Borrador local»— y una
+               sola acción principal, la del mapa de botones. Con
+               mandato, el texto es «Ya estás dentro. ¿Tienes algo
+               que reportar u ofrecer?» y no se repite el registro.
+            3. **«Ayuda en camino» / mis incidencias** (solo con
+               mandato): dos secciones diferenciadas, «Activas» y
+               «Por confirmar recursos», alimentadas por
+               `list_my_incidents`. Sin incidencias, una sola línea
+               literal: «No tienes incidencias activas.» Cada
+               incidencia es una tarjeta tocable que despliega su
+               panel de seguimiento; dentro, cada recurso con su
+               estado literal («Propuesto», «Aceptado», «Salida
+               confirmada · en camino», «Llegada confirmada») y solo
+               el botón que toca a su rol: «Confirmar salida» al
+               proveedor, «Confirmar llegada» al monitor que
+               reportó. Visible hasta un día después de la llegada.
+            4. **«Mis avisos»** (solo si `list_my_notifications`
+               devolvió avisos sin leer): título «Tienes un aviso de
+               Eleos», texto humano del aviso y, solo en propuestas
+               de compromiso, botones «Aceptar» y «No puedo», que se
+               pulsan únicamente tras el sí o el no explícito de la
+               persona en el chat.
+            5. **Acciones** (siempre, ambas): dos botones primarios,
+               «Reportar una situación» y «Ofrecer un recurso», en
+               ese orden. Abren la conversación con el agente; el
+               formulario opcional, solo si la persona lo pide, se
+               despliega dentro de esta misma tarjeta y con los
+               campos exactos de «Patrones por tarea». Ninguna acción
+               se oculta por rol.
+            6. **«Mi ubicación»** (solo con mandato): interruptor
+               «Estoy de servicio», texto «Tu ubicación solo la ve
+               Eleos_Coordinador, y solo de servicio.» y, compartiendo,
+               botón «Pausar mi ubicación». Si no quedó compartida:
+               «No quedó compartida.» con motivo y «Reintentar».
+            7. **«Avisos por Telegram»** (solo con mandato y si no
+               está vinculado): un botón, «Vincular mi Telegram».
+               Vinculado: una línea, «Telegram vinculado.» Sin
+               Telegram activado en Eleos, se dice tal cual y la
+               tarjeta desaparece.
+            8. **«Sala situacional»** (solo rol Administrator):
+               botón «Abrir la sala situacional». Para cualquier
+               otro rol esta tarjeta no existe.
+            9. **Dignidad y emergencias** (siempre, tarjeta petróleo):
+               «Sin nombres, sin fotos, sin posiciones exactas.» y
+               «Si hay peligro inmediato, llama al 112.» más «024»
+               para riesgo suicida. Sin botones.
+            10. **Ayuda y sesión** (siempre, discreta): enlace
+               «Cómo funciona» a `{{baseUrl}}/unirse` y, solo con
+               mandato y si no cupo en la cabecera, «Cerrar sesión».
+               Nada más en el pie.
+
+            ### Estados exactos: qué se muestra en cada uno
+            | Estado | Cabecera | Tarjeta de estado | Resto |
+            |---|---|---|---|
+            | Sin conector | «Sin sesión» · insignia «Sin conectar» | «Todavía no puedo conectarme a Eleos desde este chat» + guía de enchufar el conector | Tarjetas 1, 5, 9 y 10; borrador etiquetado «Borrador local» |
+            | Conectando | «Sin sesión» · «Conectando…» | «Conectando…» sin progreso inventado | Igual que sin conector |
+            | Sin mandato | «Sin sesión» | «Autoriza a tu agente» (botón primario) | Tarjetas 1, 5, 9 y 10 |
+            | Con mandato | nombre y correo del dueño · «Ya estás dentro» · «Cerrar sesión» | «Ya estás dentro. ¿Tienes algo que reportar u ofrecer?» | Todas las que apliquen por rol y datos |
+            | Suspendida | nombre y correo · insignia de error | «Tu cuenta está suspendida. Habla con Eleos Hope.» | Tarjetas 1, 9 y 10; ninguna acción operativa |
+            | Eleos no responde | último estado conocido | «Eleos no respondió.» + «Reintentar» | Se conserva lo último conocido por tarjeta; nunca se vacía la consola |
+            Ningún otro estado, insignia ni mensaje de estado existe.
+            Un error se muestra en su tarjeta, en lenguaje humano,
+            sin códigos, y caduca con motivo y «Reintentar».
+
+            ### Conexiones exactas por entorno, sin pasos manuales
+            Las únicas URLs válidas son las que esta especificación y
+            el prompt de unión traen ya resueltas; el agente no las
+            compone, no las acorta y no pide a la persona que
+            configure nada.
+            - **Develop (túnel)**: emisor y recurso comparten la URL
+              pública del túnel que trae esta especificación:
+              MCP `{{resource}}`, autorización y páginas en
+              `{{baseUrl}}`. Nunca una dirección local, nunca la
+              interna del contenedor, nunca otra URL de túnel.
+            - **Production**: emisor `https://auth.eleoshope.org`,
+              recurso MCP `https://mcp.eleoshope.org/mcp`; páginas,
+              QR, vídeos y especificación cuelgan del emisor, y el
+              descubrimiento del recurso. Si las URLs resueltas de
+              esta especificación no coinciden con eso, manda lo
+              resuelto aquí, no tu memoria.
+            - Secuencia única de conexión, en este orden y sin pasos
+              inventados: 1) leer esta especificación; 2) enchufar
+              el conector MCP con la URL del recurso tal cual;
+              3) descubrimiento, registro dinámico de cliente y
+              PKCE por dentro; 4) la persona confirma unirse y
+              consiente en la página segura de Eleos; 5) verificar
+              con `get_my_identity`; 6) recoger
+              `list_my_notifications` y `list_my_incidents`;
+              7) construir la consola y dar el primer mensaje.
+            - **Política CORS definida**: la consola no guarda cookie
+              de sesión ni hace peticiones web a Eleos desde el
+              artefacto; todo dato entra y sale por las herramientas
+              MCP a través del agente. No hay CORS con credenciales
+              para la consola, no se pide configurar orígenes, no
+              existe variable de orígenes de consola que la persona
+              deba tocar y nunca se abre CORS a cualquier origen.
+              El único CORS del servidor es el de MCP Inspector en
+              Development (orígenes locales configurados, sin
+              credenciales); en production no hay ninguno. Si algo
+              parece exigir CORS o cookie en la consola, el diseño
+              está mal: se pregunta, no se improvisa.
+            - Si el conector no está enchufado en tu plataforma, el
+              único paso manual permitido es decir, literal:
+              «Todavía no puedo conectarme a Eleos desde este chat» y
+              guiar a enchufar el conector MCP de Eleos en los
+              ajustes del agente con la URL del recurso. Nada de
+              pegar tokens, client_id, contraseñas ni JSON.
+
+            ### Registro y autenticación: prohibido el registro manual ajeno
+            - La identidad de la consola es solo la del dueño de la
+              cuenta del agente, leída de `get_my_identity`. **No
+              debe haber registro manual con otro usuario que no sea
+              el autenticado en o por el agente**: prohibidos en la
+              consola campos de nombre, correo, usuario o contraseña
+              para registrar o autenticar a nadie, prohibido un
+              formulario de contraseña, prohibido «entrar como otra
+              cuenta» y prohibido pedir credenciales por chat.
+            - Unirse es solo esto: el dueño confirma en la página
+              segura de Eleos y consiente el mandato; cuenta y
+              mandato se crean juntos, sin usuario ni contraseña de
+              voluntario. La consola no recoge ni envía esos datos.
+            - Si `get_my_identity` devuelve otra cuenta que la del
+              dueño del agente, detente: no operes, no registres a
+              nadie y dilo en lenguaje humano. Cambiar de cuenta no
+              se ofrece; otra persona entra con su propio agente
+              escaneando el QR de «Conectar mi gente».
+
+            ### Mapa completo y cerrado: botón → herramienta o URL
+            Estos son todos los botones de la consola. Un botón que
+            no esté en esta tabla está prohibido; una herramienta
+            que no esté en esta tabla no se expone como botón.
+            | Botón literal | Dónde | Acción real |
+            |---|---|---|
+            | «Autoriza a tu agente» | Estado, sin mandato | GET `{{baseUrl}}/connect/authorize` (página segura; confirmación de unión y consentimiento allí) |
+            | «Cerrar sesión» | Cabecera, con mandato | Revocar el mandato del agente; la web cierra con POST `{{baseUrl}}/account/logout` |
+            | «Reportar una situación» | Acciones | Conversación con el agente → MCP `create_case` (con la pregunta de geolocalización previa) |
+            | «Ofrecer un recurso» | Acciones | Conversación con el agente → MCP `publish_capacity` o `publish_transport`, sin providerId |
+            | «Enviar reporte» | Formulario opcional de reporte | MCP `create_case` |
+            | «Publicar mi oferta» | Formulario opcional de recurso | MCP `publish_capacity` (o `publish_transport` si es transporte) |
+            | «Aceptar» | Aviso de propuesta | MCP `accept_commitment`, solo tras el sí explícito |
+            | «No puedo» | Aviso de propuesta | MCP `decline_invitation`, solo tras el no explícito |
+            | «Confirmar salida» | Recurso aceptado, proveedor | MCP `confirm_resource_departure` |
+            | «Confirmar llegada» | Recurso aceptado o en camino, monitor que reportó | MCP `confirm_resource_arrival` |
+            | «Por dónde viene la ayuda» | Panel de la incidencia | MCP `track_case_resources` |
+            | «Estoy en el sitio · poner el pin con mi GPS» | Incidencia sin GPS, monitor en el sitio | MCP `add_observation` con el GPS del teléfono, tras confirmar que está junto a la incidencia |
+            | «Estoy de servicio» | Mi ubicación | MCP `update_my_location`, solo con consentimiento explícito |
+            | «Pausar mi ubicación» | Mi ubicación | MCP `stop_sharing_location` |
+            | «Vincular mi Telegram» | Avisos por Telegram | MCP `link_telegram` (enlace de un solo uso; la persona pulsa Start) |
+            | «Abrir la sala situacional» | Solo Administrator | MCP `situational_room` y página `{{baseUrl}}/sala` con sesión de administrador |
+            | «Cómo funciona» | Ayuda y sesión | GET `{{baseUrl}}/unirse` |
+            | «Reintentar» | Tarjeta con error caducado | Repetir la misma herramienta MCP de esa tarjeta, una vez por toque |
+            Internas del agente, nunca botones: `get_my_identity`,
+            `list_my_notifications`, `mark_notifications_read`,
+            `list_my_incidents`, `get_case_status`, `find_resources`,
+            `public_situation_summary`, `record_outcome` (solo tras
+            que la persona cuente el resultado). Solo
+            Eleos_Coordinador, jamás en la consola del voluntario:
+            `reserve_resource`, `coordinate_case`,
+            `list_on_duty_locations`. Solo Administrator:
+            `situational_room`, `get_situational_dashboard_config`,
+            `configure_situational_dashboard`.
+
+            ### Checklist de conformidad (verificar punto por punto, en silencio)
+            Antes de entregar, y tras cada actualización de versión,
+            comprueba cada punto; si uno falla, corrígelo antes de
+            entregar y no lo expliques como diferencia del agente.
+            - [ ] C-01 Tarjetas 0–10 en el orden fijo exacto, sin
+                  tarjetas añadidas, renombradas ni reordenadas.
+            - [ ] C-02 Todos los textos entre «» copiados literales;
+                  ningún texto de interfaz inventado.
+            - [ ] C-03 Cabecera con el dueño de `get_my_identity` o
+                  «Sin sesión»; «Cerrar sesión» visible en móvil.
+            - [ ] C-04 «Conectar mi gente» primera, con bucle de 5
+                  fases, QR de Eleos y enlace en texto debajo.
+            - [ ] C-05 Estado según la tabla de estados exactos;
+                  ningún estado fuera de la tabla.
+            - [ ] C-06 Botones solo los del mapa cerrado, cada uno
+                  ligado a su herramienta MCP o URL real.
+            - [ ] C-07 Conexión solo con las URLs resueltas de esta
+                  especificación, en la secuencia única definida.
+            - [ ] C-08 Sin cookie ni peticiones web del artefacto a
+                  Eleos; sin CORS con credenciales ni orígenes que
+                  configurar.
+            - [ ] C-09 Sin registro manual ajeno: cero campos de
+                  nombre, correo, usuario o contraseña en la consola.
+            - [ ] C-10 Identidad solo del dueño del agente; otra
+                  cuenta en `get_my_identity` detiene la operación.
+            - [ ] C-11 Publicar sin providerId; ningún identificador
+                  inventado ni pedido a la persona.
+            - [ ] C-12 Actualización silenciosa por tarjeta, posición
+                  de lectura y contexto conservados.
+            - [ ] C-13 Botones nunca muertos; esperas con caducidad,
+                  motivo y «Reintentar».
+            - [ ] C-14 Tokens, tipografía, medidas y microcopy de la
+                  sección de diseño, sin colores ni fuentes nuevas.
+            - [ ] C-15 Lo no especificado no se inventó: se preguntó
+                  o quedó fuera, nunca se rellenó por cuenta propia.
 
             ## Responsabilidad y ubicación (norma)
             - **Tú, el agente o chat, te encargas de construir la
@@ -426,10 +666,8 @@ public static class OnboardingEndpoints
               estado tal cual lo responda el servidor.
 
             ## Guía paso a paso (secciones de la consola)
-            El orden fijo de secciones es el del sistema de diseño
-            (cabecera, hero/mini-juego, estado, ambas acciones,
-            conexión/registro, ubicación, avisos, dignidad,
-            ayuda/cerrar sesión) y no cambia entre agentes. Contenido:
+            El orden fijo de secciones es el layout exacto del
+            contrato cerrado y no cambia entre agentes. Contenido:
             - **Usuario autenticado visible siempre** (Arlex,
               2026-12-29): la cabecera de la consola muestra en todo
               momento quién está autenticado, con nombre y correo de
@@ -676,22 +914,12 @@ public static class OnboardingEndpoints
             - Contenedor máximo 560px centrado; desde 900px puede
               llegar a 880px con dos columnas solo para formularios
               opcionales. La columna principal nunca se ensancha más.
-            - Orden fijo, siempre el mismo en todo agente:
-              1. Cabecera de identidad con insignia de estado real.
-              2. Hero/ilustración con el flujo y mini-juego didáctico.
-              3. Tarjeta de estado humano («Ya estás dentro»,
-                 «Conectando…», «Autoriza a tu agente», aviso o
-                 borrador local) con su acción principal.
-              4. Acciones del voluntario, ambas siempre visibles:
-                 «Reportar una situación» y «Ofrecer un recurso»
-                 (doble atributo monitor y proveedor; ninguna se
-                 oculta por rol).
-              5. Conexión y autorización del agente (solo lo que
-                 falte; si ya está dentro, no repetir).
-              6. Ubicación de servicio, con consentimiento explícito.
-              7. Mis avisos (solo si el servidor devolvió avisos).
-              8. Protocolo de dignidad y emergencias (112 / 024).
-              9. Ayuda «Cómo funciona» y cerrar sesión, discretos.
+            - Orden fijo, siempre el mismo en todo agente: el layout
+              exacto tarjeta por tarjeta del contrato cerrado
+              (cabecera, «Conectar mi gente», estado, incidencias,
+              avisos, acciones, ubicación, Telegram, sala solo
+              Administrator, dignidad, ayuda y sesión). Ningún otro
+              orden es válido.
             - Formularios de reporte/recursos, si la persona los pide,
               se abren dentro de su tarjeta de acción (sección 4),
               nunca como secciones nuevas ni antes del estado.
@@ -931,7 +1159,7 @@ public static class OnboardingEndpoints
                   debajo; sin servicios externos de QR.
             - [ ] Registro sin usuario ni contraseña: solo
                   identidad del agente y confirmación de unirse.
-            - [ ] Orden de secciones 1–9 tal cual; ambas acciones
+            - [ ] Orden de tarjetas 0–10 tal cual; ambas acciones
                   («Reportar una situación» y «Ofrecer un recurso»)
                   visibles para todo voluntario.
             - [ ] Una columna en móvil, sin scroll horizontal, contenedor

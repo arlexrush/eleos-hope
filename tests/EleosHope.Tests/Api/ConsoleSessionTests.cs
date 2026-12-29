@@ -53,7 +53,7 @@ public class ConsoleSessionTests
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(
             "https://eleos.example/mcp", "https://eleos.example/");
-        Assert.Equal("1.35", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("1.36", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("Identidad", spec);
         Assert.Contains("amarrada al dueño del agente", spec);
         Assert.Contains("no se puede autenticar", spec);
@@ -81,5 +81,12 @@ public class ConsoleSessionTests
         Assert.Contains("QR de unión", spec);
         Assert.Contains("https://eleos.example/unirse/qr.svg", spec);
         Assert.Contains("https://eleos.example/unirse", spec);
+        // Closed contract (Arlex, 2026-12-29): no manual
+        // registration of another user, identity only from the
+        // agent owner, defined CORS policy.
+        Assert.Contains("prohibido el registro manual ajeno", spec);
+        Assert.Contains("campos de nombre, correo, usuario o contraseña", spec);
+        Assert.Contains("Política CORS definida", spec);
+        Assert.Contains("https://eleos.example/mcp", spec);
     }
 }

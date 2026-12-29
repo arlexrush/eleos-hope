@@ -57,6 +57,12 @@ public sealed class OnboardingPromptTests
         Assert.Contains("sistema de diseño cerrado", prompt);
         Assert.Contains("checklist visual", prompt);
         Assert.Contains("solo te autenticas como tu dueño", prompt);
+        // Closed contract, no margin (Arlex, 2026-12-29): Claude
+        // built an erratic interface; the spec is literal and
+        // anything not in it is asked, never invented.
+        Assert.Contains("literal", prompt);
+        Assert.Contains("sin margen: si algo no está en la especificación", prompt);
+        Assert.Contains("no lo inventes, pregúntame", prompt);
     }
 
     [Fact]
@@ -184,6 +190,35 @@ public sealed class OnboardingPromptTests
         Assert.Contains("No quedó compartida", spec);
         Assert.Contains("Checklist de paridad entre agentes", spec);
         Assert.Contains("criterio de aceptación", spec);
+        // Closed contract (Arlex, 2026-12-29): exact card layout,
+        // literal texts, exact states, closed button map, exact
+        // connections per environment, defined CORS policy, no
+        // manual registration of another user, conformance
+        // checklist, and ask instead of inventing.
+        Assert.Contains("Contrato cerrado: sin margen de desviación", spec);
+        Assert.Contains("en todos los", spec);
+        Assert.Contains("agentes debe aparecer prácticamente el mismo artefacto", spec);
+        Assert.Contains("Si algo no está en la especificación, no se inventa,", spec);
+        Assert.Contains("Layout exacto, tarjeta por tarjeta, en orden fijo", spec);
+        Assert.Contains("«Conectar mi gente»** (siempre, primera tarjeta)", spec);
+        Assert.Contains("«No tienes incidencias activas.»", spec);
+        Assert.Contains("Estados exactos: qué se muestra en cada uno", spec);
+        Assert.Contains("Conexiones exactas por entorno, sin pasos manuales", spec);
+        Assert.Contains("Develop (túnel)", spec);
+        Assert.Contains("https://auth.eleoshope.org", spec);
+        Assert.Contains("https://mcp.eleoshope.org/mcp", spec);
+        Assert.Contains("Política CORS definida", spec);
+        Assert.Contains("No hay CORS con credenciales", spec);
+        Assert.Contains("nunca se abre CORS a cualquier origen", spec);
+        Assert.Contains("prohibido el registro manual ajeno", spec);
+        Assert.Contains("No", spec);
+        Assert.Contains("debe haber registro manual con otro usuario que no sea", spec);
+        Assert.Contains("Mapa completo y cerrado: botón → herramienta o URL", spec);
+        Assert.Contains("«Publicar mi oferta»", spec);
+        Assert.Contains("list_on_duty_locations", spec);
+        Assert.Contains("Checklist de conformidad (verificar punto por punto", spec);
+        Assert.Contains("C-01", spec);
+        Assert.Contains("C-15", spec);
     }
 
     [Fact]
@@ -191,7 +226,7 @@ public sealed class OnboardingPromptTests
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
 
-        Assert.Equal("1.35", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("1.36", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("consola de referencia es la construida por Gemini", spec);
         Assert.Contains("no", spec);
         Assert.Contains("inventar otra", spec);

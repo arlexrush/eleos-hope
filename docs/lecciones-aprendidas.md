@@ -595,3 +595,21 @@ de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.
   leer `get_my_identity`, que ahora expone `providerId` y estado del
   perfil. Especificación v1.35. Sin migración: el índice único
   actor→perfil ya existía.
+- **Contrato cerrado de consola (2026-12-29)**: Claude construyó
+  la interfaz errática, distinta de la de Muse. La especificación
+  v1.36 deja de ser guía y pasa a contrato sin margen: layout
+  exacto tarjeta por tarjeta en orden fijo (0–10, «Conectar mi
+  gente» primera), textos entre «» literales, tabla de estados
+  exactos, mapa completo y cerrado botón → herramienta MCP o URL
+  (botón no enumerado = prohibido), conexiones exactas por entorno
+  (develop túnel con URLs ya resueltas; production
+  auth.eleoshope.org + mcp.eleoshope.org/mcp) sin pasos manuales
+  inventados, política CORS definida (la consola no guarda cookie
+  ni hace peticiones web a Eleos; sin CORS con credenciales ni
+  orígenes que configurar; solo MCP Inspector en Development),
+  prohibición expresa de registro manual con otro usuario que no
+  sea el autenticado en o por el agente y de formularios de
+  contraseña, identidad solo del dueño del agente, checklist de
+  conformidad C-01…C-15 verificable punto por punto y regla: si
+  algo no está en la especificación, no se inventa, se pregunta.
+  Prompt de unión con la misma regla, bajo el límite de 1500.
