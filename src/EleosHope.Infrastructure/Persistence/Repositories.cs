@@ -99,8 +99,7 @@ public sealed class CommitmentRepository(EleosHopeDbContext db) : ICommitmentRep
         Guid providerId, CancellationToken cancellationToken = default) =>
         await db.Commitments
             .Include(c => c.Legs)
-            .Where(c => c.ProviderId == providerId && c.Status is CommitmentStatus.Accepted
-                    or CommitmentStatus.DepartureConfirmed)
+            .Where(c => c.ProviderId == providerId && (c.Status == CommitmentStatus.Accepted || c.Status == CommitmentStatus.DepartureConfirmed))
             .OrderBy(c => c.ExpiresAt)
             .ToListAsync(cancellationToken);
 
