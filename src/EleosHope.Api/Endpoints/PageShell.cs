@@ -38,18 +38,18 @@ public static class PageShell
           font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
           font-size:17px;line-height:1.55}
         header{background:#0f3542;color:#fff;padding:1rem}
-        .brand{max-width:64rem;margin:0 auto;display:flex;align-items:center;gap:.7rem}
+        .brand{max-width:64rem;margin:0 auto;display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
         .mark{flex:0 0 auto;width:2.6rem;height:2.6rem;border-radius:.8rem;
           background:#1f6f5c;display:flex;align-items:center;justify-content:center;
           font-size:1.4rem}
         .brand h1{font-size:1.3rem;margin:0;line-height:1.2}
         .brand p{margin:0;color:#cfe0d8;font-size:.92rem}
         .brand .who{flex:1;min-width:0}
-        nav.session{flex:0 0 auto;display:flex;gap:.5rem;align-items:center}
+        nav.session{flex:1 1 100%;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;justify-content:flex-end}
         nav.session a,nav.session button{width:auto;min-height:44px;
           padding:.5rem .9rem;font-size:.98rem;border-radius:.7rem}
         nav.session form{margin:0}
-        nav.session .session-user{color:#fff;font-size:.92rem;line-height:1.25;text-align:right;max-width:16rem;overflow-wrap:anywhere}
+        nav.session .session-user{color:#fff;font-size:.92rem;line-height:1.25;text-align:left;max-width:16rem;overflow-wrap:anywhere;margin-right:auto}
         nav.session .session-user strong{display:block}
         nav.session .ghost{background:transparent;color:#fff;
           border:1px solid #cfe0d8}
@@ -246,6 +246,11 @@ public static class PageShell
             (string.IsNullOrWhiteSpace(session.Email) ? "Sesión activa" :
                 System.Net.WebUtility.HtmlEncode(session.Email)) +
             "</span>" +
+            "<form method=\"post\" action=\"/account/logout\">" +
+            "<input type=\"hidden\" name=\"__RequestVerificationToken\" value=\"" +
+            System.Net.WebUtility.HtmlEncode(session.AntiforgeryToken ?? "") + "\" />" +
+            "<input type=\"hidden\" name=\"returnUrl\" value=\"/account/login\" />" +
+            "<button type=\"submit\" class=\"ghost\">Cambiar de cuenta</button></form>" +
             "<form method=\"post\" action=\"/account/logout\">" +
             "<input type=\"hidden\" name=\"__RequestVerificationToken\" value=\"" +
             System.Net.WebUtility.HtmlEncode(session.AntiforgeryToken ?? "") + "\" />" +

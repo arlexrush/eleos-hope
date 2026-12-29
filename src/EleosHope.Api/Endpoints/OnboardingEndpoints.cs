@@ -53,7 +53,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "1.28";
+    public const string ConsoleSpecVersion = "1.29";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -856,7 +856,10 @@ public static class OnboardingEndpoints
             - [ ] Usuario autenticado visible siempre en la cabecera:
                   nombre y correo de la cuenta Eleos leídos de
                   `get_my_identity`, o «Sin sesión» cuando no hay
-                  sesión.
+                  sesión; con sesión, botones visibles en móvil
+                  «Cambiar de cuenta» y «Cerrar sesión» en la
+                  cabecera, nunca fuera de pantalla ni escondidos
+                  en otra tarjeta.
             - [ ] Orden de secciones 1–9 tal cual; ambas acciones
                   («Reportar una situación» y «Ofrecer un recurso»)
                   visibles para todo voluntario.
@@ -915,6 +918,7 @@ public static class OnboardingEndpoints
             | Registrarme como voluntario/a | GET/POST {{baseUrl}}/account/join |
             | Iniciar sesión | GET/POST {{baseUrl}}/account/login |
             | Cerrar sesión | POST {{baseUrl}}/account/logout |
+            | Cambiar de cuenta | POST {{baseUrl}}/account/logout con returnUrl=/account/login |
             | Ayuda / cómo funciona | GET {{baseUrl}}/unirse |
 
             Contrato interno del agente (nunca botones ni enlaces

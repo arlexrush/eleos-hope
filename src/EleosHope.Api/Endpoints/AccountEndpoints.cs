@@ -57,8 +57,11 @@ public static class AccountEndpoints
             {
                 if (!await antiforgery.IsRequestValidAsync(context))
                     return Results.BadRequest(new { error = "antiforgery", message = "Invalid antiforgery token." });
+                var form = await context.Request.ReadFormAsync();
                 await signIn.SignOutAsync();
-                return Results.Redirect("/");
+                // «Cambiar de cuenta» lands on the login form so the
+                // person can enter with the other account at once.
+                return Results.Redirect(ReturnUrlPolicy.Sanitize(form["returnUrl"].ToString()));
             }
             await signIn.SignOutAsync();
             return Results.Ok(new { signedOut = true });

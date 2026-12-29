@@ -173,7 +173,7 @@ public sealed class OnboardingPromptTests
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
 
-        Assert.Equal("1.28", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("1.29", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("consola de referencia es la construida por Gemini", spec);
         Assert.Contains("no", spec);
         Assert.Contains("inventar otra", spec);
@@ -373,7 +373,11 @@ public sealed class OnboardingPromptTests
         // Authenticated user always visible in the header (Arlex, 2026-12-29).
         Assert.Contains("Arlex", header);
         Assert.Contains("arlex@example.org", header);
-        Assert.DoesNotContain("/account/login", html);
+        // Change account + logout visible in the header (Arlex, 2026-12-29).
+        Assert.Contains("Cambiar de cuenta", header);
+        Assert.Contains("returnUrl", header);
+        Assert.Contains("/account/login", header);
+        Assert.DoesNotContain("href=\"/account/login\"", html);
         Assert.DoesNotContain("Registrarme", html);
     }
 

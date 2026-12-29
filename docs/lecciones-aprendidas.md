@@ -463,3 +463,14 @@ de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.
   autorización de voluntario existente. Especificación v1.28: la
   cabecera lee la identidad de esta herramienta al conectar y en
   cada actualización, nunca la adivina ni la guarda de otra sesión.
+
+- **Cerrar sesión invisible en móvil (2026-12-29)**: Arlex no
+  encontraba el botón en el teléfono. La cabecera era flex sin
+  envolver: marca + usuario + botón desbordaban y «Cerrar sesión»
+  quedaba fuera de pantalla. Ahora la cabecera envuelve, la sesión
+  ocupa su propia fila y hay «Cambiar de cuenta» (cierra y aterriza
+  en el login) junto a «Cerrar sesión». Ojo: la sesión web (cookie
+  del navegador) y la autorización del agente (OAuth) son sesiones
+  distintas; la página puede decir «Sin sesión» en un navegador sin
+  cookie aunque el agente esté autorizado con otra cuenta.
+  Especificación v1.29: botones visibles en móvil en la cabecera.
