@@ -414,3 +414,15 @@ de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.
   puede leer ese bucket dentro de la red interna. Subida idempotente
   con `subir-videos-flujo.ps1` desde `assets/flow-videos/`; ningún
   agente regenera los vídeos.
+
+- **Flujo de vídeos automático, no manual (2026-12-29)**: Arlex
+  corrigió que obligar a tocar cada fase para ver su vídeo es un
+  defecto. El vídeo empieza solo al cargar y su evento `ended`
+  avanza la fase (nodo, progreso, caption y `aria-current`
+  sincronizados), parando en la 5 con «Repetir el flujo»; por eso el
+  reproductor no lleva `loop` (nunca dispararía `ended`) ni atributo
+  `autoplay` (lo arranca el script, y con `prefers-reduced-motion`
+  no hay autoplay ni avance automático). Nodos y
+  Atrás/Empezar-Siguiente quedan para saltos manuales y tocar el
+  vídeo pausa/reanuda. Misma norma en la especificación de consola
+  v1.23.

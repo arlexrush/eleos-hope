@@ -53,7 +53,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "1.22";
+    public const string ConsoleSpecVersion = "1.23";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -779,21 +779,28 @@ public static class OnboardingEndpoints
             - Carga honesta: el indicador gira solo mientras espera
               respuesta real; nunca simula progreso, porcentaje ni
               conexión. Sin respuesta, para y muestra el estado real.
-            - **Flujo guiado en 5 clics** (Arlex, 2026-12-29; sustituye
-              a la escena 3D arrastrable, que no funcionaba): camino
-              completo visible con las 5 fases —escanea el QR → elige
-              tu agente → tu agente construye la consola → te
-              registras (monitor y proveedor, sin esperas) → cuidas:
-              reportas, Eleos coordina, el recurso sale y llega con
-              confirmaciones—. Cada clic en Empezar/Siguiente avanza
-              una fase y Atrás retrocede; la fase actual va destacada,
-              las recorridas marcadas, con línea de progreso, puntos
-              (5) y texto mínimo por paso; el último clic lleva a
-              elegir agente. Sin arrastre y sin 3D: gráfico 2D en
-              línea, accesible (`aria-current` en la fase actual),
-              móvil primero; con `prefers-reduced-motion` o sin
-              JavaScript el camino completo sigue visible y los
-              botones de agente funcionan siempre.
+            - **Flujo guiado automático en 5 fases** (Arlex,
+              2026-12-29; sustituye a la escena 3D arrastrable, que
+              no funcionaba, y su avance es automático, no manual):
+              camino completo visible con las 5 fases —escanea el
+              QR → elige tu agente → tu agente construye la consola
+              → te registras (monitor y proveedor, sin esperas) →
+              cuidas: reportas, Eleos coordina, el recurso sale y
+              llega con confirmaciones—. El vídeo de la fase
+              empieza solo al cargar y, al terminar, avanza solo a
+              la siguiente fase, con nodo, línea de progreso,
+              puntos (5), texto mínimo por paso y `aria-current`
+              sincronizados; se para en la fase 5 y ofrece repetir
+              el flujo. Los clics en nodos y Atrás/Empezar-Siguiente
+              quedan solo para saltar manualmente, y tocar el
+              vídeo lo pausa o lo reanuda; el último clic lleva a
+              elegir agente. La fase actual va destacada y las
+              recorridas marcadas. Sin arrastre y sin 3D: gráfico
+              2D en línea, accesible, móvil primero; con
+              `prefers-reduced-motion` no hay autoplay ni avance
+              automático (navegación manual con controles y
+              nodos), y sin JavaScript el camino completo sigue
+              visible y los botones de agente funcionan siempre.
             - **Vídeo por fase encima del flujo** (Arlex,
               2026-12-29): encima del camino de 5 nodos va el vídeo
               de la fase actual —1 escanea el QR con el móvil, 2
@@ -801,8 +808,9 @@ public static class OnboardingEndpoints
               elegido escribe código y construye la consola, 4 se
               registra en el ordenador, 5 atiende a la persona en
               situación de calle hablando con su agente por el
-              móvil— y cambia al avanzar, retroceder o tocar un
-              nodo. Los vídeos se sirven desde el almacenamiento de
+              móvil— y cambia solo al terminar cada vídeo, o al
+              saltar manualmente con nodos o Atrás/Empezar-Siguiente.
+              Los vídeos se sirven desde el almacenamiento de
               Eleos (SeaweedFS local, bucket `eleos-media`) en
               `{{baseUrl}}/unirse/videos/fase-1.mp4` …
               `fase-5.mp4` (póster `fase-N.jpg`): **nunca los
@@ -840,13 +848,17 @@ public static class OnboardingEndpoints
             - [ ] Iconos SVG de línea en círculos suaves; cero emojis.
             - [ ] Estado humano exacto según servidor; sin simular
                   conexión, registro, reporte ni avisos.
-            - [ ] Flujo guiado en 5 clics, sin arrastre ni 3D, fase
-                  actual destacada y recorridas marcadas;
-                  `prefers-reduced-motion` respetado.
+            - [ ] Flujo guiado automático en 5 fases, sin arrastre
+                  ni 3D, fase actual destacada y recorridas marcadas;
+                  avanza solo al terminar cada vídeo, para en la 5
+                  con opción de repetir y permite saltos manuales;
+                  `prefers-reduced-motion` sin autoplay ni avance
+                  automático.
             - [ ] Vídeo de la fase encima del flujo, servido desde
-                  Eleos (`/unirse/videos/fase-N.mp4`), cambia con la
-                  fase, autoplay silenciado con controles y póster;
-                  sin vídeo el flujo sigue funcionando.
+                  Eleos (`/unirse/videos/fase-N.mp4`), empieza solo
+                  al cargar, autoplay silenciado con controles y
+                  póster, tocarlo pausa/reanuda; sin vídeo el flujo
+                  sigue funcionando.
             - [ ] Microcopy exacto en español; cero JSON, cero
                   endpoints, cero texto técnico en la interfaz.
             - [ ] Contraste AA en los pares aprobados y objetivos
@@ -1009,15 +1021,20 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>
-    /// Five-click flow guide on /unirse (Arlex, 2026-12-29): replaces
-    /// the draggable 3D scene, which did not work. The whole path is
-    /// server-rendered and visible without JavaScript; the script only
-    /// moves the done/current state as Empezar/Siguiente/Atrás are
-    /// tapped. No drag, no 3D.
+    /// Automatic five-phase flow guide on /unirse (Arlex,
+    /// 2026-12-29): replaces the draggable 3D scene, which did not
+    /// work, and its advance is automatic, not manual. The whole
+    /// path is server-rendered and visible without JavaScript; the
+    /// script plays each phase video and, when it ends, moves
+    /// done/current state to the next phase, stopping at phase 5
+    /// with a repeat option. Node and Empezar/Siguiente/Atrás taps
+    /// only jump manually; tapping the video pauses/resumes;
+    /// prefers-reduced-motion means no autoplay and no automatic
+    /// advance. No drag, no 3D, no loop.
     /// </summary>
     public static string BuildFlowGuide() => """
         <figure class="flow-video">
-          <video id="flowVideo" controls muted autoplay loop playsinline
+          <video id="flowVideo" controls muted playsinline
                  preload="metadata" poster="/unirse/videos/fase-1.jpg"
                  aria-label="Vídeo de la fase actual del flujo de Eleos Hope">
             <source id="flowVideoSource" src="/unirse/videos/fase-1.mp4"
@@ -1025,6 +1042,8 @@ public static class OnboardingEndpoints
           </video>
           <figcaption id="flowVideoFallback" hidden>El vídeo de esta fase
           no cargó; el flujo de abajo sigue funcionando.</figcaption>
+          <button type="button" class="ghost" id="flowRepeat" hidden>
+            Repetir el flujo</button>
         </figure>
         <div class="flow-wrap">
         <ol class="flow-path" id="flowPath"
@@ -1225,10 +1244,38 @@ public static class OnboardingEndpoints
               var video = document.getElementById('flowVideo');
               var videoSource = document.getElementById('flowVideoSource');
               var videoFallback = document.getElementById('flowVideoFallback');
+              var repeat = document.getElementById('flowRepeat');
+              var reducedMotion = window.matchMedia
+                && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+              function playVideo() {
+                if (!video || reducedMotion) return;
+                var play = video.play();
+                if (play) play.catch(function () { /* controls remain */ });
+              }
               if (video) {
                 video.addEventListener('error', function () {
                   videoFallback.hidden = false;
                 }, true);
+                // Automatic flow (Arlex, 2026-12-29): when a phase
+                // video ends, advance on its own; stop at phase 5
+                // and offer to repeat. Reduced motion: no autoplay
+                // and no automatic advance, manual navigation only.
+                video.addEventListener('ended', function () {
+                  if (reducedMotion) return;
+                  if (i < steps.length - 1) { i++; show(); }
+                  else if (repeat) { repeat.hidden = false; }
+                });
+                // Tapping the video pauses/resumes it.
+                video.addEventListener('click', function (e) {
+                  e.preventDefault();
+                  if (video.paused) {
+                    var play = video.play();
+                    if (play) play.catch(function () { /* controls remain */ });
+                  } else { video.pause(); }
+                });
+              }
+              if (repeat) {
+                repeat.onclick = function () { i = 0; show(); };
               }
               steps.forEach(function () { dots.appendChild(document.createElement('i')); });
               function show() {
@@ -1244,14 +1291,17 @@ public static class OnboardingEndpoints
                   else ph.removeAttribute('aria-current');
                 });
                 fill.style.width = (i / (steps.length - 1) * 100) + '%';
+                if (repeat) repeat.hidden = true;
                 if (video && video.dataset.phase != i) {
                   video.dataset.phase = i;
                   videoFallback.hidden = true;
                   video.poster = '/unirse/videos/fase-' + (i + 1) + '.jpg';
                   videoSource.src = '/unirse/videos/fase-' + (i + 1) + '.mp4';
                   video.load();
-                  var play = video.play();
-                  if (play) play.catch(function () { /* controls remain */ });
+                  playVideo();
+                } else if (video && video.ended && i === 0) {
+                  video.currentTime = 0;
+                  playVideo();
                 }
                 back.disabled = i === 0;
                 next.textContent = i === 0 ? 'Empezar'
