@@ -115,7 +115,7 @@ public sealed class PresenceTests
         var providers = new FakeProviderRepository();
         providers.Store[provider.Id] = provider;
         var handler = new PublishCapacityHandler(
-            providers, new FakeUnitOfWork(), new FakeEventPublisher(), new FakeClock(Now),
+            providers, new FakeActorRepository(), new FakeUnitOfWork(), new FakeEventPublisher(), new FakeClock(Now),
             new FakeCurrentActor(actor.Id, ActorRole.Volunteer, Scopes.CapacityPublish));
 
         var result = await handler.HandleAsync(new PublishCapacityCommand(

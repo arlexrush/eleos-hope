@@ -582,3 +582,34 @@ de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.
   la spec, frases completas en el prompt recortando texto no
   asertado (1490/1500 caracteres) y QR movido dentro de la
   sección conector de `/unirse`, sin duplicarlo en la página.
+- **Publicar sin providerId (2026-12-29, fallo real)**: el hijo de
+  Arlex, vía Claude, no pudo publicar 5 raciones: `publish_capacity`
+  exigía un `providerId` que ninguna herramienta exponía, probar el
+  de su padre respondía «proveedor no encontrado» y el agente no lo
+  inventó. Causa raíz: el perfil se creaba en el registro pero su id
+  no era obtenible y la herramienta lo exigía. Corrección: el perfil
+  se deriva del actor autenticado en `publish_capacity` y
+  `publish_transport` (providerId opcional e ignorado para
+  voluntarios; solo Eleos_Coordinador/Administrator puede nombrar
+  otro proveedor), cuentas sin perfil se reparan al publicar o al
+  leer `get_my_identity`, que ahora expone `providerId` y estado del
+  perfil. Especificación v1.35. Sin migración: el índice único
+  actor→perfil ya existía.
+- **Contrato cerrado de consola (2026-12-29)**: Claude construyó
+  la interfaz errática, distinta de la de Muse. La especificación
+  v1.36 deja de ser guía y pasa a contrato sin margen: layout
+  exacto tarjeta por tarjeta en orden fijo (0–10, «Conectar mi
+  gente» primera), textos entre «» literales, tabla de estados
+  exactos, mapa completo y cerrado botón → herramienta MCP o URL
+  (botón no enumerado = prohibido), conexiones exactas por entorno
+  (develop túnel con URLs ya resueltas; production
+  auth.eleoshope.org + mcp.eleoshope.org/mcp) sin pasos manuales
+  inventados, política CORS definida (la consola no guarda cookie
+  ni hace peticiones web a Eleos; sin CORS con credenciales ni
+  orígenes que configurar; solo MCP Inspector en Development),
+  prohibición expresa de registro manual con otro usuario que no
+  sea el autenticado en o por el agente y de formularios de
+  contraseña, identidad solo del dueño del agente, checklist de
+  conformidad C-01…C-15 verificable punto por punto y regla: si
+  algo no está en la especificación, no se inventa, se pregunta.
+  Prompt de unión con la misma regla, bajo el límite de 1500.

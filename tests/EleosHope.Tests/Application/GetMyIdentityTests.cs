@@ -15,7 +15,8 @@ public class GetMyIdentityTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 29, 15, 30, 0, TimeSpan.Zero);
 
-    private static (GetMyIdentityHandler Handler, Actor Actor) Build(
+    private static (GetMyIdentityHandler Handler, Actor Actor,
+        FakeProviderRepository Providers, FakeUnitOfWork UnitOfWork) Build(
         ActorRole role = ActorRole.Volunteer,
         params string[] scopes)
     {
@@ -23,18 +24,21 @@ public class GetMyIdentityTests
             Guid.NewGuid().ToString(), "Arlex Guzman", role).Value;
         var actors = new FakeActorRepository();
         actors.Store[actor.Id] = actor;
+        var providers = new FakeProviderRepository();
+        var unitOfWork = new FakeUnitOfWork();
         var emails = new FakeAccountEmailLookup();
         emails.Store[actor.SubjectId] = "arlexrush@gmail.com";
         var current = new FakeCurrentActor(actor.Id, role,
             scopes.Length > 0 ? scopes : [Scopes.CommitmentsRespond]);
         return (new GetMyIdentityHandler(
-            actors, emails, new FakeClock(Now), current), actor);
+            actors, providers, unitOfWork, emails, new FakeClock(Now), current),
+            actor, providers, unitOfWork);
     }
 
     [Fact]
     public async Task Volunteer_GetsNameEmailAttributesAndServerTime()
     {
-        var (handler, actor) = Build();
+        var (handler, actor, providers, unitOfWork) = Build();
 
         var result = await handler.HandleAsync();
 
@@ -48,24 +52,41 @@ public class GetMyIdentityTests
         Assert.False(result.Value.IsAdministrator);
         Assert.False(result.Value.IsEleosCoordinador);
         Assert.Equal(Now, result.Value.ServerTimeUtc);
+        // No profile seeded: identity read repairs it and exposes it,
+        // so the agent never has to guess a providerId to publish.
+        Assert.NotNull(result.Value.ProviderId);
+        Assert.Equal("creado ahora", result.Value.ProviderProfileStatus);
+        var profile = Assert.Single(providers.Store.Values);
+        Assert.Equal(actor.Id, profile.ActorId);
+        Assert.Equal(profile.Id, result.Value.ProviderId);
+        Assert.Equal(1, unitOfWork.Saves);
+
+        var again = await handler.HandleAsync();
+        Assert.True(again.IsSuccess);
+        Assert.Equal(profile.Id, again.Value.ProviderId);
+        Assert.Equal("listo", again.Value.ProviderProfileStatus);
+        Assert.Single(providers.Store.Values);
     }
 
     [Fact]
     public async Task Administrator_IsNamedAsSuch()
     {
-        var (handler, _) = Build(ActorRole.Administrator);
+        var (handler, _, providers, _) = Build(ActorRole.Administrator);
 
         var result = await handler.HandleAsync();
 
         Assert.True(result.IsSuccess);
         Assert.Equal(["administrador"], result.Value.Attributes);
         Assert.True(result.Value.IsAdministrator);
+        Assert.Null(result.Value.ProviderId);
+        Assert.Equal("no aplica", result.Value.ProviderProfileStatus);
+        Assert.Empty(providers.Store);
     }
 
     [Fact]
     public async Task WithoutVolunteerScope_IsForbidden()
     {
-        var (handler, _) = Build(ActorRole.Volunteer, Scopes.CasesReport);
+        var (handler, _, _, _) = Build(ActorRole.Volunteer, Scopes.CasesReport);
 
         var result = await handler.HandleAsync();
 
@@ -77,7 +98,8 @@ public class GetMyIdentityTests
     {
         var actors = new FakeActorRepository();
         var handler = new GetMyIdentityHandler(
-            actors, new FakeAccountEmailLookup(), new FakeClock(Now),
+            actors, new FakeProviderRepository(), new FakeUnitOfWork(),
+            new FakeAccountEmailLookup(), new FakeClock(Now),
             new FakeCurrentActor(Guid.NewGuid(), ActorRole.Volunteer,
                 Scopes.CommitmentsRespond));
 

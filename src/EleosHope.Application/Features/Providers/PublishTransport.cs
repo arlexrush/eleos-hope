@@ -9,7 +9,9 @@ using EleosHope.Domain.SharedKernel.ValueObjects;
 namespace EleosHope.Application.Features.Providers;
 
 public sealed record PublishTransportCommand(
-    Guid ProviderId,
+    // Optional and ignored for volunteers: derived from the
+    // authenticated actor (ProviderProfile).
+    Guid? ProviderId,
     TransportMode Mode,
     int PassengerCapacity,
     int CargoCapacityKg,
@@ -20,10 +22,11 @@ public sealed record PublishTransportCommand(
     DateTimeOffset AvailableFrom,
     DateTimeOffset AvailableUntil);
 
-public sealed record PublishTransportResponse(Guid OfferId);
+public sealed record PublishTransportResponse(Guid ProviderId, Guid OfferId);
 
 public sealed class PublishTransportHandler(
     IProviderRepository providers,
+    IActorRepository actors,
     IUnitOfWork unitOfWork,
     ICurrentActor current)
 {
@@ -43,12 +46,11 @@ public sealed class PublishTransportHandler(
             return Result.Failure<PublishTransportResponse>(
                 ApplicationErrors.Validation("Transport must carry passengers, cargo, or both."));
 
-        var provider = await providers.GetByIdAsync(command.ProviderId, cancellationToken);
-        if (provider is null)
-            return Result.Failure<PublishTransportResponse>(ApplicationErrors.NotFound("Provider"));
-        if (provider.ActorId != current.ActorId && !Authorization.IsEleosCoordinadorOrAdmin(current))
-            return Result.Failure<PublishTransportResponse>(
-                ApplicationErrors.Forbidden("Transport can only be published for your own provider."));
+        var resolved = await ProviderProfile.ResolveForPublishAsync(
+            providers, actors, current, command.ProviderId, cancellationToken);
+        if (resolved.IsFailure)
+            return Result.Failure<PublishTransportResponse>(resolved.Error);
+        var provider = resolved.Value.Provider;
 
         var center = GeoPoint.Create(command.CenterLatitude, command.CenterLongitude);
         if (center.IsFailure)
@@ -67,6 +69,6 @@ public sealed class PublishTransportHandler(
             command.WheelchairAccessible, area.Value, new Schedule(window.Value));
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        return Result.Success(new PublishTransportResponse(offer.Id));
+        return Result.Success(new PublishTransportResponse(provider.Id, offer.Id));
     }
 }
