@@ -52,7 +52,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "1.19";
+    public const string ConsoleSpecVersion = "1.20";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -381,6 +381,18 @@ public static class OnboardingEndpoints
             visible para la persona y verifícalo igual.
 
             ### Actualización silenciosa del estado (norma)
+            - **Cada tarjeta es un componente independiente.**
+              Cada tarjeta de la consola (incidencia, aviso,
+              recurso expuesto, oferta, ubicación, estado de
+              conexión) es un componente con su propio estado y
+              su propio ciclo de actualización: se actualiza
+              cuando le toca —al abrirse, al tocarla, cuando
+              Eleos avisa de un cambio suyo o en su revisión
+              periódica— sin esperar ni obligar a las demás
+              tarjetas, y sin repintar la consola entera. Una
+              tarjeta que falla o tarda no bloquea ni vacía a
+              las otras: conserva lo último conocido y lo dice
+              en su propia tarjeta.
             - **El cambio de estado nunca reinicia la página ni
               mueve la interfaz.** Solo cambian los elementos cuyo
               estado cambió; el resto de la consola no se repinta,
