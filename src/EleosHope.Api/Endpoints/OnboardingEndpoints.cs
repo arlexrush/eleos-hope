@@ -40,7 +40,8 @@ public static class OnboardingEndpoints
         app.MapGet("/unirse/consola", ConsoleSpec);
         app.MapGet("/unirse/videos/{file}", FlowVideoAsync);
         app.MapGet("/account/join", JoinForm);
-        app.MapPost("/account/join", JoinAsync);
+        app.MapPost("/account/join", JoinAsync)
+            .RequireRateLimiting(ConsoleSession.RateLimitPolicy);
 
         var coordination = new Microsoft.AspNetCore.Authorization.AuthorizeAttribute
         {
@@ -53,7 +54,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "1.29";
+    public const string ConsoleSpecVersion = "1.30";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -149,11 +150,14 @@ public static class OnboardingEndpoints
             - **No derives a la persona a webs externas para operar**
               (registrarse, reportar, publicar recursos,
               georreferenciarse): todo eso ocurre dentro de la consola
-              embebida, hablando con Eleos por MCP. La única salida
-              permitida es la página segura de Eleos para login y
-              consentimiento OAuth, porque la contraseña nunca pasa por
-              el chat ni por la consola; al terminar, la persona vuelve
-              a la consola.
+              embebida, hablando con Eleos por MCP. **Sesión dentro
+              de la consola** (Arlex, 2026-12-29): usuario
+              autenticado, login, cerrar sesión y registrarse se
+              resuelven dentro de la consola, sin saltar a ninguna
+              página externa. La contraseña la escribe la persona en
+              el formulario de la consola y viaja por HTTPS directa a
+              Eleos: nunca se guarda en el cliente, nunca pasa por el
+              chat ni la ve el agente.
 
             ## Modelo de experiencia (norma, Arlex 2026-12-17)
             **El MCP es para los agentes, no para los humanos.** La
@@ -333,7 +337,7 @@ public static class OnboardingEndpoints
                agente.
             2. El agente monta el artefacto de conexión: conecta el
                servidor MCP y da de alta, autentica y loguea al usuario
-               (registro/login en la página segura de Eleos).
+               (registro/login dentro de la consola).
             3. **Una vez logueado, no debería loguearse otra vez
                nunca.** La conexión es persistente: token de acceso
                corto con refresh token rotativo de larga duración y
@@ -353,8 +357,12 @@ public static class OnboardingEndpoints
             - Servidor MCP (Streamable HTTP): {{resource}}
             - Autorización OAuth 2.1: {{baseUrl}} (registro dinámico de
               cliente RFC 7591, PKCE, consentimiento explícito).
-            - La contraseña nunca pasa por el chat ni por la consola: el
-              registro y el login ocurren en la página segura de Eleos.
+            - Sesión dentro de la consola: login, registro y cerrar
+              sesión sin salir de ella; la contraseña se escribe en
+              su formulario y va por HTTPS directa a Eleos, sin
+              guardarse en el cliente ni pasar por el chat o el
+              agente. Validaciones mínimas en el formulario y errores
+              humanos del servidor, sin revelar si la cuenta existe.
             - Al registrarse, la persona queda activa al instante como
               voluntaria con **los dos atributos por defecto: monitor y
               proveedor** (Arlex, 2026-12-19). No hay elección
@@ -397,9 +405,13 @@ public static class OnboardingEndpoints
               recurso», siempre ambas (doble atributo). El flujo normal
               es conversacional; los formularios de reporte y recursos
               solo se abren dentro de su tarjeta si la persona los pide.
-            - **Registro / inicio de sesión**: página segura de Eleos;
-              al registrarse queda activa al instante, sin selector de
-              rol. Si ya está dentro, no se repite el login.
+            - **Registro / inicio de sesión / cerrar sesión**: dentro
+              de la consola, según el caso —sin sesión: «Iniciar
+              sesión» y «Registrarme»; con sesión: usuario
+              autenticado visible y «Cerrar sesión»— sin saltar a
+              página externa. Al registrarse queda activa al
+              instante, sin selector de rol. Si ya está dentro, no
+              se repite el login.
             - **Ubicación**: solo con consentimiento explícito y de
               servicio; interruptor «Estoy de servicio» con pausa en un
               toque. Posición exacta solo para Eleos_Coordinador; la
@@ -721,9 +733,13 @@ public static class OnboardingEndpoints
               pantalla, sin selector de rol (ambos atributos por
               defecto), botón único «Unirme y cuidar»; al terminar,
               insignia «Ya eres parte» y a cuidar, sin esperas.
-            - **Autenticación**: icono de llave; la consola enlaza a la
-              página segura de Eleos y muestra el estado real de la
-              conexión; la contraseña nunca se pide en la consola.
+            - **Autenticación**: icono de llave; formulario dentro de
+              la consola (correo y contraseña, validación mínima:
+              correo válido y contraseña presente; registro: nombre
+              y contraseña de al menos 10 caracteres), estado real
+              de la conexión y errores humanos sin revelar si la
+              cuenta existe. La contraseña no se guarda en el
+              cliente ni pasa por el chat o el agente.
             - **Reporte**: icono de aviso, zona amplia (nunca portal
               exacto en vista pública), necesidades como fichas
               seleccionables con icono, urgencia en 3 niveles con
@@ -915,10 +931,11 @@ public static class OnboardingEndpoints
             | Acción humana | Endpoint o URL |
             |---|---|
             | Autoriza a tu agente | GET {{baseUrl}}/connect/authorize (página segura; consentimiento POST a la misma URL) |
-            | Registrarme como voluntario/a | GET/POST {{baseUrl}}/account/join |
-            | Iniciar sesión | GET/POST {{baseUrl}}/account/login |
-            | Cerrar sesión | POST {{baseUrl}}/account/logout |
-            | Cambiar de cuenta | POST {{baseUrl}}/account/logout con returnUrl=/account/login |
+            | Ver quién está autenticado | GET {{baseUrl}}/api/session (identidad + token antiforgery; también MCP `get_my_identity`) |
+            | Registrarme como voluntario/a | POST {{baseUrl}}/account/join JSON + cabecera RequestVerificationToken, dentro de la consola |
+            | Iniciar sesión | POST {{baseUrl}}/account/login JSON + cabecera RequestVerificationToken, dentro de la consola |
+            | Cerrar sesión | POST {{baseUrl}}/account/logout + cabecera RequestVerificationToken (invalida cookie y tokens) |
+            | Cambiar de cuenta | Cerrar sesión y luego iniciar sesión, todo dentro de la consola |
             | Ayuda / cómo funciona | GET {{baseUrl}}/unirse |
 
             Contrato interno del agente (nunca botones ni enlaces
@@ -1407,15 +1424,20 @@ public static class OnboardingEndpoints
         }
         else
         {
+            // In-console JSON registration sets the session cookie:
+            // antiforgery token from GET /api/session required.
+            if (!await antiforgery.IsRequestValidAsync(context))
+                return Results.BadRequest(new { error = "antiforgery", message = "Vuelve a intentarlo desde la consola." });
             var body = await context.Request.ReadFromJsonAsync<JoinRequest>(cancellationToken);
             if (body is null)
-                return Results.BadRequest();
+                return Results.BadRequest(new { error = "app.validation", message = ConsoleSession.RegistrationFailedMessage });
             request = body;
         }
 
-        if (string.IsNullOrWhiteSpace(request.Email)
-            || string.IsNullOrWhiteSpace(request.DisplayName))
-            return Results.BadRequest(new { error = "app.validation", message = "Email and display name are required." });
+        var validation = ConsoleSession.ValidateRegistration(
+            request.DisplayName, request.Email, request.Password);
+        if (validation is not null)
+            return Results.BadRequest(new { error = "app.validation", message = validation });
 
         var now = clock.UtcNow;
         var user = new ApplicationUser
@@ -1443,10 +1465,12 @@ public static class OnboardingEndpoints
             if (!created.Succeeded)
             {
                 await transaction.RollbackAsync(cancellationToken);
+                // Generic: a duplicate email must not reveal that the
+                // account already exists.
                 return Results.BadRequest(new
                 {
                     error = "identity.create",
-                    message = string.Join("; ", created.Errors.Select(e => e.Description))
+                    message = ConsoleSession.RegistrationFailedMessage
                 });
             }
 
@@ -1493,9 +1517,9 @@ public static class OnboardingEndpoints
             await authDb.Database.UseTransactionAsync(null, cancellationToken);
             await domainDb.Database.UseTransactionAsync(null, cancellationToken);
 
+            await signIn.SignInAsync(user, isPersistent: true);
             if (isForm)
             {
-                await signIn.SignInAsync(user, isPersistent: true);
                 // Land on the volunteer main page, or continue the
                 // OAuth flow the agent started when there is one.
                 return Results.Redirect(ReturnUrlPolicy.Sanitize(returnUrl));
@@ -1517,7 +1541,7 @@ public static class OnboardingEndpoints
             return Results.BadRequest(new
             {
                 error = "identity.create",
-                message = "The account could not be created (email may already be registered)."
+                message = ConsoleSession.RegistrationFailedMessage
             });
         }
     }
