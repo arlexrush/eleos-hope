@@ -50,12 +50,15 @@ public static class AccountEndpoints
             .RequireRateLimiting(ConsoleSession.RateLimitPolicy);
         app.MapGet("/account/login", LoginForm);
         app.MapPost("/account/login", LoginAsync)
-            .RequireRateLimiting(ConsoleSession.RateLimitPolicy);
-        app.MapPost("/account/logout", LogoutAsync);
+            .RequireRateLimiting(ConsoleSession.RateLimitPolicy)
+            .RequireCors(ConsoleSession.CorsPolicy);
+        app.MapPost("/account/logout", LogoutAsync)
+            .RequireCors(ConsoleSession.CorsPolicy);
         // In-console session (Arlex, 2026-12-29): identity + antiforgery
         // token for the console header and its login/register/logout
         // forms, without jumping to an external page.
-        app.MapGet("/api/session", SessionAsync);
+        app.MapGet("/api/session", SessionAsync)
+            .RequireCors(ConsoleSession.CorsPolicy);
     }
 
     private static async Task<IResult> SessionAsync(

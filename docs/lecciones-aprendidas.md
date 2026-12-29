@@ -496,3 +496,12 @@ de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.
   exigiendo el formulario GET/POST anterior. Corrección: el test
   exige el contrato nuevo completo (join, login, session) y la
   ausencia del viejo; no se debilitó, se actualizó al diseño vigente.
+- **Sesión en consola bloqueada por CORS/cookie (2026-12-29)**: la
+  consola corre en otro origen; sin CORS con credenciales ni cookie
+  cross-site, el navegador bloqueaba el login y `/api/session` no se
+  podía comprobar. Arreglo: `CONSOLE_ALLOWED_ORIGINS` con orígenes
+  exactos configurados (nunca `*` con credenciales), CORS solo en
+  endpoints de sesión con preflight JSON + `RequestVerificationToken`,
+  cookies `SameSite=None; Secure` en HTTPS solo si hay orígenes
+  configurados (Lax por defecto) y token antiforgery legible vía
+  `/api/session`. Especificación v1.31, `docs/sesion-consola-cors.md`.

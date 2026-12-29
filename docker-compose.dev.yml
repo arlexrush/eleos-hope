@@ -125,6 +125,7 @@ services:
       # recreate the api; it holds keys only, never application data.
       DataProtection__KeysPath: ${DATA_PROTECTION_KEYS_PATH:-/home/app/.aspnet/DataProtection-Keys}
       Cors__AllowedOriginsCsv: ${API_CORS_ORIGINS:-http://localhost:6274,http://127.0.0.1:6274}
+      Console__AllowedOriginsCsv: ${CONSOLE_ALLOWED_ORIGINS:-}
       # Telegram notifications: webhook + link handler read these;
       # token/secret only in the real .env.dev (docs/telegram-notificaciones.md).
       Telegram__Enabled: ${TELEGRAM_ENABLED:-false}

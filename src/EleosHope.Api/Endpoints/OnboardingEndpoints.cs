@@ -41,7 +41,8 @@ public static class OnboardingEndpoints
         app.MapGet("/unirse/videos/{file}", FlowVideoAsync);
         app.MapGet("/account/join", JoinForm);
         app.MapPost("/account/join", JoinAsync)
-            .RequireRateLimiting(ConsoleSession.RateLimitPolicy);
+            .RequireRateLimiting(ConsoleSession.RateLimitPolicy)
+            .RequireCors(ConsoleSession.CorsPolicy);
 
         var coordination = new Microsoft.AspNetCore.Authorization.AuthorizeAttribute
         {
@@ -54,7 +55,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "1.30";
+    public const string ConsoleSpecVersion = "1.31";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -157,7 +158,13 @@ public static class OnboardingEndpoints
               página externa. La contraseña la escribe la persona en
               el formulario de la consola y viaja por HTTPS directa a
               Eleos: nunca se guarda en el cliente, nunca pasa por el
-              chat ni la ve el agente.
+              chat ni la ve el agente. La consola corre en un
+              origen distinto que Eleos: las llamadas de sesión van
+              con credenciales (credentials: include), el token
+              antiforgery se lee de GET /api/session y se envía en
+              la cabecera RequestVerificationToken; Eleos solo
+              acepta los orígenes de consola configurados en el
+              servidor, nunca cualquier origen.
 
             ## Modelo de experiencia (norma, Arlex 2026-12-17)
             **El MCP es para los agentes, no para los humanos.** La

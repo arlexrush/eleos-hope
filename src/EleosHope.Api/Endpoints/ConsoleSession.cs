@@ -15,6 +15,43 @@ public static class ConsoleSession
 {
     public const string RateLimitPolicy = "console-auth";
 
+    /// <summary>CORS policy for the in-console session endpoints only.</summary>
+    public const string CorsPolicy = "console-session";
+
+    /// <summary>
+    /// Parses the configured console origins (CSV). Only exact
+    /// http(s) origins survive: scheme + host + optional port, or a
+    /// wildcard subdomain such as https://*.example.com. A bare "*",
+    /// paths, queries and userinfo are rejected, so credentials are
+    /// never allowed for just any origin (Arlex, 2026-12-29: the
+    /// console runs on a different origin than Eleos).
+    /// </summary>
+    public static string[] ParseConsoleOrigins(string? csv) =>
+        (csv ?? string.Empty)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(NormalizeOrigin)
+            .OfType<string>()
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+    private static string? NormalizeOrigin(string value)
+    {
+        var wildcard = value.Contains("://*.", StringComparison.Ordinal);
+        var probe = wildcard ? value.Replace("://*.", "://wildcard.", StringComparison.Ordinal) : value;
+        if (!Uri.TryCreate(probe, UriKind.Absolute, out var uri)
+            || uri.Scheme is not ("http" or "https")
+            || !string.IsNullOrEmpty(uri.UserInfo)
+            || uri.AbsolutePath != "/"
+            || !string.IsNullOrEmpty(uri.Query)
+            || !string.IsNullOrEmpty(uri.Fragment)
+            || string.IsNullOrWhiteSpace(uri.Host))
+            return null;
+        var host = wildcard ? "*." + uri.Host["wildcard.".Length..] : uri.Host;
+        return uri.IsDefaultPort
+            ? $"{uri.Scheme}://{host}"
+            : $"{uri.Scheme}://{host}:{uri.Port}";
+    }
+
     public const string InvalidCredentialsMessage =
         "Correo o contraseña incorrectos. Revisa los datos e inténtalo de nuevo.";
 

@@ -91,11 +91,27 @@ var dataProtection = builder.Services.AddDataProtection()
 var keysPath = builder.Configuration["DataProtection:KeysPath"];
 if (!string.IsNullOrWhiteSpace(keysPath))
     dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+// Console origins (Arlex, 2026-12-29): the console artifact runs on
+// a different origin than Eleos, so its in-console session calls are
+// cross-site. Only origins explicitly configured in the environment
+// (CONSOLE_ALLOWED_ORIGINS) get CORS with credentials; with none
+// configured, cookies stay SameSite=Lax and no cross-site session
+// is possible. Never allow any origin with credentials.
+var consoleOrigins = ConsoleSession.ParseConsoleOrigins(
+    builder.Configuration["Console:AllowedOriginsCsv"]);
+var crossSiteConsole = consoleOrigins.Length > 0;
+// SameSite=None cookies are only accepted by browsers with Secure;
+// SameAsRequest in Development sets Secure exactly on HTTPS (the
+// tunnel), production always. Lax remains the default.
+var sessionSameSite = crossSiteConsole ? SameSiteMode.None : SameSiteMode.Lax;
 builder.Services.AddAntiforgery(options =>
 {
+    // The console reads the token from GET /api/session JSON and
+    // sends it back in this header, also cross-origin.
+    options.HeaderName = "RequestVerificationToken";
     options.Cookie.Name = "eleoshope.antiforgery";
     options.Cookie.HttpOnly = true;
-    options.Cookie.SameSite = SameSiteMode.Lax;
+    options.Cookie.SameSite = sessionSameSite;
     options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
         ? CookieSecurePolicy.SameAsRequest
         : CookieSecurePolicy.Always;
@@ -117,7 +133,7 @@ builder.Services.ConfigureApplicationCookie(options =>
 {
     options.Cookie.Name = "eleoshope.auth";
     options.Cookie.HttpOnly = true;
-    options.Cookie.SameSite = SameSiteMode.Lax;
+    options.Cookie.SameSite = sessionSameSite;
     options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
         ? CookieSecurePolicy.SameAsRequest
         : CookieSecurePolicy.Always;
@@ -243,26 +259,39 @@ builder.Services.AddRateLimiter(options =>
 
 builder.Services.AddHostedService<AuthSeeder>();
 
-// MCP Inspector runs in the browser on another localhost origin and fetches
-// OAuth metadata directly; allow it in Development only. Production keeps
-// no CORS: agents connect server-to-server or through their own backend.
-if (builder.Environment.IsDevelopment())
+builder.Services.AddCors(options =>
 {
-    // Origins come from the environment file (Cors__AllowedOriginsCsv).
-    var corsOrigins = (builder.Configuration["Cors:AllowedOriginsCsv"] ?? string.Empty)
-        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-    builder.Services.AddCors(options => options.AddPolicy("mcp-inspector", policy => policy
+    // In-console session, cross-origin: configured console origins
+    // only, credentials allowed, exactly the methods and headers
+    // the session forms need (JSON + antiforgery header), so the
+    // preflight for POST /account/login succeeds from the console.
+    options.AddPolicy(ConsoleSession.CorsPolicy, policy => policy
+        .WithOrigins(consoleOrigins)
+        .SetIsOriginAllowedToAllowWildcardSubdomains()
+        .AllowCredentials()
+        .WithMethods("GET", "POST", "OPTIONS")
+        .WithHeaders("Content-Type", "RequestVerificationToken")
+        .SetPreflightMaxAge(TimeSpan.FromMinutes(10)));
+    // MCP Inspector runs in the browser on another localhost origin
+    // and fetches OAuth metadata directly; Development only, no
+    // credentials. Origins from the environment file.
+    var corsOrigins = builder.Environment.IsDevelopment()
+        ? (builder.Configuration["Cors:AllowedOriginsCsv"] ?? string.Empty)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        : [];
+    options.AddPolicy("mcp-inspector", policy => policy
         .WithOrigins(corsOrigins)
         .AllowAnyHeader()
-        .AllowAnyMethod()));
-}
+        .AllowAnyMethod());
+});
 
 var app = builder.Build();
 
 if (knownProxies.Count > 0)
     app.UseForwardedHeaders();
-if (app.Environment.IsDevelopment())
-    app.UseCors("mcp-inspector");
+// Endpoint metadata selects the policy: console-session on the
+// session endpoints, mcp-inspector (Development) on OAuth metadata.
+app.UseCors();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();

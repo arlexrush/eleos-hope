@@ -37,7 +37,7 @@ public static class AuthorizationEndpoints
                 authorization_servers = new[] { settings.Value.Issuer },
                 scopes_supported = RoleScopes.All,
                 bearer_methods_supported = new[] { "header" }
-            }));
+            })).RequireCors("mcp-inspector");
     }
 
     private static async Task<IResult> AuthorizeGetAsync(
