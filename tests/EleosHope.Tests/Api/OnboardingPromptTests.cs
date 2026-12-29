@@ -173,7 +173,7 @@ public sealed class OnboardingPromptTests
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
 
-        Assert.Equal("1.21", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("1.22", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("consola de referencia es la construida por Gemini", spec);
         Assert.Contains("no", spec);
         Assert.Contains("inventar otra", spec);
@@ -203,6 +203,11 @@ public sealed class OnboardingPromptTests
         Assert.Contains("Movimiento, animación y 3D didáctico", spec);
         Assert.Contains("Flujo guiado en 5 clics", spec);
         Assert.Contains("Sin arrastre y sin 3D", spec);
+        Assert.Contains("Vídeo por fase encima del flujo", spec);
+        Assert.Contains("/unirse/videos/fase-1.mp4", spec);
+        Assert.Contains("nunca los", spec);
+        Assert.Contains("regenera el agente", spec);
+        Assert.Contains("SeaweedFS", spec);
         Assert.Contains("prefers-reduced-motion", spec);
         Assert.Contains("nunca simula progreso", spec);
         Assert.Contains("Responsabilidad y ubicación", spec);
@@ -254,6 +259,29 @@ public sealed class OnboardingPromptTests
         Assert.DoesNotContain("scene", guide);
         Assert.DoesNotContain("world", guide);
         Assert.DoesNotContain("house3d", guide);
+        // Phase video above the path, served by Eleos, with poster.
+        Assert.Contains("flowVideo", guide);
+        Assert.Contains("/unirse/videos/fase-1.mp4", guide);
+        Assert.Contains("poster=\"/unirse/videos/fase-1.jpg\"", guide);
+        Assert.Contains("autoplay", guide);
+        Assert.Contains("muted", guide);
+        Assert.Contains("controls", guide);
+        Assert.True(guide.IndexOf("flowVideo") < guide.IndexOf("flowPath"));
+    }
+
+    [Fact]
+    public void FlowVideoFile_OnlyFivePhasesExist()
+    {
+        foreach (var n in new[] { 1, 2, 3, 4, 5 })
+        {
+            Assert.True(OnboardingEndpoints.IsFlowVideoFile($"fase-{n}.mp4"));
+            Assert.True(OnboardingEndpoints.IsFlowVideoFile($"fase-{n}.jpg"));
+        }
+        Assert.False(OnboardingEndpoints.IsFlowVideoFile("fase-0.mp4"));
+        Assert.False(OnboardingEndpoints.IsFlowVideoFile("fase-6.mp4"));
+        Assert.False(OnboardingEndpoints.IsFlowVideoFile("../fase-1.mp4"));
+        Assert.False(OnboardingEndpoints.IsFlowVideoFile("fase-1.mp4/extra"));
+        Assert.False(OnboardingEndpoints.IsFlowVideoFile(null));
     }
 
     [Fact]

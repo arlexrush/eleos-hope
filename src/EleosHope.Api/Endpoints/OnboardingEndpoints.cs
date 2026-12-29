@@ -38,6 +38,7 @@ public static class OnboardingEndpoints
     {
         app.MapGet("/unirse", JoinLanding);
         app.MapGet("/unirse/consola", ConsoleSpec);
+        app.MapGet("/unirse/videos/{file}", FlowVideoAsync);
         app.MapGet("/account/join", JoinForm);
         app.MapPost("/account/join", JoinAsync);
 
@@ -52,7 +53,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "1.21";
+    public const string ConsoleSpecVersion = "1.22";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -793,6 +794,23 @@ public static class OnboardingEndpoints
               móvil primero; con `prefers-reduced-motion` o sin
               JavaScript el camino completo sigue visible y los
               botones de agente funcionan siempre.
+            - **Vídeo por fase encima del flujo** (Arlex,
+              2026-12-29): encima del camino de 5 nodos va el vídeo
+              de la fase actual —1 escanea el QR con el móvil, 2
+              aparecen los 4 robots agente y elige uno, 3 el robot
+              elegido escribe código y construye la consola, 4 se
+              registra en el ordenador, 5 atiende a la persona en
+              situación de calle hablando con su agente por el
+              móvil— y cambia al avanzar, retroceder o tocar un
+              nodo. Los vídeos se sirven desde el almacenamiento de
+              Eleos (SeaweedFS local, bucket `eleos-media`) en
+              `{{baseUrl}}/unirse/videos/fase-1.mp4` …
+              `fase-5.mp4` (póster `fase-N.jpg`): **nunca los
+              regenera el agente** ni se descargan de servicios
+              externos. Autoplay silenciado con controles,
+              `playsinline`, póster por fase y, si el vídeo no
+              carga, aviso breve y el flujo sigue funcionando sin
+              vídeo.
 
             ### Prohibiciones de diseño
             - Sin JSON, sin endpoints de máquina, sin texto técnico
@@ -825,6 +843,10 @@ public static class OnboardingEndpoints
             - [ ] Flujo guiado en 5 clics, sin arrastre ni 3D, fase
                   actual destacada y recorridas marcadas;
                   `prefers-reduced-motion` respetado.
+            - [ ] Vídeo de la fase encima del flujo, servido desde
+                  Eleos (`/unirse/videos/fase-N.mp4`), cambia con la
+                  fase, autoplay silenciado con controles y póster;
+                  sin vídeo el flujo sigue funcionando.
             - [ ] Microcopy exacto en español; cero JSON, cero
                   endpoints, cero texto técnico en la interfaz.
             - [ ] Contraste AA en los pares aprobados y objetivos
@@ -994,6 +1016,16 @@ public static class OnboardingEndpoints
     /// tapped. No drag, no 3D.
     /// </summary>
     public static string BuildFlowGuide() => """
+        <figure class="flow-video">
+          <video id="flowVideo" controls muted autoplay loop playsinline
+                 preload="metadata" poster="/unirse/videos/fase-1.jpg"
+                 aria-label="Vídeo de la fase actual del flujo de Eleos Hope">
+            <source id="flowVideoSource" src="/unirse/videos/fase-1.mp4"
+                    type="video/mp4">
+          </video>
+          <figcaption id="flowVideoFallback" hidden>El vídeo de esta fase
+          no cargó; el flujo de abajo sigue funcionando.</figcaption>
+        </figure>
         <div class="flow-wrap">
         <ol class="flow-path" id="flowPath"
             aria-label="El flujo de Eleos Hope en cinco fases">
@@ -1016,6 +1048,62 @@ public static class OnboardingEndpoints
         <div class="flow-track" aria-hidden="true"><span class="flow-fill" id="flowFill"></span></div>
         </div>
         """;
+
+    /// <summary>Only the five phase videos and their posters exist.</summary>
+    public static bool IsFlowVideoFile(string? file) =>
+        file is not null && System.Text.RegularExpressions.Regex.IsMatch(
+            file, "^fase-[1-5]\\.(mp4|jpg)$");
+
+    /// <summary>
+    /// Serves one flow video/poster from SeaweedFS (Arlex, 2026-12-29):
+    /// stored once in the eleos-media bucket, never regenerated, never
+    /// public. Range is forwarded so mobile browsers can seek; any
+    /// storage failure is a plain 404 and the flow guide keeps working
+    /// without video (poster/fallback on the page).
+    /// </summary>
+    private static async Task FlowVideoAsync(
+        HttpContext context, string file,
+        IOptions<MediaSettings> media, IHttpClientFactory httpFactory)
+    {
+        if (!IsFlowVideoFile(file))
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+        var settings = media.Value;
+        var uri = settings.S3Endpoint.TrimEnd('/') + "/" + settings.Bucket
+            + "/" + settings.FlowVideosPrefix.Trim('/') + "/" + file;
+        using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+        if (context.Request.Headers.TryGetValue("Range", out var range))
+            request.Headers.TryAddWithoutValidation("Range", range.ToString());
+        try
+        {
+            using var response = await httpFactory.CreateClient("media")
+                .SendAsync(request, HttpCompletionOption.ResponseHeadersRead,
+                    context.RequestAborted);
+            if (!response.IsSuccessStatusCode)
+            {
+                context.Response.StatusCode = StatusCodes.Status404NotFound;
+                return;
+            }
+            context.Response.StatusCode = (int)response.StatusCode;
+            context.Response.ContentType = file.EndsWith(".mp4")
+                ? "video/mp4" : "image/jpeg";
+            if (response.Content.Headers.ContentLength is { } length)
+                context.Response.ContentLength = length;
+            if (response.Content.Headers.ContentRange is { } contentRange)
+                context.Response.Headers.ContentRange = contentRange.ToString();
+            context.Response.Headers.AcceptRanges = "bytes";
+            context.Response.Headers.CacheControl = "public, max-age=3600";
+            await response.Content.CopyToAsync(
+                context.Response.Body, context.RequestAborted);
+        }
+        catch (Exception) when (!context.RequestAborted.IsCancellationRequested)
+        {
+            if (!context.Response.HasStarted)
+                context.Response.StatusCode = StatusCodes.Status404NotFound;
+        }
+    }
 
     private static IResult JoinLanding(HttpContext context, IAntiforgery antiforgery, IOptions<AuthSettings> settings)
     {
@@ -1134,6 +1222,14 @@ public static class OnboardingEndpoints
               var back = document.getElementById('gameBack');
               var phases = document.querySelectorAll('#flowPath .phase');
               var fill = document.getElementById('flowFill');
+              var video = document.getElementById('flowVideo');
+              var videoSource = document.getElementById('flowVideoSource');
+              var videoFallback = document.getElementById('flowVideoFallback');
+              if (video) {
+                video.addEventListener('error', function () {
+                  videoFallback.hidden = false;
+                }, true);
+              }
               steps.forEach(function () { dots.appendChild(document.createElement('i')); });
               function show() {
                 game.dataset.step = i;
@@ -1148,6 +1244,15 @@ public static class OnboardingEndpoints
                   else ph.removeAttribute('aria-current');
                 });
                 fill.style.width = (i / (steps.length - 1) * 100) + '%';
+                if (video && video.dataset.phase != i) {
+                  video.dataset.phase = i;
+                  videoFallback.hidden = true;
+                  video.poster = '/unirse/videos/fase-' + (i + 1) + '.jpg';
+                  videoSource.src = '/unirse/videos/fase-' + (i + 1) + '.mp4';
+                  video.load();
+                  var play = video.play();
+                  if (play) play.catch(function () { /* controls remain */ });
+                }
                 back.disabled = i === 0;
                 next.textContent = i === 0 ? 'Empezar'
                   : i === steps.length - 1 ? '¡A cuidar! Elige tu agente' : 'Siguiente';
@@ -1162,6 +1267,10 @@ public static class OnboardingEndpoints
                 }
               };
               back.onclick = function () { if (i > 0) { i--; show(); } };
+              Array.prototype.forEach.call(phases, function (ph, j) {
+                ph.style.cursor = 'pointer';
+                ph.onclick = function () { i = j; show(); };
+              });
               show();
             })();
             </script>

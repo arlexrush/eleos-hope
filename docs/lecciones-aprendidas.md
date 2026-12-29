@@ -404,3 +404,13 @@ de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.
   (CommitmentId, Kind) lo impone también ante concurrencia. Sin
   edición ni borrado: puerto solo append/read, guarda en el
   DbContext y trigger de PostgreSQL que rechaza UPDATE/DELETE.
+
+- **Vídeos de fases en SeaweedFS, servidos por la Api (2026-12-29)**:
+  los 5 vídeos del flujo se generan una vez y viven en SeaweedFS local
+  (S3, Apache 2.0; MinIO descartado por Arlex, edición comunitaria sin
+  soporte), bucket `eleos-media`. El bucket no se hace público ni se
+  expone el puerto S3 por el túnel: la Api los sirve en
+  `/unirse/videos/fase-N.mp4` con Range, y la identidad anónima solo
+  puede leer ese bucket dentro de la red interna. Subida idempotente
+  con `subir-videos-flujo.ps1` desde `assets/flow-videos/`; ningún
+  agente regenera los vídeos.

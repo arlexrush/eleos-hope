@@ -31,6 +31,10 @@ builder.Services.Configure<TelegramOptions>(builder.Configuration.GetSection("Te
 // Geographic coverage waves: thresholds/response window from .env
 // (Coverage__*); get_case_status reads them for the human state.
 builder.Services.Configure<CoverageOptions>(builder.Configuration.GetSection("Coverage"));
+// Flow videos in local SeaweedFS (S3); the Api serves them under
+// /unirse/videos/ so the bucket and S3 port stay internal (.env Media__*).
+builder.Services.Configure<MediaSettings>(builder.Configuration.GetSection("Media"));
+builder.Services.AddHttpClient("media");
 
 var connectionString = builder.Configuration.GetConnectionString("EleosHope")
     ?? throw new InvalidOperationException(

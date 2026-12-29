@@ -124,6 +124,10 @@ public static class PageShell
            visible, current phase highlighted, done phases marked.
            Replaces the draggable 3D scene; no drag, no 3D. */
         .game{text-align:center;overflow:hidden}
+        .flow-video{margin:0 auto .4rem;max-width:34rem}
+        .flow-video video{display:block;width:100%;aspect-ratio:16/9;
+          border-radius:1rem;background:#0f3542;object-fit:cover}
+        .flow-video figcaption{color:#52676f;font-size:.9rem;margin-top:.35rem}
         .flow-wrap{position:relative;margin:.6rem auto 0;max-width:34rem}
         .flow-path{list-style:none;margin:0;padding:0;display:grid;
           grid-template-columns:repeat(5,1fr);gap:.3rem;position:relative;z-index:1}
