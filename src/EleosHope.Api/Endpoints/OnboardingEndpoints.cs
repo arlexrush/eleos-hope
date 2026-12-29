@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using OpenIddict.Validation.AspNetCore;
+using QRCoder;
 
 namespace EleosHope.Api.Endpoints;
 
@@ -30,13 +31,16 @@ public static class OnboardingEndpoints
     // No role choice: every volunteer joins with both attributes,
     // monitor and provider (Arlex, 2026-12-19). A legacy "role" field
     // in a JSON body is ignored by the serializer.
+    // Passwordless (Arlex, 2026-12-29): no username, no password;
+    // the person only confirms joining with a display name.
     public sealed record JoinRequest(
-        string Email, string Password, string DisplayName,
+        string DisplayName,
         string? Organization = null, string? Zone = null);
 
     public static void MapOnboardingEndpoints(this WebApplication app)
     {
         app.MapGet("/unirse", JoinLanding);
+        app.MapGet("/unirse/qr.svg", JoinQrSvg);
         app.MapGet("/unirse/consola", ConsoleSpec);
         app.MapGet("/unirse/videos/{file}", FlowVideoAsync);
         app.MapGet("/account/join", JoinForm);
@@ -54,7 +58,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "1.33";
+    public const string ConsoleSpecVersion = "1.34";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -82,9 +86,9 @@ public static class OnboardingEndpoints
             "en " + resource + " (OAuth), registrarme como " +
             "voluntario/a (activo al instante, sin esperar aprobación; " +
             "monitor y proveedor a la vez) " +
-            "o entrar en la página segura de Eleos: solo te " +
-            "autenticas como tu dueño, sin contraseña en la " +
-            "consola. El MCP es para ti, mi agente, no para " +
+            "o confirmar en la página segura de Eleos: solo te " +
+            "autenticas como tu dueño, sin usuario ni " +
+            "contraseña. QR en tu consola. El MCP es para ti, no para " +
             "mí: solo conexión y autorización; los formularios " +
             "son opcionales si los pido. Normal: pregúntame por chat o " +
             "voz, envíalo al MCP y dame la confirmación logística " +
@@ -157,9 +161,10 @@ public static class OnboardingEndpoints
               al agente, el mandato OAuth; no se puede autenticar
               a Eleos cualquier usuario desde una consola ajena.
               No hay login libre con contraseña dentro de la
-              consola: la contraseña solo se escribe en la página
-              segura de Eleos al autorizar o registrarse, nunca en
-              la consola, nunca en el chat y nunca la ve el agente.
+              consola ni registro con usuario y contraseña: el
+              voluntario solo confirma unirse en la página segura
+              de Eleos; ninguna contraseña de voluntario existe,
+              nunca en la consola y nunca en el chat.
               **Este agente solo se autentica como su dueño**
               (Arlex, 2026-12-29: «solo deberia autenticar
               arlexrush@gmail.com que es el user de la cuenta de
@@ -173,7 +178,20 @@ public static class OnboardingEndpoints
               con este mismo agente: el proveedor debe ser otra
               persona con su propio agente, o se prueba la oferta
               propia del dueño. El registro crea la cuenta y el
-              mandato juntos.
+              mandato juntos. **Sin contraseña: solo identidad del
+              agente y confirmación** (Arlex, 2026-12-29): el
+              voluntario no introduce usuario ni contraseña; su
+              agente presenta la identidad de su dueño y la persona
+              solo confirma unirse. No hay segunda puerta con
+              contraseña para voluntarios; la recuperación es
+              reautorizando un agente nuevo con la misma identidad
+              verificada. Administrator conserva autenticación
+              fuerte aparte. **QR de unión** (Arlex, 2026-12-29):
+              la consola muestra en «Conectar mi gente» el QR de
+              unión grande y escaneable, servido por Eleos en
+              {{baseUrl}}/unirse/qr.svg, con el enlace
+              {{baseUrl}}/unirse en texto debajo, para que otra
+              persona lo escanee y se una con su propio agente.
 
             ## Modelo de experiencia (norma, Arlex 2026-12-17)
             **El MCP es para los agentes, no para los humanos.** La
@@ -259,11 +277,11 @@ public static class OnboardingEndpoints
               reportó con recurso aceptado o en camino, «Confirmar
               llegada» (`confirm_resource_arrival`). Ningún botón
               de confirmación para quien no le toca.
-            - Las páginas web de Eleos solo sirven para registro,
-              login y consentimiento del mandato; tras autorizar,
-              la raíz muestra «Ya estás dentro» y la persona
-              vuelve a ti. Ahí, y solo ahí, se escribe la
-              contraseña.
+            - Las páginas web de Eleos solo sirven para confirmar
+              el registro y el consentimiento del mandato; tras
+              autorizar, la raíz muestra «Ya estás dentro» y la
+              persona vuelve a ti. Sin usuario ni contraseña de
+              voluntario.
 
             ## Avisos de Eleos (bandeja por actor)
             Eleos no puede iniciar un chat dentro de tu plataforma: los
@@ -356,7 +374,7 @@ public static class OnboardingEndpoints
             1. El QR lleva a la página /unirse y la persona elige su
                agente.
             2. El agente monta el artefacto de conexión: conecta el
-               servidor MCP y la persona se registra o entra en la
+               servidor MCP y la persona confirma unirse en la
                página segura de Eleos y te autoriza: la identidad
                de la consola queda amarrada a ese dueño.
             3. **Una vez logueado, no debería loguearse otra vez
@@ -434,8 +452,8 @@ public static class OnboardingEndpoints
               solo se abren dentro de su tarjeta si la persona los pide.
             - **Registro / autorización / cerrar sesión**: sin
               mandato: «Autoriza a tu agente» hacia la página
-              segura de Eleos, donde el dueño se registra o entra
-              y consiente; con mandato: dueño autenticado visible
+              segura de Eleos, donde el dueño confirma unirse
+              sin usuario ni contraseña y consiente; con mandato: dueño autenticado visible
               y «Cerrar sesión» (revocar el mandato). Sin botón de
               cambiar de cuenta: este agente solo se autentica
               como su dueño. Nunca contraseña dentro de la
@@ -759,6 +777,7 @@ public static class OnboardingEndpoints
 
             ### Patrones por tarea
             - **Registro**: en la página segura de Eleos, sin
+              usuario ni contraseña, solo confirmar unirse, sin
               selector de rol (ambos atributos por defecto); crea
               cuenta y mandato juntos y al terminar, insignia «Ya
               eres parte» y a cuidar, sin esperas.
@@ -905,6 +924,12 @@ public static class OnboardingEndpoints
                   nunca fuera de pantalla ni escondido en otra
                   tarjeta; sin botón de cambiar de cuenta y sin
                   formulario de contraseña en la consola.
+            - [ ] QR de unión visible en «Conectar mi gente»:
+                  imagen grande escaneable servida por Eleos
+                  (`/unirse/qr.svg`), enlace de unión en texto
+                  debajo; sin servicios externos de QR.
+            - [ ] Registro sin usuario ni contraseña: solo
+                  identidad del agente y confirmación de unirse.
             - [ ] Orden de secciones 1–9 tal cual; ambas acciones
                   («Reportar una situación» y «Ofrecer un recurso»)
                   visibles para todo voluntario.
@@ -961,11 +986,12 @@ public static class OnboardingEndpoints
             |---|---|
             | Autoriza a tu agente | GET {{baseUrl}}/connect/authorize (página segura; consentimiento POST a la misma URL) |
             | Ver quién está autenticado | MCP `get_my_identity` (el dueño que autorizó al agente; sin login en la consola) |
-            | Registrarme como voluntario/a | GET/POST {{baseUrl}}/account/join (página segura de Eleos; crea cuenta y mandato juntos al autorizar) |
-            | Iniciar sesión | GET/POST {{baseUrl}}/account/login (página segura de Eleos, solo al autorizar al agente) |
+            | Registrarme como voluntario/a | GET/POST {{baseUrl}}/account/join (página segura de Eleos; sin usuario ni contraseña, solo confirmar unirse; crea cuenta y mandato juntos al autorizar) |
+            | Iniciar sesión | Sin contraseña de voluntario: reautorizar el agente con la misma identidad verificada; GET/POST {{baseUrl}}/account/login solo para Administrator y cuentas legadas |
             | Cerrar sesión | Revocar el mandato del agente; la página web cierra con POST {{baseUrl}}/account/logout (invalida cookie y tokens) |
             | Probar con otra cuenta | No en este agente: otra persona con su propio agente, o la oferta propia del dueño; el servidor rechaza autorizar este agente como otra cuenta |
             | Ayuda / cómo funciona | GET {{baseUrl}}/unirse |
+            | QR de unión para otra persona | GET {{baseUrl}}/unirse/qr.svg (QR generado por Eleos hacia {{baseUrl}}/unirse; enlace en texto debajo) |
 
             Contrato interno del agente (nunca botones ni enlaces
             para la persona; sin JSON crudo en la UI):
@@ -1077,14 +1103,14 @@ public static class OnboardingEndpoints
                 Eleos.</li>
                 <li>En autenticación elige <strong>OAuth</strong>, acepta el
                 aviso y crea el plugin.</li>
-                <li>Entra con tu cuenta de Eleos y autoriza; luego actívalo
+                <li>Confirma unirte en Eleos y autoriza; luego actívalo
                 en tu chat.</li>
               </ol>
               <p class="small muted">Si tu plan no muestra la opción de
               añadir un servidor personalizado, usa Muse o Gemini con el
               mensaje de arriba, o regístrate directamente y conecta tu
-              agente después. Nunca compartas tu contraseña con tu agente:
-              el inicio de sesión se hace en la página segura de Eleos.</p>
+              agente después. No hay usuario ni contraseña de voluntario:
+              solo confirmas unirte en la página segura de Eleos.</p>
             </section>
             <script>
             async function copyEleosUrl() {
@@ -1200,6 +1226,29 @@ public static class OnboardingEndpoints
         }
     }
 
+    /// <summary>
+    /// Join QR (Arlex, 2026-12-29): generated by Eleos itself with
+    /// the local QRCoder library — no external QR service — pointing
+    /// at the public /unirse URL derived from the configured issuer.
+    /// Shown on /unirse and in every console («Conectar mi gente»)
+    /// so another person can scan it and join with their own agent.
+    /// </summary>
+    public static string BuildJoinUrl(string issuer) =>
+        issuer.TrimEnd('/') + "/unirse";
+
+    public static string BuildJoinQrSvg(string issuer)
+    {
+        using var data = QRCodeGenerator.GenerateQrCode(
+            BuildJoinUrl(issuer), QRCodeGenerator.ECCLevel.Q);
+        using var renderer = new SvgQRCode(data);
+        return renderer.GetGraphic(8);
+    }
+
+    private static IResult JoinQrSvg(IOptions<AuthSettings> settings) =>
+        Results.Content(
+            BuildJoinQrSvg(settings.Value.Issuer),
+            "image/svg+xml; charset=utf-8");
+
     private static IResult JoinLanding(HttpContext context, IAntiforgery antiforgery, IOptions<AuthSettings> settings)
     {
         var resource = WebUtility.HtmlEncode(settings.Value.Resource);
@@ -1245,6 +1294,15 @@ public static class OnboardingEndpoints
               agente, él construye tu consola, te registras y ya puedes
               reportar y ofrecer ayuda sin exponer a nadie.</p>
             </section>
+            <section class="card center" id="qr">
+              <h2>Invita a otra persona</h2>
+              <p class="muted">Que escanee este código con su teléfono
+              y se una con su propio agente.</p>
+              <img src="/unirse/qr.svg" width="280" height="280"
+                   alt="Código QR para unirse a Eleos Hope"
+                   style="max-width:100%;height:auto;background:#fff;padding:12px;border-radius:16px">
+              <p><a href="{{issuer}}/unirse">{{issuer}}/unirse</a></p>
+            </section>
             <section class="card" id="agentes">
               <div class="actions">
                 <button type="button" onclick="joinAgent('https://muse.ai')">
@@ -1267,7 +1325,7 @@ public static class OnboardingEndpoints
               <div class="tile"><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5"/><path d="M18.5 5v6M15.5 8h6"/></svg></div>
                 <strong>Registrarte</strong><span>monitor y proveedor, en un minuto</span></div>
               <div class="tile"><div class="icon sun"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="14" r="4.5"/><path d="M11.5 10.5L20 2M16 6l3 3M13.5 8.5l2 2"/></svg></div>
-                <strong>Entrar</strong><span>con tu cuenta segura</span></div>
+                <strong>Confirmar</strong><span>sin usuario ni contraseña</span></div>
               <div class="tile"><div class="icon coral"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11v3l11 4V7z"/><path d="M15 9a4 4 0 0 1 0 6M7 14.5V19a1.5 1.5 0 0 0 3 0v-3.6"/></svg></div>
                 <strong>Reportar</strong><span>sin exponer a nadie</span></div>
               <div class="tile"><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="8" width="17" height="4"/><path d="M5.5 12v8h13v-8M12 8v12M12 8c-4 0-4.5-4.5-2-4.5S12 8 12 8zm0 0c4 0 4.5-4.5 2-4.5S12 8 12 8z"/></svg></div>
@@ -1279,7 +1337,7 @@ public static class OnboardingEndpoints
               <div class="icon coral"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C7 16.5 3.5 13.3 3.5 9.6 3.5 7 5.5 5 8 5c1.7 0 3.2.9 4 2.3C12.8 5.9 14.3 5 16 5c2.5 0 4.5 2 4.5 4.6 0 3.7-3.5 6.9-8.5 10.9z"/></svg></div>
               <p><strong>Cero exposición.</strong> Ayuda sin condiciones.
               Tu ubicación, solo si la activas.</p>
-              <p><a href="/account/join">¿Prefieres registrarte directamente?</a></p>
+              <p><a href="/account/join">¿Prefieres confirmar tu registro directamente?</a></p>
             </section>
             <details class="tech">
               <summary>Detalles técnicos</summary>
@@ -1398,24 +1456,22 @@ public static class OnboardingEndpoints
               <h2 class="center">Unirme a Eleos Hope</h2>
               <p class="center muted">Activo al instante, sin esperas. Esto es voluntariado:
               entras como monitor/a y proveedor/a a la vez; reporta, ofrece
-              recursos, o ambas cosas, cuando quieras.</p>
+              recursos, o ambas cosas, cuando quieras. Sin usuario ni
+              contraseña: solo confirma que te unes; tu cuenta queda
+              amarrada a la identidad de tu agente.</p>
               <form method="post" action="/account/join">
                 <input type="hidden" name="__RequestVerificationToken" value="{{tokens.RequestToken}}" />
                 <input type="hidden" name="returnUrl" value="{{safeReturn}}" />
                 <label for="displayName">Nombre</label>
                 <input id="displayName" name="displayName" required autocomplete="name" />
-                <label for="email">Correo</label>
-                <input id="email" type="email" name="email" required autocomplete="email" />
-                <label for="password">Contraseña</label>
-                <input id="password" type="password" name="password" required autocomplete="new-password" />
                 <label for="zone">Zona o barrio</label>
                 <input id="zone" name="zone" />
                 <label for="organization">Iglesia u organización (opcional)</label>
                 <input id="organization" name="organization" />
-                <div class="actions"><button type="submit">Unirme y cuidar</button></div>
+                <div class="actions"><button type="submit">Confirmo: me uno y cuido</button></div>
               </form>
-              <p class="small muted">¿Ya tienes cuenta?
-              <a href="/account/login">Entrar</a></p>
+              <p class="small muted">¿Ya te uniste? Reautoriza tu agente:
+              no hay contraseña que recordar.</p>
             </section>
             """;
         return Results.Content(
@@ -1448,25 +1504,28 @@ public static class OnboardingEndpoints
             return Results.BadRequest(new { error = "antiforgery", message = "Invalid antiforgery token." });
         var form = await context.Request.ReadFormAsync(cancellationToken);
         var request = new JoinRequest(
-            form["email"].ToString(), form["password"].ToString(),
             form["displayName"].ToString(),
             NullIfBlank(form["organization"].ToString()),
             NullIfBlank(form["zone"].ToString()));
         var returnUrl = form["returnUrl"].ToString();
 
         var validation = ConsoleSession.ValidateRegistration(
-            request.DisplayName, request.Email, request.Password);
+            request.DisplayName);
         if (validation is not null)
             return Results.BadRequest(new { error = "app.validation", message = validation });
 
         var now = clock.UtcNow;
+        // Passwordless account bound to the agent mandate: internal
+        // generated username, no email, no password hash — there is
+        // no second password door to attack or remember.
         var user = new ApplicationUser
         {
             Id = Guid.NewGuid(),
-            UserName = request.Email.Trim(),
-            Email = request.Email.Trim(),
+            UserName = "voluntario-" + Guid.NewGuid().ToString("N"),
+            // Internal placeholder only (Identity requires unique
+            // email); never shown as the person's email.
+            Email = "voluntario-" + Guid.NewGuid().ToString("N") + "@eleos.local",
             DisplayName = request.DisplayName.Trim(),
-            // Public registration does not prove the mailbox yet.
             EmailConfirmed = false
         };
 
@@ -1481,12 +1540,11 @@ public static class OnboardingEndpoints
         await domainDb.Database.UseTransactionAsync(transaction, cancellationToken);
         try
         {
-            var created = await users.CreateAsync(user, request.Password);
+            var created = await users.CreateAsync(user);
             if (!created.Succeeded)
             {
                 await transaction.RollbackAsync(cancellationToken);
-                // Generic: a duplicate email must not reveal that the
-                // account already exists.
+                // Generic failure, no account details revealed.
                 return Results.BadRequest(new
                 {
                     error = "identity.create",

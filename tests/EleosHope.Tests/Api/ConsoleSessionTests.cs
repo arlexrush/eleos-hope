@@ -21,11 +21,23 @@ public class ConsoleSessionTests
     }
 
     [Fact]
-    public void ValidateRegistration_RequiresNameAndTenCharPassword()
+    public void ValidateRegistration_OnlyRequiresDisplayName()
     {
-        Assert.NotNull(ConsoleSession.ValidateRegistration("", "persona@ejemplo.es", "secreto-largo"));
-        Assert.NotNull(ConsoleSession.ValidateRegistration("Ana", "persona@ejemplo.es", "corta"));
-        Assert.Null(ConsoleSession.ValidateRegistration("Ana", "persona@ejemplo.es", "secreto-largo"));
+        // Passwordless (Arlex, 2026-12-29): no username, no password.
+        Assert.NotNull(ConsoleSession.ValidateRegistration(""));
+        Assert.NotNull(ConsoleSession.ValidateRegistration(null));
+        Assert.Null(ConsoleSession.ValidateRegistration("Ana"));
+    }
+
+    [Fact]
+    public void JoinQr_PointsToPublicJoinUrl()
+    {
+        Assert.Equal(
+            "https://auth.eleoshope.org/unirse",
+            OnboardingEndpoints.BuildJoinUrl("https://auth.eleoshope.org/"));
+        var svg = OnboardingEndpoints.BuildJoinQrSvg(
+            "https://auth.eleoshope.org/");
+        Assert.Contains("<svg", svg);
     }
 
     [Fact]
@@ -41,7 +53,7 @@ public class ConsoleSessionTests
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(
             "https://eleos.example/mcp", "https://eleos.example/");
-        Assert.Equal("1.33", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("1.34", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("Identidad", spec);
         Assert.Contains("amarrada al dueño del agente", spec);
         Assert.Contains("no se puede autenticar", spec);
@@ -63,5 +75,11 @@ public class ConsoleSessionTests
         Assert.DoesNotContain("/api/session", spec);
         Assert.DoesNotContain("credentials: include", spec);
         Assert.DoesNotContain("RequestVerificationToken, dentro de la consola", spec);
+        // Passwordless + join QR (Arlex, 2026-12-29).
+        Assert.Contains("Sin contraseña: solo identidad del", spec);
+        Assert.Contains("solo confirma unirse", spec);
+        Assert.Contains("QR de unión", spec);
+        Assert.Contains("https://eleos.example/unirse/qr.svg", spec);
+        Assert.Contains("https://eleos.example/unirse", spec);
     }
 }

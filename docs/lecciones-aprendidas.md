@@ -556,3 +556,20 @@ de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.
   el servidor; la norma v1.33 obliga al agente a autenticarse solo
   como su dueño. Prueba de dos cuentas: otra persona con su propio
   agente, u oferta propia del dueño. Especificación v1.33.
+- **QR de unión y registro sin contraseña (2026-12-29)**: Arlex:
+  «quiero que el qr aparezca en la consola y la pagina» para que su
+  hijo lo escanee y se una como proveedor con su propio agente; y
+  «Sin contraseña: solo identidad del agente y confirmación». QR
+  generado por el servidor con QRCoder 1.10.0 (MIT, verificado en
+  NuGet, sin servicio externo) en `/unirse/qr.svg`, visible en
+  `/unirse` y norma v1.34 en «Conectar mi gente» con enlace en
+  texto debajo. Registro de voluntario sin usuario ni contraseña:
+  solo nombre y confirmar unirse; cuenta Identity sin password
+  hash, username interno generado, amarrada al mandato del agente;
+  login con contraseña queda solo para Administrator y cuentas
+  legadas. Límite honesto: no hay federación externa (Google/
+  Microsoft) en el código, así que Eleos aún no puede verificar
+  por sí mismo la identidad del dueño de la cuenta del agente ni
+  recuperar la misma cuenta reautorizando un agente nuevo con esa
+  identidad; eso exige federación o prueba equivalente, pendiente.
+  Especificación v1.34.

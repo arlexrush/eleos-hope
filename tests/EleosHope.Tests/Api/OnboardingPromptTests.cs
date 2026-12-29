@@ -84,7 +84,8 @@ public sealed class OnboardingPromptTests
         Assert.Contains("En ChatGPT", html);
         Assert.Contains("servidor MCP", html);
         Assert.Contains("OAuth", html);
-        Assert.Contains("Nunca compartas tu contraseña", html);
+        Assert.Contains("No hay usuario ni contraseña de voluntario", html);
+        Assert.Contains("/unirse/qr.svg", html);
     }
 
     [Fact]
@@ -126,6 +127,8 @@ public sealed class OnboardingPromptTests
         Assert.DoesNotContain("/api/session", spec);
         Assert.DoesNotContain("account/join JSON", spec);
         Assert.DoesNotContain("account/login JSON", spec);
+        Assert.Contains("Sin contraseña: solo identidad del", spec);
+        Assert.Contains("GET https://auth.eleoshope.org/unirse/qr.svg", spec);
         Assert.Contains("herramienta `create_case`", spec);
         Assert.Contains("herramienta `publish_capacity`", spec);
         Assert.Contains("No expuestos al voluntario", spec);
@@ -188,7 +191,7 @@ public sealed class OnboardingPromptTests
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
 
-        Assert.Equal("1.33", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("1.34", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("consola de referencia es la construida por Gemini", spec);
         Assert.Contains("no", spec);
         Assert.Contains("inventar otra", spec);
