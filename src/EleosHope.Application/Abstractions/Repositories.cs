@@ -1,3 +1,4 @@
+using EleosHope.Domain.Audit.Aggregates;
 using EleosHope.Domain.Cases.Aggregates;
 using EleosHope.Domain.Coordination.Aggregates;
 using EleosHope.Domain.Identity.Aggregates;
@@ -68,4 +69,22 @@ public interface IActorRepository
     Task<IReadOnlyList<Actor>> ListByIdsAsync(
         IReadOnlyCollection<Guid> ids, CancellationToken cancellationToken = default);
     Task AddAsync(Actor actor, CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// Append-only audit log of resource movement confirmations (Arlex,
+/// 2026-12-29). Deliberately no update or delete operation exists on
+/// this port: entries are written once, in the same transaction as
+/// the state transition and its notification event, and only read
+/// back for audit/follow-up.
+/// </summary>
+public interface IConfirmationAuditLog
+{
+    Task AppendAsync(ConfirmationAuditEntry entry, CancellationToken cancellationToken = default);
+    /// <summary>Entries for one commitment, oldest first (departure before arrival).</summary>
+    Task<IReadOnlyList<ConfirmationAuditEntry>> ListByCommitmentIdAsync(
+        Guid commitmentId, CancellationToken cancellationToken = default);
+    /// <summary>Entries for one case, oldest first (follow-up/audit view).</summary>
+    Task<IReadOnlyList<ConfirmationAuditEntry>> ListByCaseIdAsync(
+        Guid caseId, CancellationToken cancellationToken = default);
 }

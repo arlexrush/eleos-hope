@@ -1,5 +1,6 @@
 using EleosHope.Application.Abstractions;
 using EleosHope.Application.IntegrationEvents;
+using EleosHope.Domain.Audit.Aggregates;
 using EleosHope.Domain.Cases.Aggregates;
 using EleosHope.Domain.Cases.Enums;
 using EleosHope.Domain.Coordination.Aggregates;
@@ -186,4 +187,30 @@ internal sealed class FakeNotificationInbox : INotificationInbox
         }
         return Task.FromResult(changed);
     }
+}
+
+/// <summary>
+/// Append-only audit fake: mirrors the unique (CommitmentId, Kind)
+/// index by refusing a second entry for the same confirmation.
+/// </summary>
+internal sealed class FakeConfirmationAuditLog : IConfirmationAuditLog
+{
+    public List<ConfirmationAuditEntry> Store { get; } = [];
+    public Task AppendAsync(ConfirmationAuditEntry entry, CancellationToken cancellationToken = default)
+    {
+        if (Store.Any(e => e.CommitmentId == entry.CommitmentId && e.Kind == entry.Kind))
+            throw new InvalidOperationException("Duplicate confirmation audit entry.");
+        Store.Add(entry);
+        return Task.CompletedTask;
+    }
+    public Task<IReadOnlyList<ConfirmationAuditEntry>> ListByCommitmentIdAsync(
+        Guid commitmentId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<ConfirmationAuditEntry>>(
+            Store.Where(e => e.CommitmentId == commitmentId)
+                .OrderBy(e => e.OccurredAt).ToList());
+    public Task<IReadOnlyList<ConfirmationAuditEntry>> ListByCaseIdAsync(
+        Guid caseId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<ConfirmationAuditEntry>>(
+            Store.Where(e => e.CaseId == caseId)
+                .OrderBy(e => e.OccurredAt).ToList());
 }

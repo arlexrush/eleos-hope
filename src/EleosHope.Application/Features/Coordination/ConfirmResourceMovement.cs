@@ -1,15 +1,26 @@
 using EleosHope.Application.Abstractions;
 using EleosHope.Application.Common;
 using EleosHope.Application.IntegrationEvents;
+using EleosHope.Domain.Audit.Aggregates;
+using EleosHope.Domain.Audit.Enums;
 using EleosHope.Domain.Coordination.Enums;
+using EleosHope.Domain.Notifications.Enums;
 using EleosHope.Domain.Identity.Enums;
 using EleosHope.Domain.SharedKernel.Results;
 
 namespace EleosHope.Application.Features.Coordination;
 
-public sealed record ConfirmResourceDepartureCommand(Guid CommitmentId);
+/// <summary>
+/// Channel defaults to the person's agent: today both confirmations
+/// arrive as MCP tool calls from that agent, and the audit records
+/// exactly that. A future Telegram/console entry point passes its own
+/// channel instead of impersonating the agent.
+/// </summary>
+public sealed record ConfirmResourceDepartureCommand(
+    Guid CommitmentId, ConfirmationChannel Channel = ConfirmationChannel.Agent);
 
-public sealed record ConfirmResourceArrivalCommand(Guid CommitmentId);
+public sealed record ConfirmResourceArrivalCommand(
+    Guid CommitmentId, ConfirmationChannel Channel = ConfirmationChannel.Agent);
 
 /// <summary>
 /// Human state after a movement confirmation. AlreadyConfirmed is true
@@ -34,7 +45,11 @@ public sealed record ResourceMovementResponse(
 /// only the reporting monitor confirms arrival. Each first
 /// confirmation publishes one integration event (outbox, same
 /// transaction) that the Worker turns into inbox + email/Telegram
-/// notices; repeats are idempotent and notify nobody again.
+/// notices; repeats are idempotent and notify nobody again. Every
+/// real transition also appends one immutable audit entry (who, in
+/// which capacity, previous/new status, server time, channel and the
+/// notification generated) in the same transaction; repeats append
+/// nothing, because the audit records transitions, not attempts.
 /// </summary>
 public sealed class ConfirmResourceDepartureHandler(
     ICareCaseRepository cases,
@@ -42,6 +57,7 @@ public sealed class ConfirmResourceDepartureHandler(
     IProviderRepository providers,
     IUnitOfWork unitOfWork,
     IEventPublisher events,
+    IConfirmationAuditLog audit,
     IClock clock,
     ICurrentActor current)
 {
@@ -55,6 +71,7 @@ public sealed class ConfirmResourceDepartureHandler(
             return Result.Failure<ResourceMovementResponse>(loaded.Error);
 
         var commitment = loaded.Value;
+        var previousStatus = commitment.Status;
         var now = clock.UtcNow;
         var confirmed = commitment.ConfirmDeparture(now);
         if (confirmed.IsFailure)
@@ -64,11 +81,23 @@ public sealed class ConfirmResourceDepartureHandler(
         {
             var careCase = await cases.GetByIdAsync(commitment.CaseId, cancellationToken);
             var provider = await providers.GetByIdAsync(commitment.ProviderId, cancellationToken);
+            var eventId = Guid.NewGuid();
+            var recipientActorId = careCase?.ReportedByActorId ?? Guid.Empty;
             await events.PublishAsync(new ResourceDepartureConfirmed(
-                Guid.NewGuid(), now, commitment.Id, commitment.CaseId, commitment.ProviderId,
-                careCase?.ReportedByActorId ?? Guid.Empty,
+                eventId, now, commitment.Id, commitment.CaseId, commitment.ProviderId,
+                recipientActorId,
                 careCase?.PublicLocation.Area ?? string.Empty,
                 provider?.ActorId ?? Guid.Empty), cancellationToken);
+            await audit.AppendAsync(ConfirmationAuditEntry.Record(
+                ConfirmationKind.Departure, commitment.Id, commitment.CaseId,
+                commitment.ProviderId, commitment.OfferId, current.ActorId,
+                current.Role.Has(ActorRole.Administrator)
+                    && provider?.ActorId != current.ActorId
+                    ? ConfirmerRole.Administrator
+                    : ConfirmerRole.Provider,
+                previousStatus, commitment.Status, now, command.Channel,
+                eventId, NotificationKind.ResourceDepartureConfirmed,
+                recipientActorId), cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
         }
 
@@ -85,6 +114,7 @@ public sealed class ConfirmResourceArrivalHandler(
     IProviderRepository providers,
     IUnitOfWork unitOfWork,
     IEventPublisher events,
+    IConfirmationAuditLog audit,
     IClock clock,
     ICurrentActor current)
 {
@@ -110,6 +140,7 @@ public sealed class ConfirmResourceArrivalHandler(
                 ApplicationErrors.Forbidden(
                     "Only the reporting monitor can confirm this resource arrived."));
 
+        var previousStatus = commitment.Status;
         var now = clock.UtcNow;
         var confirmed = commitment.ConfirmArrival(now);
         if (confirmed.IsFailure)
@@ -118,11 +149,22 @@ public sealed class ConfirmResourceArrivalHandler(
         if (confirmed.Value)
         {
             var provider = await providers.GetByIdAsync(commitment.ProviderId, cancellationToken);
+            var eventId = Guid.NewGuid();
+            var recipientActorId = provider?.ActorId ?? Guid.Empty;
             await events.PublishAsync(new ResourceArrivalConfirmed(
-                Guid.NewGuid(), now, commitment.Id, commitment.CaseId, commitment.ProviderId,
+                eventId, now, commitment.Id, commitment.CaseId, commitment.ProviderId,
                 careCase.ReportedByActorId,
                 careCase.PublicLocation.Area,
-                provider?.ActorId ?? Guid.Empty), cancellationToken);
+                recipientActorId), cancellationToken);
+            await audit.AppendAsync(ConfirmationAuditEntry.Record(
+                ConfirmationKind.Arrival, commitment.Id, commitment.CaseId,
+                commitment.ProviderId, commitment.OfferId, current.ActorId,
+                careCase.ReportedByActorId == current.ActorId
+                    ? ConfirmerRole.Monitor
+                    : ConfirmerRole.Administrator,
+                previousStatus, commitment.Status, now, command.Channel,
+                eventId, NotificationKind.ResourceArrivalConfirmed,
+                recipientActorId), cancellationToken);
             await unitOfWork.SaveChangesAsync(cancellationToken);
         }
 

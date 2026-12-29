@@ -38,6 +38,7 @@ public class ResourceMovementTests
     private readonly FakeProviderRepository _providers = new();
     private readonly FakeCommitmentRepository _commitments = new();
     private readonly FakeEventPublisher _events = new();
+    private readonly FakeConfirmationAuditLog _audit = new();
     private readonly FakeClock _clock = new(Now);
     private Guid _caseId;
     private Guid _commitmentId;
@@ -64,12 +65,12 @@ public class ResourceMovementTests
     }
 
     private ConfirmResourceDepartureHandler Departure(Guid actorId) => new(
-        _cases, _commitments, _providers, new FakeUnitOfWork(), _events, _clock,
+        _cases, _commitments, _providers, new FakeUnitOfWork(), _events, _audit, _clock,
         new FakeCurrentActor(actorId, ActorRole.Monitor | ActorRole.Provider,
             Scopes.CommitmentsRespond));
 
     private ConfirmResourceArrivalHandler Arrival(Guid actorId) => new(
-        _cases, _commitments, _providers, new FakeUnitOfWork(), _events, _clock,
+        _cases, _commitments, _providers, new FakeUnitOfWork(), _events, _audit, _clock,
         new FakeCurrentActor(actorId, ActorRole.Monitor | ActorRole.Provider,
             Scopes.CasesReadOwn));
 

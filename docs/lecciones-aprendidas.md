@@ -390,3 +390,17 @@ de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.
   quien le toca puede confirmar, repetir no duplica, y la incidencia
   permanece en la consola lo que tarde el recurso en llegar más un
   día tras la llegada.
+
+- **Las confirmaciones se registran para auditoría (2026-12-29)**:
+  una marca de hora en el compromiso no dice quién confirmó, en qué
+  capacidad, desde qué estado ni por qué canal. Cada transición real
+  de salida/llegada añade una entrada append-only en
+  `confirmation_audit_entries`, en la misma transacción que el cambio
+  de estado y su evento de notificación, con actor, rol usado,
+  compromiso/oferta/caso, estado anterior y nuevo, hora del servidor,
+  canal y notificación generada con su destinatario. Repetir la
+  confirmación no crea segundo registro: la auditoría registra
+  transiciones, no intentos, y el índice único
+  (CommitmentId, Kind) lo impone también ante concurrencia. Sin
+  edición ni borrado: puerto solo append/read, guarda en el
+  DbContext y trigger de PostgreSQL que rechaza UPDATE/DELETE.
