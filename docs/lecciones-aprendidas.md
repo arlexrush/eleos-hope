@@ -648,3 +648,26 @@ de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.
   Una última reautorización tras actualizar; después la sesión
   sobrevive a las recreaciones. Nunca borrar ese volumen salvo
   queriendo invalidar todas las sesiones.
+- **ID2052 persistente al reautorizar (2026-12-29 23:55)**: reintento
+  tras `ef0ef6b` siguió en `invalid_request` client_id inválido, con
+  túnel vivo y discovery respondiendo. `ef0ef6b` no cambia esto: los
+  certificados persistidos salvan tokens, no crean la fila del
+  cliente. En código no hay ruta que borre aplicaciones DCR
+  (logout solo revoca grants por subject; `actualizar-eleos.ps1`
+  recrea api/worker/gateway, nunca postgres ni su volumen), así que
+  el client_id cacheado por el conector se registró contra otra
+  instancia/BD o el volumen de datos se reinició en algún momento;
+  sin acceso a su BD no se puede distinguir cuál, y no se afirma.
+  El callejón era la respuesta: ID2052 no le dice al cliente que se
+  re-registre. Corrección: `UnknownClientRecovery` antes de
+  OpenIddict en authorize/token — cliente desconocido recibe
+  `error=invalid_client` (señal estándar de re-registro) y el
+  navegador una página humana con el paso de recuperación, sin
+  resucitar clientes inventados —; el registro DCR re-lee la fila
+  antes de responder (nunca entrega un client_id no persistido) y
+  devuelve `registration_client_uri`; `AuthSeeder` registra en log
+  cuántos clientes OAuth hay en la BD que sirve la Api, para
+  diagnosticar con evidencia. En su PC: pull + actualizar, y
+  desconectar/reconectar el conector una vez para que se
+  re-registre contra esta BD; después la reautorización funciona a
+  la primera y sobrevive recreaciones.

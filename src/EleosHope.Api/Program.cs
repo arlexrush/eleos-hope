@@ -301,6 +301,11 @@ if (knownProxies.Count > 0)
 // the console never holds a cookie session.
 app.UseCors();
 app.UseRateLimiter();
+// Unknown cached client_id (registered against another
+// instance/database): answer invalid_client / human recovery
+// page before OpenIddict's ID2052 dead end, so the agent
+// re-registers instead of looping on reauthorization.
+app.UseMiddleware<UnknownClientRecovery>();
 app.UseAuthentication();
 app.UseAuthorization();
 

@@ -130,9 +130,23 @@ public static class ClientRegistrationEndpoints
 
         await applications.CreateAsync(descriptor, cancellationToken);
 
+        // DCR persists or it did not happen: re-read from the store
+        // before answering, so a client_id is never handed out
+        // that the next authorize would reject as unknown.
+        if (await applications.FindByClientIdAsync(clientId, cancellationToken) is null)
+            return Results.Json(
+                new
+                {
+                    error = "server_error",
+                    error_description = "Client registration was not persisted; try again."
+                },
+                statusCode: StatusCodes.Status500InternalServerError);
+
         return Results.Created($"/connect/register/{clientId}", new
         {
             client_id = clientId,
+            registration_client_uri =
+                new Uri(new Uri(settings.Value.Issuer), $"connect/register/{clientId}").ToString(),
             client_id_issued_at = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
             client_name = descriptor.DisplayName,
             redirect_uris = redirectUris,
