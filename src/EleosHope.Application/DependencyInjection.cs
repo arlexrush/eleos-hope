@@ -1,5 +1,6 @@
 using EleosHope.Application.Features.Cases;
 using EleosHope.Application.Features.Coordination;
+using EleosHope.Application.Features.Identity;
 using EleosHope.Application.Features.Notifications;
 using EleosHope.Application.Features.Presence;
 using EleosHope.Application.Features.Providers;
@@ -29,6 +30,7 @@ public static class DependencyInjection
         services.AddScoped<ConfirmResourceArrivalHandler>();
         services.AddScoped<ExpireCommitmentsHandler>();
         services.AddScoped<CoordinateCaseHandler>();
+        services.AddScoped<GetMyIdentityHandler>();
         services.AddScoped<ListMyNotificationsHandler>();
         services.AddScoped<MarkNotificationsReadHandler>();
         services.AddScoped<LinkTelegramHandler>();

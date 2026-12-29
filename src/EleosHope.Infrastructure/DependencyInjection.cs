@@ -46,6 +46,7 @@ public static class DependencyInjection
         services.AddScoped<IProviderRepository, ProviderRepository>();
         services.AddScoped<ICommitmentRepository, CommitmentRepository>();
         services.AddScoped<IActorRepository, ActorRepository>();
+        services.AddScoped<IAccountEmailLookup, EfAccountEmailLookup>();
         services.AddScoped<INotificationInbox, EfNotificationInbox>();
         services.AddScoped<IConfirmationAuditLog, EfConfirmationAuditLog>();
         services.AddSingleton<OAuthMailSession>();

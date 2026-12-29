@@ -448,3 +448,18 @@ de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.
   pausar» bajo el vídeo. Ese texto no estaba en `/unirse` —lo
   generaba la consola—; la especificación v1.26 lo prohíbe
   expresamente, y cualquier equivalente.
+- **Usuario autenticado visible (2026-12-29)**: Arlex pidió que en
+  la consola y en la página aparezca siempre quién está
+  autenticado. La cabecera de todas las páginas con sesión muestra
+  nombre y correo de la cuenta Eleos, y «Sin sesión» cuando no hay
+  sesión, para no actuar creyendo ser otra cuenta (monitor con una
+  cuenta, proveedor con otra). Especificación de consola v1.27 con
+  la misma norma para la cabecera de la consola.
+
+- 2026-12-29: ninguna herramienta MCP devolvía la identidad del
+  autenticado, así que la consola no podía distinguir una cuenta de
+  otra. Nueva herramienta `get_my_identity`: nombre, correo,
+  atributos y hora del servidor, solo de la propia sesión, con la
+  autorización de voluntario existente. Especificación v1.28: la
+  cabecera lee la identidad de esta herramienta al conectar y en
+  cada actualización, nunca la adivina ni la guarda de otra sesión.

@@ -41,11 +41,11 @@ public static class SituationRoomEndpoints
             if (gate == Gate.Forbidden)
                 return Results.Content(
                     PageShell.Wrap("Sala situacional", NoPermissionBody,
-                        new PageShell.SessionNav(true, token)),
+                        PageShell.SessionNav.FromUser(context.User, token)),
                     "text/html; charset=utf-8", statusCode: StatusCodes.Status403Forbidden);
             return Results.Content(
                 PageShell.Wrap("Sala situacional", Body,
-                    new PageShell.SessionNav(true, token)),
+                    PageShell.SessionNav.FromUser(context.User, token)),
                 "text/html; charset=utf-8");
         });
 

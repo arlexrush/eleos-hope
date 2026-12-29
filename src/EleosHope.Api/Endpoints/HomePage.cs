@@ -15,7 +15,7 @@ namespace EleosHope.Api.Endpoints;
 /// </summary>
 public static class HomePage
 {
-    public static string Build(bool signedIn, string? displayName, string? role, string? antiforgeryToken)
+    public static string Build(bool signedIn, string? displayName, string? role, string? antiforgeryToken, string? email = null)
     {
         if (!signedIn)
             return PageShell.Wrap("Eleos Hope",
@@ -54,11 +54,11 @@ public static class HomePage
             "<p class=\"muted\">Si Eleos responde y todo está en marcha.</p>" +
             "<div class=\"actions\"><a class=\"btn secondary\" href=\"/estado\">Ver el estado</a></div></section>" +
             "</nav>",
-            new PageShell.SessionNav(true, antiforgeryToken));
+            new PageShell.SessionNav(true, antiforgeryToken, displayName, email));
     }
 
     /// <summary>Human service-status page behind «Estado del servicio».</summary>
-    public static string StatusPage(bool signedIn, string? antiforgeryToken) =>
+    public static string StatusPage(bool signedIn, string? antiforgeryToken, string? displayName = null, string? email = null) =>
         PageShell.Wrap("Estado del servicio",
             "<section class=\"card center\">" + HeartIcon +
             "<h2>Eleos está en marcha</h2>" +
@@ -67,7 +67,7 @@ public static class HomePage
             "tu ordenador.</p>" +
             "<div class=\"actions\">" +
             "<a class=\"btn\" href=\"/\">Volver a la consola</a></div></section>",
-            new PageShell.SessionNav(signedIn, antiforgeryToken));
+            new PageShell.SessionNav(signedIn, antiforgeryToken, displayName, email));
 
     public static string RoleLabel(string role) => role switch
     {

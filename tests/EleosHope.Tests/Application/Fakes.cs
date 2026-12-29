@@ -214,3 +214,11 @@ internal sealed class FakeConfirmationAuditLog : IConfirmationAuditLog
             Store.Where(e => e.CaseId == caseId)
                 .OrderBy(e => e.OccurredAt).ToList());
 }
+
+internal sealed class FakeAccountEmailLookup : IAccountEmailLookup
+{
+    public Dictionary<string, string> Store { get; } = [];
+    public Task<string?> GetEmailBySubjectIdAsync(
+        string subjectId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Store.GetValueOrDefault(subjectId));
+}

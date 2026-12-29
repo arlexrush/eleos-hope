@@ -173,7 +173,7 @@ public sealed class OnboardingPromptTests
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
 
-        Assert.Equal("1.26", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("1.28", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("consola de referencia es la construida por Gemini", spec);
         Assert.Contains("no", spec);
         Assert.Contains("inventar otra", spec);
@@ -204,6 +204,8 @@ public sealed class OnboardingPromptTests
         Assert.Contains("Flujo guiado automático en 5 fases", spec);
         Assert.Contains("avanza solo a", spec);
         Assert.Contains("bucle continuo, sin parar", spec);
+        Assert.Contains("Usuario autenticado visible siempre", spec);
+        Assert.Contains("nombre y correo de la cuenta Eleos", spec);
         Assert.Contains("Sin botones Atrás ni", spec);
         Assert.Contains("Empezar/Siguiente", spec);
         Assert.Contains("no hay autoplay, avance ni", spec);
@@ -353,7 +355,7 @@ public sealed class OnboardingPromptTests
     [Fact]
     public void HomePage_SignedIn_IsMainPageWithNavigationAndHeaderLogout()
     {
-        var html = HomePage.Build(true, "Arlex", "Administrator", "token-123");
+        var html = HomePage.Build(true, "Arlex", "Administrator", "token-123", "arlex@example.org");
 
         Assert.Contains("Ya estás dentro", html);
         Assert.Contains("Arlex", html);
@@ -368,6 +370,9 @@ public sealed class OnboardingPromptTests
         Assert.Contains("/account/logout", header);
         Assert.Contains("Cerrar sesión", header);
         Assert.Contains("token-123", header);
+        // Authenticated user always visible in the header (Arlex, 2026-12-29).
+        Assert.Contains("Arlex", header);
+        Assert.Contains("arlex@example.org", header);
         Assert.DoesNotContain("/account/login", html);
         Assert.DoesNotContain("Registrarme", html);
     }
@@ -392,6 +397,7 @@ public sealed class OnboardingPromptTests
         Assert.Contains("/account/login", header);
         Assert.Contains("Entrar", header);
         Assert.Contains("Registrarme", header);
+        Assert.Contains("Sin sesión", header);
         Assert.DoesNotContain("Cerrar sesión", html);
         Assert.DoesNotContain("Ya estás dentro", html);
         // Situational room is Administrator-only: no public link.
