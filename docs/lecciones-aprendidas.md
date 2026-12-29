@@ -505,3 +505,36 @@ de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.
   cookies `SameSite=None; Secure` en HTTPS solo si hay orígenes
   configurados (Lax por defecto) y token antiforgery legible vía
   `/api/session`. Especificación v1.31, `docs/sesion-consola-cors.md`.
+- **Identidad amarrada al dueño del agente (2026-12-29)**: Arlex
+  decidió que la identidad en la consola es el dueño que autorizó
+  al agente (mandato OAuth) y que no se puede autenticar a Eleos
+  cualquier usuario desde una consola ajena. Sustituye la sesión
+  cookie/CORS en consola (v1.30/v1.31): retirados `GET /api/session`,
+  login/registro JSON, CORS con credenciales y
+  `CONSOLE_ALLOWED_ORIGINS`; cookies siempre `SameSite=Lax`;
+  login/registro solo formularios web same-site en el host auth.
+  Cambiar de cuenta = revocar y reautorizar con consentimiento;
+  registro = cuenta y mandato juntos. Identidad visible vía
+  `get_my_identity`. Especificación v1.32; el test
+  `ConsoleSpec_IsVersionedAndCarriesAntiSimulationRule` exige ahora
+  `GET/POST …/account/join|login` en el host auth y la ausencia del
+  contrato JSON retirado.
+- **client_id inválido al reautorizar (ID2052, 2026-12-29)**: al
+  reautorizar el agente como `ignakee@gmail.com`, OpenIddict respondió
+  `invalid_request` «The specified 'client_id' is invalid». Verificado
+  en código: el cliente DCR persiste en PostgreSQL
+  (`openiddict.Applications`, EF Core), no en memoria, y el logout solo
+  revoca tokens/autorizaciones por subject — nunca borra la aplicación
+  ni toca mandatos de otras cuentas. Un client_id inválido significa
+  que esa fila no existe en la BD a la que apunta la Api (registro
+  hecho contra otra instancia/BD o volumen de datos reiniciado) y el
+  agente reutiliza el client_id cacheado sin re-registrarse. No se
+  resucitan clientes desconocidos en authorize: cualquiera podría
+  inventar cliente y redirect URI. Corrección: registro DCR
+  idempotente (mismo nombre + redirect_uris devuelve el client_id
+  persistido) y `GET /connect/register/{clientId}` para comprobar si
+  el registro sigue vivo antes de autorizar. Recuperación en el PC:
+  desconectar/reconectar el conector del agente para que se
+  re-registre, y comprobar que el volumen
+  `eleos-hope-dev_postgres-data` y `POSTGRES_DB` de `.env.dev` no
+  cambiaron.

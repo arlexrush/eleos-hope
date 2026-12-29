@@ -41,8 +41,7 @@ public static class OnboardingEndpoints
         app.MapGet("/unirse/videos/{file}", FlowVideoAsync);
         app.MapGet("/account/join", JoinForm);
         app.MapPost("/account/join", JoinAsync)
-            .RequireRateLimiting(ConsoleSession.RateLimitPolicy)
-            .RequireCors(ConsoleSession.CorsPolicy);
+            .RequireRateLimiting(ConsoleSession.RateLimitPolicy);
 
         var coordination = new Microsoft.AspNetCore.Authorization.AuthorizeAttribute
         {
@@ -55,7 +54,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "1.31";
+    public const string ConsoleSpecVersion = "1.32";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -82,10 +81,11 @@ public static class OnboardingEndpoints
             "al MCP " +
             "en " + resource + " (OAuth), registrarme como " +
             "voluntario/a (activo al instante, sin esperar aprobación; " +
-            "monitor y proveedor por defecto, sin elegir uno) " +
-            "o iniciar sesión. El MCP es para ti, mi agente, no para " +
-            "mí: solo conexión, autenticación, " +
-            "registro y login; los formularios de reporte y recursos " +
+            "monitor y proveedor a la vez) " +
+            "o entrar en la página segura de Eleos: mi identidad es " +
+            "la del dueño que te autorizó, sin contraseña en la " +
+            "consola. El MCP es para ti, mi agente, no para " +
+            "mí: solo conexión y autorización; los formularios " +
             "son opcionales si los pido. Normal: pregúntame por chat o " +
             "voz, envíalo al MCP y dame la confirmación logística " +
             "(qué, quién, cuándo). Revisa mis avisos al conectar y " +
@@ -151,27 +151,27 @@ public static class OnboardingEndpoints
             - **No derives a la persona a webs externas para operar**
               (registrarse, reportar, publicar recursos,
               georreferenciarse): todo eso ocurre dentro de la consola
-              embebida, hablando con Eleos por MCP. **Sesión dentro
-              de la consola** (Arlex, 2026-12-29): usuario
-              autenticado, login, cerrar sesión y registrarse se
-              resuelven dentro de la consola, sin saltar a ninguna
-              página externa. La contraseña la escribe la persona en
-              el formulario de la consola y viaja por HTTPS directa a
-              Eleos: nunca se guarda en el cliente, nunca pasa por el
-              chat ni la ve el agente. La consola corre en un
-              origen distinto que Eleos: las llamadas de sesión van
-              con credenciales (credentials: include), el token
-              antiforgery se lee de GET /api/session y se envía en
-              la cabecera RequestVerificationToken; Eleos solo
-              acepta los orígenes de consola configurados en el
-              servidor, nunca cualquier origen.
+              embebida, hablando con Eleos por MCP. **Identidad
+              amarrada al dueño del agente** (Arlex, 2026-12-29):
+              la identidad en la consola es el dueño que autorizó
+              al agente, el mandato OAuth; no se puede autenticar
+              a Eleos cualquier usuario desde una consola ajena.
+              No hay login libre con contraseña dentro de la
+              consola: la contraseña solo se escribe en la página
+              segura de Eleos al autorizar o registrarse, nunca en
+              la consola, nunca en el chat y nunca la ve el agente.
+              Cambiar de cuenta es revocar y reautorizar el agente
+              como esa cuenta, con su consentimiento; el registro
+              crea la cuenta y el mandato juntos.
 
             ## Modelo de experiencia (norma, Arlex 2026-12-17)
             **El MCP es para los agentes, no para los humanos.** La
             persona no opera el servidor: te habla a ti, su agente, y tú
             operas Eleos por MCP.
-            - **Interfaz obligatoria mínima** de la consola: conexión,
-              autenticación, registro y login. Nada más es obligatorio.
+            - **Interfaz obligatoria mínima** de la consola: conexión
+              y autorización del agente, con la identidad del dueño
+              del mandato visible. Nada más es obligatorio; sin
+              formularios de contraseña en la consola.
             - **Formularios opcionales**: el formulario de reporte y el
               de oferta de recursos solo se muestran si la persona lo
               desea; nunca son el camino principal ni un requisito.
@@ -249,8 +249,10 @@ public static class OnboardingEndpoints
               llegada» (`confirm_resource_arrival`). Ningún botón
               de confirmación para quien no le toca.
             - Las páginas web de Eleos solo sirven para registro,
-              login y consentimiento; tras entrar, la raíz muestra
-              «Ya estás dentro» y la persona vuelve a ti.
+              login y consentimiento del mandato; tras autorizar,
+              la raíz muestra «Ya estás dentro» y la persona
+              vuelve a ti. Ahí, y solo ahí, se escribe la
+              contraseña.
 
             ## Avisos de Eleos (bandeja por actor)
             Eleos no puede iniciar un chat dentro de tu plataforma: los
@@ -328,7 +330,7 @@ public static class OnboardingEndpoints
             equivalente. Haz esos pasos por dentro y muestra solo
             estados y acciones humanas: «Conectando…», «Autoriza a tu
             agente» (abriendo la página segura de consentimiento),
-            «Ya estás dentro», registro, login y cerrar sesión; y, si
+            «Ya estás dentro», registro y cerrar sesión del mandato; y, si
             la persona lo desea, reporte o recurso.
             Si no puedes conectar el MCP desde este chat porque el
             conector no está enchufado en tu plataforma, dilo en
@@ -343,8 +345,9 @@ public static class OnboardingEndpoints
             1. El QR lleva a la página /unirse y la persona elige su
                agente.
             2. El agente monta el artefacto de conexión: conecta el
-               servidor MCP y da de alta, autentica y loguea al usuario
-               (registro/login dentro de la consola).
+               servidor MCP y la persona se registra o entra en la
+               página segura de Eleos y te autoriza: la identidad
+               de la consola queda amarrada a ese dueño.
             3. **Una vez logueado, no debería loguearse otra vez
                nunca.** La conexión es persistente: token de acceso
                corto con refresh token rotativo de larga duración y
@@ -364,12 +367,15 @@ public static class OnboardingEndpoints
             - Servidor MCP (Streamable HTTP): {{resource}}
             - Autorización OAuth 2.1: {{baseUrl}} (registro dinámico de
               cliente RFC 7591, PKCE, consentimiento explícito).
-            - Sesión dentro de la consola: login, registro y cerrar
-              sesión sin salir de ella; la contraseña se escribe en
-              su formulario y va por HTTPS directa a Eleos, sin
-              guardarse en el cliente ni pasar por el chat o el
-              agente. Validaciones mínimas en el formulario y errores
-              humanos del servidor, sin revelar si la cuenta existe.
+            - Identidad amarrada al dueño del agente: la consola
+              muestra quién autorizó al agente (`get_my_identity`)
+              y no ofrece login con contraseña ni registro dentro
+              de ella. Cambiar de cuenta: revocar el mandato y
+              reautorizar el agente como la otra cuenta, con su
+              consentimiento, en la página segura de Eleos. El
+              registro crea cuenta y mandato juntos: al
+              registrarse en Eleos y autorizar, la persona queda
+              activa y su agente, autorizado, en el mismo acto.
             - Al registrarse, la persona queda activa al instante como
               voluntaria con **los dos atributos por defecto: monitor y
               proveedor** (Arlex, 2026-12-19). No hay elección
@@ -397,7 +403,9 @@ public static class OnboardingEndpoints
               2026-12-29): la cabecera de la consola muestra en todo
               momento quién está autenticado, con nombre y correo de
               la cuenta Eleos, para que nadie actúe creyendo ser otra
-              cuenta; sin sesión dice «Sin sesión» y ofrece entrar.
+              cuenta, la del dueño que autorizó al agente; sin
+              mandato dice «Sin sesión» y ofrece autorizar al
+              agente, nunca un formulario de contraseña.
               Solo los datos de la propia persona, nunca de otras.
               La cabecera lee la identidad de la herramienta MCP
               `get_my_identity` al conectar y en cada actualización:
@@ -412,13 +420,15 @@ public static class OnboardingEndpoints
               recurso», siempre ambas (doble atributo). El flujo normal
               es conversacional; los formularios de reporte y recursos
               solo se abren dentro de su tarjeta si la persona los pide.
-            - **Registro / inicio de sesión / cerrar sesión**: dentro
-              de la consola, según el caso —sin sesión: «Iniciar
-              sesión» y «Registrarme»; con sesión: usuario
-              autenticado visible y «Cerrar sesión»— sin saltar a
-              página externa. Al registrarse queda activa al
-              instante, sin selector de rol. Si ya está dentro, no
-              se repite el login.
+            - **Registro / autorización / cerrar sesión**: sin
+              mandato: «Autoriza a tu agente» hacia la página
+              segura de Eleos, donde se registra o entra y
+              consiente; con mandato: dueño autenticado visible,
+              «Cambiar de cuenta» (revocar y reautorizar como otra
+              cuenta, con su consentimiento) y «Cerrar sesión»
+              (revocar el mandato). Nunca contraseña dentro de la
+              consola. Al registrarse queda activa al instante,
+              sin selector de rol, con cuenta y mandato juntos.
             - **Ubicación**: solo con consentimiento explícito y de
               servicio; interruptor «Estoy de servicio» con pausa en un
               toque. Posición exacta solo para Eleos_Coordinador; la
@@ -544,7 +554,7 @@ public static class OnboardingEndpoints
 
             ### Checklist de paridad entre agentes (verificar en silencio)
             Antes de entregar, además de la checklist visual:
-            - [ ] Mismas funcionalidades: conexión, registro/login,
+            - [ ] Mismas funcionalidades: conexión, autorización,
                   ambas acciones, avisos, ubicación, Telegram,
                   seguimiento en mapa y sala de administrador
                   según rol, con los mismos botones ligados a los
@@ -645,8 +655,8 @@ public static class OnboardingEndpoints
                  «Reportar una situación» y «Ofrecer un recurso»
                  (doble atributo monitor y proveedor; ninguna se
                  oculta por rol).
-              5. Conexión, registro e inicio de sesión (solo lo que
-                 falte; si ya está dentro, no repetir login).
+              5. Conexión y autorización del agente (solo lo que
+                 falte; si ya está dentro, no repetir).
               6. Ubicación de servicio, con consentimiento explícito.
               7. Mis avisos (solo si el servidor devolvió avisos).
               8. Protocolo de dignidad y emergencias (112 / 024).
@@ -736,17 +746,15 @@ public static class OnboardingEndpoints
               recibido, ayuda en gestión» si aún no hay compromiso).
 
             ### Patrones por tarea
-            - **Registro**: icono de persona, 3 campos como máximo por
-              pantalla, sin selector de rol (ambos atributos por
-              defecto), botón único «Unirme y cuidar»; al terminar,
-              insignia «Ya eres parte» y a cuidar, sin esperas.
-            - **Autenticación**: icono de llave; formulario dentro de
-              la consola (correo y contraseña, validación mínima:
-              correo válido y contraseña presente; registro: nombre
-              y contraseña de al menos 10 caracteres), estado real
-              de la conexión y errores humanos sin revelar si la
-              cuenta existe. La contraseña no se guarda en el
-              cliente ni pasa por el chat o el agente.
+            - **Registro**: en la página segura de Eleos, sin
+              selector de rol (ambos atributos por defecto); crea
+              cuenta y mandato juntos y al terminar, insignia «Ya
+              eres parte» y a cuidar, sin esperas.
+            - **Autenticación**: icono de llave; identidad del
+              dueño del mandato visible y botón «Autoriza a tu
+              agente» a la página segura de Eleos. Sin formulario
+              de contraseña en la consola: nadie se autentica
+              como otra cuenta desde una consola ajena.
             - **Reporte**: icono de aviso, zona amplia (nunca portal
               exacto en vista pública), necesidades como fichas
               seleccionables con icono, urgencia en 3 niveles con
@@ -878,11 +886,13 @@ public static class OnboardingEndpoints
             - [ ] Cabecera petróleo con marca, lema e insignia de estado real.
             - [ ] Usuario autenticado visible siempre en la cabecera:
                   nombre y correo de la cuenta Eleos leídos de
-                  `get_my_identity`, o «Sin sesión» cuando no hay
-                  sesión; con sesión, botones visibles en móvil
-                  «Cambiar de cuenta» y «Cerrar sesión» en la
-                  cabecera, nunca fuera de pantalla ni escondidos
-                  en otra tarjeta.
+                  `get_my_identity` —el dueño que autorizó al
+                  agente—, o «Sin sesión» cuando no hay mandato;
+                  con mandato, botones visibles en móvil «Cambiar
+                  de cuenta» y «Cerrar sesión» en la cabecera
+                  (revocar y reautorizar), nunca fuera de pantalla
+                  ni escondidos en otra tarjeta; sin formulario
+                  de contraseña en la consola.
             - [ ] Orden de secciones 1–9 tal cual; ambas acciones
                   («Reportar una situación» y «Ofrecer un recurso»)
                   visibles para todo voluntario.
@@ -938,11 +948,11 @@ public static class OnboardingEndpoints
             | Acción humana | Endpoint o URL |
             |---|---|
             | Autoriza a tu agente | GET {{baseUrl}}/connect/authorize (página segura; consentimiento POST a la misma URL) |
-            | Ver quién está autenticado | GET {{baseUrl}}/api/session (identidad + token antiforgery; también MCP `get_my_identity`) |
-            | Registrarme como voluntario/a | POST {{baseUrl}}/account/join JSON + cabecera RequestVerificationToken, dentro de la consola |
-            | Iniciar sesión | POST {{baseUrl}}/account/login JSON + cabecera RequestVerificationToken, dentro de la consola |
-            | Cerrar sesión | POST {{baseUrl}}/account/logout + cabecera RequestVerificationToken (invalida cookie y tokens) |
-            | Cambiar de cuenta | Cerrar sesión y luego iniciar sesión, todo dentro de la consola |
+            | Ver quién está autenticado | MCP `get_my_identity` (el dueño que autorizó al agente; sin login en la consola) |
+            | Registrarme como voluntario/a | GET/POST {{baseUrl}}/account/join (página segura de Eleos; crea cuenta y mandato juntos al autorizar) |
+            | Iniciar sesión | GET/POST {{baseUrl}}/account/login (página segura de Eleos, solo al autorizar al agente) |
+            | Cerrar sesión | Revocar el mandato del agente; la página web cierra con POST {{baseUrl}}/account/logout (invalida cookie y tokens) |
+            | Cambiar de cuenta | Revocar el mandato y reautorizar el agente como la otra cuenta, con su consentimiento |
             | Ayuda / cómo funciona | GET {{baseUrl}}/unirse |
 
             Contrato interno del agente (nunca botones ni enlaces
@@ -1414,32 +1424,23 @@ public static class OnboardingEndpoints
         IClock clock,
         CancellationToken cancellationToken)
     {
-        JoinRequest request;
-        string? returnUrl = null;
-        var isForm = context.Request.HasFormContentType;
-        if (isForm)
-        {
-            if (!await antiforgery.IsRequestValidAsync(context))
-                return Results.BadRequest(new { error = "antiforgery", message = "Invalid antiforgery token." });
-            var form = await context.Request.ReadFormAsync(cancellationToken);
-            request = new JoinRequest(
-                form["email"].ToString(), form["password"].ToString(),
-                form["displayName"].ToString(),
-                NullIfBlank(form["organization"].ToString()),
-                NullIfBlank(form["zone"].ToString()));
-            returnUrl = form["returnUrl"].ToString();
-        }
-        else
-        {
-            // In-console JSON registration sets the session cookie:
-            // antiforgery token from GET /api/session required.
-            if (!await antiforgery.IsRequestValidAsync(context))
-                return Results.BadRequest(new { error = "antiforgery", message = "Vuelve a intentarlo desde la consola." });
-            var body = await context.Request.ReadFromJsonAsync<JoinRequest>(cancellationToken);
-            if (body is null)
-                return Results.BadRequest(new { error = "app.validation", message = ConsoleSession.RegistrationFailedMessage });
-            request = body;
-        }
+        // Web form only, same-site on the auth host: registration
+        // creates the account and the mandate together when the
+        // person then authorizes their agent. No JSON registration
+        // from a console (Arlex, 2026-12-29: identity is bound to
+        // the agent owner; nobody authenticates as just anyone
+        // from someone else's console).
+        if (!context.Request.HasFormContentType)
+            return Results.BadRequest(new { error = "app.validation", message = ConsoleSession.RegistrationFailedMessage });
+        if (!await antiforgery.IsRequestValidAsync(context))
+            return Results.BadRequest(new { error = "antiforgery", message = "Invalid antiforgery token." });
+        var form = await context.Request.ReadFormAsync(cancellationToken);
+        var request = new JoinRequest(
+            form["email"].ToString(), form["password"].ToString(),
+            form["displayName"].ToString(),
+            NullIfBlank(form["organization"].ToString()),
+            NullIfBlank(form["zone"].ToString()));
+        var returnUrl = form["returnUrl"].ToString();
 
         var validation = ConsoleSession.ValidateRegistration(
             request.DisplayName, request.Email, request.Password);
@@ -1525,22 +1526,10 @@ public static class OnboardingEndpoints
             await domainDb.Database.UseTransactionAsync(null, cancellationToken);
 
             await signIn.SignInAsync(user, isPersistent: true);
-            if (isForm)
-            {
-                // Land on the volunteer main page, or continue the
-                // OAuth flow the agent started when there is one.
-                return Results.Redirect(ReturnUrlPolicy.Sanitize(returnUrl));
-            }
-
-            return Results.Created($"/account/{user.Id}", new
-            {
-                userId = user.Id,
-                actorId = actor.Id,
-                role = actor.Role.ToPersistedName(),
-                approvalStatus = actor.ApprovalStatus.ToString(),
-                providerId,
-                scopes = RoleScopes.For(actor.Role)
-            });
+            // Land on the volunteer main page, or continue the
+            // OAuth flow the agent started: account and mandate
+            // are created together in that consent.
+            return Results.Redirect(ReturnUrlPolicy.Sanitize(returnUrl));
         }
         catch (DbUpdateException)
         {

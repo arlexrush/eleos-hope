@@ -3,54 +3,17 @@ using System.Net.Mail;
 namespace EleosHope.Api.Endpoints;
 
 /// <summary>
-/// Minimal, human validation for the in-console session forms
-/// (Arlex, 2026-12-29): login, registration and logout resolve inside
-/// the console, never by jumping to an external page. The password is
-/// typed by the person in the console and sent over HTTPS straight to
-/// Eleos; it is never stored in the client, never logged and never
-/// passes through the chat or the agent. Errors never reveal whether
-/// an account exists.
+/// Minimal, human validation for the Eleos web account forms
+/// (login and registration on the auth host). Identity in the
+/// console is bound to the agent owner who granted the OAuth
+/// mandate (Arlex, 2026-12-29): there is no free password login
+/// inside the console and no cross-site console session, so these
+/// forms only ever run same-site on Eleos pages. Errors never
+/// reveal whether an account exists.
 /// </summary>
 public static class ConsoleSession
 {
-    public const string RateLimitPolicy = "console-auth";
-
-    /// <summary>CORS policy for the in-console session endpoints only.</summary>
-    public const string CorsPolicy = "console-session";
-
-    /// <summary>
-    /// Parses the configured console origins (CSV). Only exact
-    /// http(s) origins survive: scheme + host + optional port, or a
-    /// wildcard subdomain such as https://*.example.com. A bare "*",
-    /// paths, queries and userinfo are rejected, so credentials are
-    /// never allowed for just any origin (Arlex, 2026-12-29: the
-    /// console runs on a different origin than Eleos).
-    /// </summary>
-    public static string[] ParseConsoleOrigins(string? csv) =>
-        (csv ?? string.Empty)
-            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(NormalizeOrigin)
-            .OfType<string>()
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-
-    private static string? NormalizeOrigin(string value)
-    {
-        var wildcard = value.Contains("://*.", StringComparison.Ordinal);
-        var probe = wildcard ? value.Replace("://*.", "://wildcard.", StringComparison.Ordinal) : value;
-        if (!Uri.TryCreate(probe, UriKind.Absolute, out var uri)
-            || uri.Scheme is not ("http" or "https")
-            || !string.IsNullOrEmpty(uri.UserInfo)
-            || uri.AbsolutePath != "/"
-            || !string.IsNullOrEmpty(uri.Query)
-            || !string.IsNullOrEmpty(uri.Fragment)
-            || string.IsNullOrWhiteSpace(uri.Host))
-            return null;
-        var host = wildcard ? "*." + uri.Host["wildcard.".Length..] : uri.Host;
-        return uri.IsDefaultPort
-            ? $"{uri.Scheme}://{host}"
-            : $"{uri.Scheme}://{host}:{uri.Port}";
-    }
+    public const string RateLimitPolicy = "account-auth";
 
     public const string InvalidCredentialsMessage =
         "Correo o contraseña incorrectos. Revisa los datos e inténtalo de nuevo.";

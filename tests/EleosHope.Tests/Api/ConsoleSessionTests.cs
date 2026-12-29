@@ -4,9 +4,10 @@ using Xunit;
 namespace EleosHope.Tests.Api;
 
 /// <summary>
-/// In-console session (Arlex, 2026-12-29): login, registration and
-/// logout resolve inside the console with minimal validation and
-/// human errors that never reveal whether an account exists.
+/// Web account forms + identity bound to the agent owner (Arlex,
+/// 2026-12-29): no free password login inside the console; minimal
+/// validation and human errors that never reveal whether an
+/// account exists.
 /// </summary>
 public class ConsoleSessionTests
 {
@@ -36,36 +37,22 @@ public class ConsoleSessionTests
     }
 
     [Fact]
-    public void Spec_CarriesInConsoleSessionNorm()
+    public void Spec_BindsIdentityToAgentOwner()
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(
             "https://eleos.example/mcp", "https://eleos.example/");
-        Assert.Equal("1.31", OnboardingEndpoints.ConsoleSpecVersion);
-        Assert.Contains("credentials: include", spec);
-        Assert.Contains("nunca cualquier origen", spec);
-        Assert.Contains("Sesión dentro", spec);
-        Assert.Contains("sin saltar a ninguna", spec);
-        Assert.Contains("/api/session", spec);
-        Assert.Contains("RequestVerificationToken", spec);
-        Assert.Contains("nunca se guarda en el cliente", spec);
-    }
-
-    [Fact]
-    public void ParseConsoleOrigins_OnlyExactHttpOriginsSurvive()
-    {
-        var origins = ConsoleSession.ParseConsoleOrigins(
-            "https://muse.ai, https://*.example.com:8443, *, " +
-            "https://evil.example/path, ftp://x.example, " +
-            "https://user:pass@x.example, no-es-url, https://muse.ai");
-        Assert.Equal(
-            ["https://muse.ai", "https://*.example.com:8443"], origins);
-    }
-
-    [Fact]
-    public void ParseConsoleOrigins_EmptyMeansNoCrossSiteSession()
-    {
-        Assert.Empty(ConsoleSession.ParseConsoleOrigins(null));
-        Assert.Empty(ConsoleSession.ParseConsoleOrigins(""));
-        Assert.Empty(ConsoleSession.ParseConsoleOrigins("*"));
+        Assert.Equal("1.32", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Contains("Identidad", spec);
+        Assert.Contains("amarrada al dueño del agente", spec);
+        Assert.Contains("no se puede autenticar", spec);
+        Assert.Contains("cualquier usuario desde una consola ajena", spec);
+        Assert.Contains("No hay login libre con contraseña dentro de la", spec);
+        Assert.Contains("revocar y reautorizar el agente", spec);
+        Assert.Contains("crea la cuenta y el mandato juntos", spec);
+        Assert.Contains("get_my_identity", spec);
+        // The retired in-console cookie/CORS session is gone.
+        Assert.DoesNotContain("/api/session", spec);
+        Assert.DoesNotContain("credentials: include", spec);
+        Assert.DoesNotContain("RequestVerificationToken, dentro de la consola", spec);
     }
 }

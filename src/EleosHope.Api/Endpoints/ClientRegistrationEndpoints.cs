@@ -12,12 +12,63 @@ namespace EleosHope.Api.Endpoints;
 /// authorization-code + refresh only, PKCE mandatory and explicit consent;
 /// requested scopes are intersected with the Eleos scopes. The token still
 /// only carries the scopes the person's mandate allows.
+///
+/// Clients persist in PostgreSQL (openiddict.Applications via EF Core),
+/// never in memory: recreating the Api container keeps every client_id
+/// valid. Registration is idempotent for the same client_name +
+/// redirect_uris, so an agent that re-registers gets its existing
+/// client_id back instead of accumulating duplicates. A client_id the
+/// database does not know (registered against another instance/database,
+/// or the data volume was reset) stays invalid on purpose: resurrecting
+/// unknown clients at authorize time would let anyone invent a client
+/// and redirect URI. The agent must re-register (RFC 7591) instead;
+/// GET /connect/register/{clientId} lets it check first (RFC 7592 read).
 /// </summary>
 public static class ClientRegistrationEndpoints
 {
     public static void MapClientRegistrationEndpoints(this WebApplication app)
     {
         app.MapPost("/connect/register", RegisterAsync);
+        app.MapGet("/connect/register/{clientId}", ReadAsync);
+    }
+
+    /// <summary>
+    /// Same dynamically-registered client: same display name and exactly
+    /// the same redirect URI set. Pure and unit-tested; the client_id of
+    /// a public PKCE client is not a secret, so returning the existing
+    /// registration to an identical request leaks nothing.
+    /// </summary>
+    public static bool IsSameClient(
+        string? existingClientId, string? existingDisplayName,
+        IEnumerable<string> existingRedirectUris,
+        string requestedDisplayName, IEnumerable<string> requestedRedirectUris) =>
+        existingClientId is not null
+        && existingClientId.StartsWith("dcr-", StringComparison.Ordinal)
+        && string.Equals(existingDisplayName, requestedDisplayName, StringComparison.Ordinal)
+        && existingRedirectUris.ToHashSet(StringComparer.Ordinal)
+            .SetEquals(requestedRedirectUris);
+
+    private static async Task<IResult> ReadAsync(
+        string clientId,
+        IOpenIddictApplicationManager applications,
+        CancellationToken cancellationToken)
+    {
+        var application = await applications.FindByClientIdAsync(clientId, cancellationToken);
+        if (application is null)
+            return Results.Json(
+                new { error = "invalid_client", error_description = "Unknown client_id; register again." },
+                statusCode: StatusCodes.Status404NotFound);
+        var descriptor = new OpenIddictApplicationDescriptor();
+        await applications.PopulateAsync(descriptor, application, cancellationToken);
+        return Results.Ok(new
+        {
+            client_id = descriptor.ClientId,
+            client_name = descriptor.DisplayName,
+            redirect_uris = descriptor.RedirectUris.Select(uri => uri.ToString()),
+            grant_types = new[] { "authorization_code", "refresh_token" },
+            response_types = new[] { "code" },
+            token_endpoint_auth_method = "none"
+        });
     }
 
     private static async Task<IResult> RegisterAsync(
@@ -64,11 +115,42 @@ public static class ClientRegistrationEndpoints
         // register without listing every scope they later request.
         var grantedScopes = allowedScopes;
 
+        var displayName = GetString(body, "client_name") ?? "MCP client";
+
+        // Idempotent re-registration: the same agent (name + redirect
+        // URIs) gets its persisted client_id back, across Api recreates
+        // and reauthorizations as a different account. Materialise
+        // first, like AuthSeeder: populating while streaming on the
+        // same connection fails.
+        var existing = new List<object>();
+        await foreach (var application in applications.ListAsync(cancellationToken: cancellationToken))
+            existing.Add(application);
+        foreach (var application in existing)
+        {
+            var candidate = new OpenIddictApplicationDescriptor();
+            await applications.PopulateAsync(candidate, application, cancellationToken);
+            if (!IsSameClient(candidate.ClientId, candidate.DisplayName,
+                    candidate.RedirectUris.Select(uri => uri.ToString()),
+                    displayName, redirectUris))
+                continue;
+            return Results.Created($"/connect/register/{candidate.ClientId}", new
+            {
+                client_id = candidate.ClientId,
+                client_id_issued_at = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+                client_name = candidate.DisplayName,
+                redirect_uris = redirectUris,
+                grant_types = new[] { "authorization_code", "refresh_token" },
+                response_types = new[] { "code" },
+                token_endpoint_auth_method = "none",
+                scope = string.Join(' ', grantedScopes)
+            });
+        }
+
         var clientId = "dcr-" + Guid.NewGuid().ToString("N");
         var descriptor = new OpenIddictApplicationDescriptor
         {
             ClientId = clientId,
-            DisplayName = GetString(body, "client_name") ?? "MCP client",
+            DisplayName = displayName,
             ClientType = ClientTypes.Public,
             ConsentType = ConsentTypes.Explicit,
             Permissions =

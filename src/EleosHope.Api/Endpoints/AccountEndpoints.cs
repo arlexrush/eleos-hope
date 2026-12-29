@@ -34,7 +34,6 @@ public static class AccountEndpoints
     public sealed record RegisterRequest(
         string InvitationToken, string Email, string Password, string DisplayName);
 
-    public sealed record LoginRequest(string Email, string Password);
 
     public static void MapAccountEndpoints(this WebApplication app)
     {
@@ -50,51 +49,12 @@ public static class AccountEndpoints
             .RequireRateLimiting(ConsoleSession.RateLimitPolicy);
         app.MapGet("/account/login", LoginForm);
         app.MapPost("/account/login", LoginAsync)
-            .RequireRateLimiting(ConsoleSession.RateLimitPolicy)
-            .RequireCors(ConsoleSession.CorsPolicy);
-        app.MapPost("/account/logout", LogoutAsync)
-            .RequireCors(ConsoleSession.CorsPolicy);
-        // In-console session (Arlex, 2026-12-29): identity + antiforgery
-        // token for the console header and its login/register/logout
-        // forms, without jumping to an external page.
-        app.MapGet("/api/session", SessionAsync)
-            .RequireCors(ConsoleSession.CorsPolicy);
-    }
-
-    private static async Task<IResult> SessionAsync(
-        HttpContext context,
-        IAntiforgery antiforgery,
-        IActorRepository actors,
-        IClock clock,
-        CancellationToken cancellationToken)
-    {
-        var csrfToken = antiforgery.GetAndStoreTokens(context).RequestToken;
-        if (context.User.Identity?.IsAuthenticated != true)
-            return Results.Ok(new
-            {
-                authenticated = false,
-                user = (object?)null,
-                csrfToken,
-                serverTime = clock.UtcNow
-            });
-        var subject = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
-        var actor = subject is null
-            ? null
-            : await actors.GetBySubjectIdAsync(subject, cancellationToken);
-        var nav = PageShell.SessionNav.FromUser(context.User);
-        return Results.Ok(new
-        {
-            authenticated = true,
-            user = new
-            {
-                displayName = actor?.DisplayName ?? nav.DisplayName,
-                email = nav.Email,
-                role = actor?.Role.ToPersistedName(),
-                actorId = actor?.Id
-            },
-            csrfToken,
-            serverTime = clock.UtcNow
-        });
+            .RequireRateLimiting(ConsoleSession.RateLimitPolicy);
+        app.MapPost("/account/logout", LogoutAsync);
+        // No /api/session and no JSON login (Arlex, 2026-12-29):
+        // console identity is the agent owner bound to the OAuth
+        // mandate, read via MCP get_my_identity. Nobody logs in
+        // with a password inside someone else's console.
     }
 
     private static async Task<IResult> LogoutAsync(
@@ -106,10 +66,9 @@ public static class AccountEndpoints
         IOpenIddictAuthorizationManager authorizations,
         CancellationToken cancellationToken)
     {
-        // Cookie-clearing is state-changing in both shapes (browser form
-        // and in-console JSON): antiforgery always required.
+        // Cookie-clearing is state-changing: antiforgery always required.
         if (!await antiforgery.IsRequestValidAsync(context))
-            return Results.BadRequest(new { error = "antiforgery", message = "Vuelve a intentarlo desde la consola." });
+            return Results.BadRequest(new { error = "antiforgery", message = "Vuelve a intentarlo desde la página de Eleos." });
         string? returnUrl = null;
         if (context.Request.HasFormContentType)
         {
@@ -123,15 +82,32 @@ public static class AccountEndpoints
         if (user is not null)
         {
             await users.UpdateSecurityStampAsync(user);
-            await foreach (var token in tokens.FindBySubjectAsync(user.Id.ToString(), cancellationToken))
-                await tokens.TryRevokeAsync(token, cancellationToken);
-            await foreach (var authorization in authorizations.FindBySubjectAsync(user.Id.ToString(), cancellationToken))
-                await authorizations.TryRevokeAsync(authorization, cancellationToken);
+            await RevokeSubjectGrantsAsync(
+                tokens, authorizations, user.Id.ToString(), cancellationToken);
         }
         await signIn.SignOutAsync();
-        if (context.Request.HasFormContentType)
-            return Results.Redirect(ReturnUrlPolicy.Sanitize(returnUrl));
-        return Results.Ok(new { signedOut = true });
+        return Results.Redirect(ReturnUrlPolicy.Sanitize(returnUrl));
+    }
+
+    /// <summary>
+    /// Revokes only this person's grants (tokens + authorizations found
+    /// by subject). It never deletes the OAuth application: the agent's
+    /// dynamically-registered client_id must survive logout and account
+    /// switching, so reauthorizing as another account reuses the same
+    /// client. Other accounts' mandates are untouched because every
+    /// lookup is scoped to this subject. Revoking a mandate is not
+    /// deleting the client (Arlex, 2026-12-29, ID2052 incident).
+    /// </summary>
+    internal static async Task RevokeSubjectGrantsAsync(
+        IOpenIddictTokenManager tokens,
+        IOpenIddictAuthorizationManager authorizations,
+        string subjectId,
+        CancellationToken cancellationToken)
+    {
+        await foreach (var token in tokens.FindBySubjectAsync(subjectId, cancellationToken))
+            await tokens.TryRevokeAsync(token, cancellationToken);
+        await foreach (var authorization in authorizations.FindBySubjectAsync(subjectId, cancellationToken))
+            await authorizations.TryRevokeAsync(authorization, cancellationToken);
     }
 
     private static async Task<IResult> CreateInvitationAsync(
@@ -347,34 +323,20 @@ public static class AccountEndpoints
         SignInManager<ApplicationUser> signIn,
         CancellationToken cancellationToken)
     {
-        string email, password;
-        string? returnUrl = null;
-        var isForm = context.Request.HasFormContentType;
-        if (isForm)
-        {
-            // Browser form login is cookie-setting: require the antiforgery
-            // token issued with the form (login CSRF protection).
-            if (!await antiforgery.IsRequestValidAsync(context))
-                return Results.BadRequest(new { error = "antiforgery", message = "Invalid antiforgery token." });
-            var form = await context.Request.ReadFormAsync(cancellationToken);
-            email = form["email"].ToString();
-            password = form["password"].ToString();
-            returnUrl = form["returnUrl"].ToString();
-        }
-        else
-        {
-            // In-console JSON login sets the session cookie too:
-            // antiforgery token from GET /api/session, sent as the
-            // RequestVerificationToken header. No token, no login.
-            if (!await antiforgery.IsRequestValidAsync(context))
-                return Results.BadRequest(new { error = "antiforgery", message = "Vuelve a intentarlo desde la consola." });
-            var request = await context.Request.ReadFromJsonAsync<LoginRequest>(cancellationToken);
-            if (request is null)
-                return Results.BadRequest(new { error = "app.validation", message = ConsoleSession.InvalidCredentialsMessage });
-            email = request.Email;
-            password = request.Password;
-            returnUrl = context.Request.Query["returnUrl"];
-        }
+        // Web form only, same-site on the auth host. The console
+        // never collects a password: its identity is the agent
+        // owner bound to the OAuth mandate (Arlex, 2026-12-29),
+        // so a JSON login from a console origin is refused.
+        if (!context.Request.HasFormContentType)
+            return Results.BadRequest(new { error = "app.validation", message = ConsoleSession.InvalidCredentialsMessage });
+        // Browser form login is cookie-setting: require the antiforgery
+        // token issued with the form (login CSRF protection).
+        if (!await antiforgery.IsRequestValidAsync(context))
+            return Results.BadRequest(new { error = "antiforgery", message = "Invalid antiforgery token." });
+        var form = await context.Request.ReadFormAsync(cancellationToken);
+        var email = form["email"].ToString();
+        var password = form["password"].ToString();
+        var returnUrl = form["returnUrl"].ToString();
 
         var validation = ConsoleSession.ValidateCredentials(email, password);
         if (validation is not null)
@@ -388,10 +350,7 @@ public static class AccountEndpoints
             return Results.Json(
                 new { error = "auth.invalid", message = ConsoleSession.InvalidCredentialsMessage },
                 statusCode: StatusCodes.Status401Unauthorized);
-        var safeReturn = ReturnUrlPolicy.Sanitize(returnUrl);
-        if (isForm)
-            return Results.Redirect(safeReturn);
-        return Results.Ok(new { signedIn = true, returnUrl = safeReturn });
+        return Results.Redirect(ReturnUrlPolicy.Sanitize(returnUrl));
     }
 
     internal static string Hash(string token) =>
