@@ -1,5 +1,6 @@
 using EleosHope.Application.Abstractions;
 using EleosHope.Application.Common;
+using EleosHope.Application.Features.Providers;
 using EleosHope.Domain.Identity.Enums;
 using EleosHope.Domain.SharedKernel.Results;
 
@@ -22,10 +23,17 @@ public sealed record MyIdentityResponse(
     bool IsProvider,
     bool IsAdministrator,
     bool IsEleosCoordinador,
+    // Own provider profile (Arlex, 2026-12-29): the agent never has to
+    // guess it to publish; publish_capacity derives it anyway.
+    Guid? ProviderId,
+    // "listo" | "creado ahora" (repaired on this read) | "no aplica"
+    string ProviderProfileStatus,
     DateTimeOffset ServerTimeUtc);
 
 public sealed class GetMyIdentityHandler(
     IActorRepository actors,
+    IProviderRepository providers,
+    IUnitOfWork unitOfWork,
     IAccountEmailLookup accountEmails,
     IClock clock,
     ICurrentActor current)
@@ -52,6 +60,28 @@ public sealed class GetMyIdentityHandler(
         if (role.Has(ActorRole.EleosCoordinador)) attributes.Add("eleos_coordinador");
         if (role.Has(ActorRole.Administrator)) attributes.Add("administrador");
 
+        // Every volunteer/coordinator carries a provider profile from
+        // registration; accounts from before that are repaired on this
+        // read so publishing never answers "provider not found".
+        Guid? providerId = null;
+        var providerProfileStatus = "no aplica";
+        if (role.IsVolunteer() || role.Has(ActorRole.EleosCoordinador))
+        {
+            var profile = await ProviderProfile.EnsureOwnAsync(
+                providers, actor, cancellationToken);
+            if (profile.IsFailure)
+                return Result.Failure<MyIdentityResponse>(profile.Error);
+            providerId = profile.Value.Provider.Id;
+            providerProfileStatus = profile.Value.CreatedNow ? "creado ahora" : "listo";
+            if (profile.Value.CreatedNow)
+                await unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        else if (await providers.GetByActorIdAsync(actor.Id, cancellationToken) is { } own)
+        {
+            providerId = own.Id;
+            providerProfileStatus = "listo";
+        }
+
         return Result.Success(new MyIdentityResponse(
             actor.Id,
             actor.DisplayName,
@@ -61,6 +91,8 @@ public sealed class GetMyIdentityHandler(
             role.Has(ActorRole.Provider),
             role.Has(ActorRole.Administrator),
             role.Has(ActorRole.EleosCoordinador),
+            providerId,
+            providerProfileStatus,
             clock.UtcNow));
     }
 }

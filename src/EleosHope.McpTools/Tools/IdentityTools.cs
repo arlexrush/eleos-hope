@@ -15,8 +15,9 @@ public sealed class IdentityTools(GetMyIdentityHandler getMyIdentity)
     [McpServerTool(Name = "get_my_identity"), Description(
         "Who is authenticated in this Eleos session: display name, " +
         "email of the Eleos account, attributes (monitor/proveedor, " +
-        "administrador or eleos_coordinador when they apply) and the " +
-        "server time. Only ever your own session's identity. Read it " +
+        "administrador or eleos_coordinador when they apply), your own " +
+        "providerId and provider profile status, and the server time. " +
+        "Only ever your own session's identity. Read it " +
         "on connect and on every console refresh, and show name and " +
         "email always in the console header so your person never " +
         "acts believing they are another account.")]

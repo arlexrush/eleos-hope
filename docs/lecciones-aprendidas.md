@@ -582,3 +582,16 @@ de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.
   la spec, frases completas en el prompt recortando texto no
   asertado (1490/1500 caracteres) y QR movido dentro de la
   sección conector de `/unirse`, sin duplicarlo en la página.
+- **Publicar sin providerId (2026-12-29, fallo real)**: el hijo de
+  Arlex, vía Claude, no pudo publicar 5 raciones: `publish_capacity`
+  exigía un `providerId` que ninguna herramienta exponía, probar el
+  de su padre respondía «proveedor no encontrado» y el agente no lo
+  inventó. Causa raíz: el perfil se creaba en el registro pero su id
+  no era obtenible y la herramienta lo exigía. Corrección: el perfil
+  se deriva del actor autenticado en `publish_capacity` y
+  `publish_transport` (providerId opcional e ignorado para
+  voluntarios; solo Eleos_Coordinador/Administrator puede nombrar
+  otro proveedor), cuentas sin perfil se reparan al publicar o al
+  leer `get_my_identity`, que ahora expone `providerId` y estado del
+  perfil. Especificación v1.35. Sin migración: el índice único
+  actor→perfil ya existía.

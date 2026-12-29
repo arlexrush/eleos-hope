@@ -115,7 +115,7 @@ public sealed class SecurityPoliciesTests
     {
         var actorId = Guid.NewGuid();
         var handler = new PublishCapacityHandler(
-            new FakeProviderRepository(), new FakeUnitOfWork(),
+            new FakeProviderRepository(), new FakeActorRepository(), new FakeUnitOfWork(),
             new FakeEventPublisher(), new FakeClock(DateTimeOffset.UtcNow),
             new FakeCurrentActor(actorId, ActorRole.Provider, Scopes.CapacityPublish));
         var now = DateTimeOffset.UtcNow;

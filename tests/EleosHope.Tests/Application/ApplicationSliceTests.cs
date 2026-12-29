@@ -42,9 +42,10 @@ public class ApplicationSliceTests
         return (cases, result.Value.CaseId);
     }
 
-    private Provider SeedProvider(FakeProviderRepository providers, string name, double lat, double lon)
+    private Provider SeedProvider(
+        FakeProviderRepository providers, string name, double lat, double lon, Guid? actorId = null)
     {
-        var provider = Provider.Register(_providerActorId, ProviderKind.Church, name).Value;
+        var provider = Provider.Register(actorId ?? _providerActorId, ProviderKind.Church, name).Value;
         provider.AddNode(name, ServiceArea.Create(GeoPoint.Create(lat, lon).Value, 10).Value);
         providers.Store[provider.Id] = provider;
         return provider;
@@ -93,19 +94,24 @@ public class ApplicationSliceTests
     public async Task PublishCapacity_ThenFindResources_OrdersByDistance()
     {
         var providers = new FakeProviderRepository();
-        var near = SeedProvider(providers, "Near church", 39.4700, -0.3760);
-        var far = SeedProvider(providers, "Far church", 39.5200, -0.4200);
-        var providerActor = new FakeCurrentActor(_providerActorId, ActorRole.Provider, Scopes.CapacityPublish);
-        var publish = new PublishCapacityHandler(
-            providers, new FakeUnitOfWork(), new FakeEventPublisher(), new FakeClock(Now), providerActor);
+        var nearActorId = Guid.NewGuid();
+        var farActorId = Guid.NewGuid();
+        var near = SeedProvider(providers, "Near church", 39.4700, -0.3760, nearActorId);
+        var far = SeedProvider(providers, "Far church", 39.5200, -0.4200, farActorId);
 
         foreach (var provider in new[] { far, near })
         {
+            // No providerId: derived from the authenticated actor.
+            var publish = new PublishCapacityHandler(
+                providers, new FakeActorRepository(), new FakeUnitOfWork(),
+                new FakeEventPublisher(), new FakeClock(Now),
+                new FakeCurrentActor(provider.ActorId, ActorRole.Provider, Scopes.CapacityPublish));
             var nodeId = provider.Nodes.First().Id;
             var published = await publish.HandleAsync(new PublishCapacityCommand(
-                provider.Id, nodeId, ResourceType.Blanket, 5,
+                null, nodeId, ResourceType.Blanket, 5,
                 Now.AddHours(-1), Now.AddHours(6), Now.AddHours(6)));
             Assert.True(published.IsSuccess);
+            Assert.Equal(provider.Id, published.Value.ProviderId);
         }
 
         var find = new FindResourcesHandler(providers, new FakeActorRepository(), new FakeClock(Now), Coordinator());

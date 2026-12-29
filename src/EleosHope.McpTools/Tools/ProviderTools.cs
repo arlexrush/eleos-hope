@@ -19,14 +19,15 @@ public sealed class ProviderTools(
     IClock clock)
 {
     [McpServerTool(Name = "publish_capacity"), Description(
-        "Publish available capacity (beds, showers, food, blankets...) for your provider " +
-        "profile, with an availability window and an expiry. Every offer must be located " +
+        "Publish available capacity (beds, showers, food, blankets...) for your person's " +
+        "own provider profile, derived from the authenticated account — no provider id " +
+        "is needed or accepted from volunteers, and never invent one. Availability window " +
+        "and expiry required. Every offer must be located " +
         "on the map to be manageable and trackable: always ask your person for the " +
         "address and coordinates where the resource or service can be disposed of. " +
         "Stale capacity is deprioritised, " +
         "so republish or confirm regularly.")]
     public async Task<string> PublishCapacity(
-        [Description("Your provider id.")] Guid providerId,
         [Description("Resource: Food, Water, Blanket, Clothing, HygieneKit, Shower, Bed, ShelterPlace, Transport, VolunteerPair, Accompaniment, Healthcare, CoveredSpace, Electricity or Presence.")]
         string resource,
         [Description("Total units available.")] int totalCapacity,
@@ -38,6 +39,7 @@ public sealed class ProviderTools(
         [Description("Latitude of the offer's place.")] double? latitude = null,
         [Description("Longitude of the offer's place.")] double? longitude = null,
         [Description("Service radius in km around the offer (default 10).")] double radiusKm = 10,
+        [Description("Optional, ignored for volunteers (own profile is derived from the session); only Eleos_Coordinador/Administrator may name a provider.")] Guid? providerId = null,
         CancellationToken cancellationToken = default)
     {
         var command = new PublishCapacityCommand(
@@ -49,10 +51,11 @@ public sealed class ProviderTools(
     }
 
     [McpServerTool(Name = "publish_transport"), Description(
-        "Publish a transport offer: transport mobilises other resources, so declare mode, " +
-        "passenger/cargo capacity, wheelchair accessibility, centre and radius.")]
+        "Publish a transport offer for your person's own provider profile, derived from " +
+        "the authenticated account — no provider id is needed or accepted from " +
+        "volunteers, and never invent one. Transport mobilises other resources, so " +
+        "declare mode, passenger/cargo capacity, wheelchair accessibility, centre and radius.")]
     public async Task<string> PublishTransport(
-        [Description("Your provider id.")] Guid providerId,
         [Description("Mode: OnFoot, Bicycle, Motorcycle, Car or Van.")] string mode,
         [Description("Passenger capacity.")] int passengerCapacity,
         [Description("Cargo capacity in kg.")] int cargoCapacityKg,
@@ -62,6 +65,7 @@ public sealed class ProviderTools(
         [Description("Service radius in km.")] double radiusKm,
         [Description("Available from (ISO 8601).")] DateTimeOffset availableFrom,
         [Description("Available until (ISO 8601).")] DateTimeOffset availableUntil,
+        [Description("Optional, ignored for volunteers (own profile is derived from the session); only Eleos_Coordinador/Administrator may name a provider.")] Guid? providerId = null,
         CancellationToken cancellationToken = default)
     {
         var command = new PublishTransportCommand(

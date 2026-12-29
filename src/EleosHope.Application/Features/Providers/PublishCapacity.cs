@@ -10,7 +10,10 @@ using EleosHope.Domain.SharedKernel.ValueObjects;
 namespace EleosHope.Application.Features.Providers;
 
 public sealed record PublishCapacityCommand(
-    Guid ProviderId,
+    // Optional and ignored for volunteers: the provider profile is
+    // derived from the authenticated actor (ProviderProfile). Only
+    // Eleos_Coordinador/Administrator may name another provider.
+    Guid? ProviderId,
     Guid? NodeId,
     ResourceType Resource,
     int TotalCapacity,
@@ -27,10 +30,11 @@ public sealed record PublishCapacityCommand(
     double? Longitude = null,
     double RadiusKm = 10);
 
-public sealed record PublishCapacityResponse(Guid OfferId, int Available, DateTimeOffset ExpiresAt);
+public sealed record PublishCapacityResponse(Guid ProviderId, Guid OfferId, int Available, DateTimeOffset ExpiresAt);
 
 public sealed class PublishCapacityHandler(
     IProviderRepository providers,
+    IActorRepository actors,
     IUnitOfWork unitOfWork,
     IEventPublisher events,
     IClock clock,
@@ -48,12 +52,11 @@ public sealed class PublishCapacityHandler(
             return Result.Failure<PublishCapacityResponse>(
                 ApplicationErrors.Validation($"Unknown resource type '{(int)command.Resource}'."));
 
-        var provider = await providers.GetByIdAsync(command.ProviderId, cancellationToken);
-        if (provider is null)
-            return Result.Failure<PublishCapacityResponse>(ApplicationErrors.NotFound("Provider"));
-        if (provider.ActorId != current.ActorId && !Authorization.IsEleosCoordinadorOrAdmin(current))
-            return Result.Failure<PublishCapacityResponse>(
-                ApplicationErrors.Forbidden("Capacity can only be published for your own provider."));
+        var resolved = await ProviderProfile.ResolveForPublishAsync(
+            providers, actors, current, command.ProviderId, cancellationToken);
+        if (resolved.IsFailure)
+            return Result.Failure<PublishCapacityResponse>(resolved.Error);
+        var provider = resolved.Value.Provider;
 
         var now = clock.UtcNow;
         if (command.ExpiresAt <= now)
@@ -100,6 +103,6 @@ public sealed class PublishCapacityHandler(
             offer.Capacity.Available, offer.ExpiresAt), cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return Result.Success(new PublishCapacityResponse(offer.Id, offer.Capacity.Available, offer.ExpiresAt));
+        return Result.Success(new PublishCapacityResponse(provider.Id, offer.Id, offer.Capacity.Available, offer.ExpiresAt));
     }
 }
