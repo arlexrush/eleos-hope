@@ -56,6 +56,7 @@ public sealed class OnboardingPromptTests
         Assert.Contains("Revisa mis avisos al conectar", prompt);
         Assert.Contains("sistema de diseño cerrado", prompt);
         Assert.Contains("checklist visual", prompt);
+        Assert.Contains("solo te autenticas como tu dueño", prompt);
     }
 
     [Fact]
@@ -119,6 +120,9 @@ public sealed class OnboardingPromptTests
         Assert.Contains("GET/POST https://auth.eleoshope.org/account/join", spec);
         Assert.Contains("GET/POST https://auth.eleoshope.org/account/login", spec);
         Assert.Contains("amarrada al dueño del agente", spec);
+        Assert.Contains("solo se autentica como su dueño", spec);
+        Assert.Contains("otra persona con su propio agente", spec);
+        Assert.Contains("oferta propia del dueño", spec);
         Assert.DoesNotContain("/api/session", spec);
         Assert.DoesNotContain("account/join JSON", spec);
         Assert.DoesNotContain("account/login JSON", spec);
@@ -184,7 +188,7 @@ public sealed class OnboardingPromptTests
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
 
-        Assert.Equal("1.32", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("1.33", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("consola de referencia es la construida por Gemini", spec);
         Assert.Contains("no", spec);
         Assert.Contains("inventar otra", spec);

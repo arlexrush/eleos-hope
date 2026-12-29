@@ -538,3 +538,21 @@ de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.
   re-registre, y comprobar que el volumen
   `eleos-hope-dev_postgres-data` y `POSTGRES_DB` de `.env.dev` no
   cambiaron.
+- **El agente solo se autentica como su dueño (2026-12-29)**:
+  precisión de Arlex: «solo deberia autenticar arlexrush@gmail.com
+  que es el user de la cuenta de muse el agente». La v1.32 permitía
+  cambiar de cuenta revocando y reautorizando el mismo agente como
+  otra cuenta; eso queda retirado. El servidor no conoce la cuenta
+  Muse del agente, así que amarra por mandato
+  (`AgentOwnerBinding`): cliente DCR con grants válidos de una
+  cuenta no puede autorizarse como otra (GET y POST de authorize,
+  sin revelar al dueño); solo la revocación expresa del dueño
+  (logout web) o la expiración libera. Consecuencia necesaria: el
+  registro DCR idempotente por nombre+redirects de la corrección
+  ID2052 se retira, porque ese par lo presenta todo agente Muse y
+  compartir `client_id` bloquearía a otros agentes legítimos al
+  amarrarse al primer dueño. Cada registro = cliente propio.
+  Límite: re-registrarse crea un cliente nuevo indistinguible para
+  el servidor; la norma v1.33 obliga al agente a autenticarse solo
+  como su dueño. Prueba de dos cuentas: otra persona con su propio
+  agente, u oferta propia del dueño. Especificación v1.33.

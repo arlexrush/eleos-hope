@@ -19,7 +19,10 @@ namespace EleosHope.Api.Endpoints;
 /// OAuth 2.1 authorization + token endpoints (OpenIddict passthrough).
 /// Explicit consent on every authorization; granted scopes are the
 /// intersection of what the client asks and what the actor's active
-/// mandate allows, so a token can never exceed the mandate.
+/// mandate allows, so a token can never exceed the mandate. A
+/// dynamically-registered personal agent is bound to its owner
+/// (AgentOwnerBinding): it may only ever authenticate as the
+/// account that first authorized it, never as another account.
 /// </summary>
 public static class AuthorizationEndpoints
 {
@@ -45,6 +48,9 @@ public static class AuthorizationEndpoints
         IAntiforgery antiforgery,
         UserManager<ApplicationUser> users,
         IActorRepository actors,
+        IOpenIddictApplicationManager applications,
+        IOpenIddictAuthorizationManager authorizations,
+        IOpenIddictTokenManager tokenManager,
         CancellationToken cancellationToken)
     {
         var request = context.GetOpenIddictServerRequest()
@@ -63,6 +69,34 @@ public static class AuthorizationEndpoints
             : await actors.GetBySubjectIdAsync(user.Id.ToString(), cancellationToken);
         if (user is null || actor is null)
             return Results.Forbid();
+
+        // Agent-owner binding (Arlex, 2026-12-29): this agent may
+        // only authenticate as its owner, the account that first
+        // authorized it. A different web session gets no consent
+        // form at all, and the owner's identity is not revealed.
+        if (!await AgentOwnerBinding.IsAllowedAsync(
+                request.ClientId, user.Id.ToString(),
+                applications, authorizations, tokenManager, cancellationToken))
+        {
+            var boundTokens = antiforgery.GetAndStoreTokens(context);
+            var boundBody = """
+                <section class="card">
+                  <h2 class="center">Este agente ya tiene dueño</h2>
+                  <p class="center muted">Este agente solo puede
+                  autenticarse en Eleos como su dueño, la cuenta que
+                  lo autorizó. No puede autorizarse como otra
+                  cuenta.</p>
+                  <p class="center muted">Si quieres probar con otra
+                  cuenta, esa persona necesita su propio agente; o
+                  prueba con la oferta propia del dueño.</p>
+                </section>
+                """;
+            return Results.Content(
+                PageShell.Wrap("Agente amarrado a su dueño", boundBody,
+                    new PageShell.SessionNav(true, boundTokens.RequestToken,
+                        user.DisplayName, user.Email)),
+                "text/html; charset=utf-8");
+        }
 
         var tokens = antiforgery.GetAndStoreTokens(context);
         var hidden = string.Join("\n", context.Request.Query.Select(q =>
@@ -105,6 +139,9 @@ public static class AuthorizationEndpoints
         UserManager<ApplicationUser> users,
         IActorRepository actors,
         IOptions<AuthSettings> settings,
+        IOpenIddictApplicationManager applications,
+        IOpenIddictAuthorizationManager authorizations,
+        IOpenIddictTokenManager tokenManager,
         CancellationToken cancellationToken)
     {
         if (!await antiforgery.IsRequestValidAsync(context))
@@ -141,6 +178,23 @@ public static class AuthorizationEndpoints
             : await actors.GetBySubjectIdAsync(user.Id.ToString(), cancellationToken);
         if (user is null || actor is null)
             return Results.Forbid();
+
+        // Agent-owner binding, enforced again on consent: even a
+        // hand-crafted POST cannot authorize this agent as a
+        // different account while the owner's mandate is valid.
+        if (!await AgentOwnerBinding.IsAllowedAsync(
+                request.ClientId, user.Id.ToString(),
+                applications, authorizations, tokenManager, cancellationToken))
+        {
+            return Results.Forbid(
+                new AuthenticationProperties(new Dictionary<string, string?>
+                {
+                    [OpenIddictServerAspNetCoreConstants.Properties.Error] = Errors.AccessDenied,
+                    [OpenIddictServerAspNetCoreConstants.Properties.ErrorDescription] =
+                        "This agent is bound to its owner and cannot be authorized as another account."
+                }),
+                [OpenIddictServerAspNetCoreDefaults.AuthenticationScheme]);
+        }
 
         // RFC 8707: when the client names a resource, it must be our MCP endpoint.
         var resources = request.GetResources();

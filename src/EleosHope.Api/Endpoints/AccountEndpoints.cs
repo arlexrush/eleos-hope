@@ -92,11 +92,13 @@ public static class AccountEndpoints
     /// <summary>
     /// Revokes only this person's grants (tokens + authorizations found
     /// by subject). It never deletes the OAuth application: the agent's
-    /// dynamically-registered client_id must survive logout and account
-    /// switching, so reauthorizing as another account reuses the same
-    /// client. Other accounts' mandates are untouched because every
-    /// lookup is scoped to this subject. Revoking a mandate is not
-    /// deleting the client (Arlex, 2026-12-29, ID2052 incident).
+    /// dynamically-registered client_id must survive logout. Revoking
+    /// is also what expressly releases the agent-owner binding
+    /// (AgentOwnerBinding): while the owner's grants are valid, that
+    /// agent cannot be authorized as another account. Other accounts'
+    /// mandates are untouched because every lookup is scoped to this
+    /// subject. Revoking a mandate is not deleting the client
+    /// (Arlex, 2026-12-29, ID2052 incident).
     /// </summary>
     internal static async Task RevokeSubjectGrantsAsync(
         IOpenIddictTokenManager tokens,

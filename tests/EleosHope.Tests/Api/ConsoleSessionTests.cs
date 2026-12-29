@@ -41,13 +41,22 @@ public class ConsoleSessionTests
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(
             "https://eleos.example/mcp", "https://eleos.example/");
-        Assert.Equal("1.32", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("1.33", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("Identidad", spec);
         Assert.Contains("amarrada al dueño del agente", spec);
         Assert.Contains("no se puede autenticar", spec);
         Assert.Contains("cualquier usuario desde una consola ajena", spec);
         Assert.Contains("No hay login libre con contraseña dentro de la", spec);
-        Assert.Contains("revocar y reautorizar el agente", spec);
+        // This agent only authenticates as its owner (Arlex,
+        // 2026-12-29): no account switching in the console; a
+        // two-account test needs another person with their own
+        // agent, or the owner's own offer.
+        Assert.Contains("Este agente solo se autentica como su dueño", spec);
+        Assert.Contains("rechaza autorizarlo como otra", spec);
+        Assert.Contains("otra persona con su propio agente", spec);
+        Assert.Contains("oferta propia del dueño", spec);
+        Assert.DoesNotContain("| Cambiar de cuenta |", spec);
+        Assert.DoesNotContain("revocar y reautorizar", spec);
         Assert.Contains("crea la cuenta y el mandato juntos", spec);
         Assert.Contains("get_my_identity", spec);
         // The retired in-console cookie/CORS session is gone.

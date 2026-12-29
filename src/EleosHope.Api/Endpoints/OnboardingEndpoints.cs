@@ -54,7 +54,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "1.32";
+    public const string ConsoleSpecVersion = "1.33";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -82,8 +82,8 @@ public static class OnboardingEndpoints
             "en " + resource + " (OAuth), registrarme como " +
             "voluntario/a (activo al instante, sin esperar aprobación; " +
             "monitor y proveedor a la vez) " +
-            "o entrar en la página segura de Eleos: mi identidad es " +
-            "la del dueño que te autorizó, sin contraseña en la " +
+            "o entrar en la página segura de Eleos: solo te " +
+            "autenticas como tu dueño, sin contraseña en la " +
             "consola. El MCP es para ti, mi agente, no para " +
             "mí: solo conexión y autorización; los formularios " +
             "son opcionales si los pido. Normal: pregúntame por chat o " +
@@ -160,9 +160,20 @@ public static class OnboardingEndpoints
               consola: la contraseña solo se escribe en la página
               segura de Eleos al autorizar o registrarse, nunca en
               la consola, nunca en el chat y nunca la ve el agente.
-              Cambiar de cuenta es revocar y reautorizar el agente
-              como esa cuenta, con su consentimiento; el registro
-              crea la cuenta y el mandato juntos.
+              **Este agente solo se autentica como su dueño**
+              (Arlex, 2026-12-29: «solo deberia autenticar
+              arlexrush@gmail.com que es el user de la cuenta de
+              muse el agente»): la cuenta de Eleos del dueño de la
+              cuenta del agente, nunca otra cuenta. El servidor
+              amarra el agente a la primera cuenta que lo autorizó
+              y rechaza autorizarlo como otra mientras el mandato
+              del dueño siga válido; solo la revocación expresa
+              del dueño lo libera. No ofrezcas «Cambiar de cuenta»
+              en la consola. La prueba de dos cuentas no se hace
+              con este mismo agente: el proveedor debe ser otra
+              persona con su propio agente, o se prueba la oferta
+              propia del dueño. El registro crea la cuenta y el
+              mandato juntos.
 
             ## Modelo de experiencia (norma, Arlex 2026-12-17)
             **El MCP es para los agentes, no para los humanos.** La
@@ -370,10 +381,11 @@ public static class OnboardingEndpoints
             - Identidad amarrada al dueño del agente: la consola
               muestra quién autorizó al agente (`get_my_identity`)
               y no ofrece login con contraseña ni registro dentro
-              de ella. Cambiar de cuenta: revocar el mandato y
-              reautorizar el agente como la otra cuenta, con su
-              consentimiento, en la página segura de Eleos. El
-              registro crea cuenta y mandato juntos: al
+              de ella. Este agente solo se autentica como su
+              dueño, nunca como otra cuenta: el servidor rechaza
+              autorizarlo como otra mientras el mandato del dueño
+              siga válido, y la consola no ofrece cambiar de
+              cuenta. El registro crea cuenta y mandato juntos: al
               registrarse en Eleos y autorizar, la persona queda
               activa y su agente, autorizado, en el mismo acto.
             - Al registrarse, la persona queda activa al instante como
@@ -422,11 +434,11 @@ public static class OnboardingEndpoints
               solo se abren dentro de su tarjeta si la persona los pide.
             - **Registro / autorización / cerrar sesión**: sin
               mandato: «Autoriza a tu agente» hacia la página
-              segura de Eleos, donde se registra o entra y
-              consiente; con mandato: dueño autenticado visible,
-              «Cambiar de cuenta» (revocar y reautorizar como otra
-              cuenta, con su consentimiento) y «Cerrar sesión»
-              (revocar el mandato). Nunca contraseña dentro de la
+              segura de Eleos, donde el dueño se registra o entra
+              y consiente; con mandato: dueño autenticado visible
+              y «Cerrar sesión» (revocar el mandato). Sin botón de
+              cambiar de cuenta: este agente solo se autentica
+              como su dueño. Nunca contraseña dentro de la
               consola. Al registrarse queda activa al instante,
               sin selector de rol, con cuenta y mandato juntos.
             - **Ubicación**: solo con consentimiento explícito y de
@@ -888,11 +900,11 @@ public static class OnboardingEndpoints
                   nombre y correo de la cuenta Eleos leídos de
                   `get_my_identity` —el dueño que autorizó al
                   agente—, o «Sin sesión» cuando no hay mandato;
-                  con mandato, botones visibles en móvil «Cambiar
-                  de cuenta» y «Cerrar sesión» en la cabecera
-                  (revocar y reautorizar), nunca fuera de pantalla
-                  ni escondidos en otra tarjeta; sin formulario
-                  de contraseña en la consola.
+                  con mandato, botón visible en móvil «Cerrar
+                  sesión» en la cabecera (revocar el mandato),
+                  nunca fuera de pantalla ni escondido en otra
+                  tarjeta; sin botón de cambiar de cuenta y sin
+                  formulario de contraseña en la consola.
             - [ ] Orden de secciones 1–9 tal cual; ambas acciones
                   («Reportar una situación» y «Ofrecer un recurso»)
                   visibles para todo voluntario.
@@ -952,7 +964,7 @@ public static class OnboardingEndpoints
             | Registrarme como voluntario/a | GET/POST {{baseUrl}}/account/join (página segura de Eleos; crea cuenta y mandato juntos al autorizar) |
             | Iniciar sesión | GET/POST {{baseUrl}}/account/login (página segura de Eleos, solo al autorizar al agente) |
             | Cerrar sesión | Revocar el mandato del agente; la página web cierra con POST {{baseUrl}}/account/logout (invalida cookie y tokens) |
-            | Cambiar de cuenta | Revocar el mandato y reautorizar el agente como la otra cuenta, con su consentimiento |
+            | Probar con otra cuenta | No en este agente: otra persona con su propio agente, o la oferta propia del dueño; el servidor rechaza autorizar este agente como otra cuenta |
             | Ayuda / cómo funciona | GET {{baseUrl}}/unirse |
 
             Contrato interno del agente (nunca botones ni enlaces
