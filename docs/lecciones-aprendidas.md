@@ -632,3 +632,19 @@ de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.
   esqueletos sobre datos visibles, datos nuevos sin desplazar,
   panel/vídeo/foco/texto a medias intocables y aceptación
   observable de dos ciclos sin que nada se mueva—.
+
+- 2026-12-29: cada recreación del servidor invalidaba la sesión
+  del agente (401 tras autorizar). Causa verificada en código:
+  en Development, OpenIddict usaba AddDevelopmentSigning/
+  EncryptionCertificate, guardados en el almacén del usuario del
+  contenedor, fuera de todo volumen; cada recreación generaba
+  claves nuevas y los tokens —aunque persistidos en PostgreSQL,
+  con refresh rotativo de 90 días— ya no se podían descifrar ni
+  verificar. DataProtection ya estaba en volumen. Corrección:
+  certificados de desarrollo autogenerados una sola vez y
+  persistidos en el volumen api-auth-certificates
+  (AUTH_DEVELOPMENT_CERTIFICATE_DIRECTORY), escritura atómica y
+  permisos 600; producción sigue exigiendo certificados montados.
+  Una última reautorización tras actualizar; después la sesión
+  sobrevive a las recreaciones. Nunca borrar ese volumen salvo
+  queriendo invalidar todas las sesiones.
