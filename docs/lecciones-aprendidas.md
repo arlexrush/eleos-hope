@@ -487,3 +487,12 @@ de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.
   10/min por IP sobre login/registro además del lockout de Identity,
   y logout que rota el security stamp y revoca tokens y
   autorizaciones OAuth. Especificación v1.30.
+- **Test obsoleto tras sesión en consola (2026-12-29)**: CI 170/171,
+  único fallo `ConsoleSpec_IsVersionedAndCarriesAntiSimulationRule`
+  buscando `GET/POST https://auth.eleoshope.org/account/join`. Causa:
+  el contrato cambió con la sesión dentro de la consola (v1.30) —
+  registro y login son POST JSON con `RequestVerificationToken` en el
+  host auth e identidad en `GET /api/session` — y el assert seguía
+  exigiendo el formulario GET/POST anterior. Corrección: el test
+  exige el contrato nuevo completo (join, login, session) y la
+  ausencia del viejo; no se debilitó, se actualizó al diseño vigente.
