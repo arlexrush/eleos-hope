@@ -201,8 +201,8 @@ public sealed class OnboardingPromptTests
         Assert.Contains("Microcopy exacto", spec);
         Assert.Contains("borrador local", spec);
         Assert.Contains("Movimiento, animación y 3D didáctico", spec);
-        Assert.Contains("Mini-juego 3D didáctico guiado", spec);
-        Assert.Contains("arrastrar para girar", spec);
+        Assert.Contains("Flujo guiado en 5 clics", spec);
+        Assert.Contains("Sin arrastre y sin 3D", spec);
         Assert.Contains("prefers-reduced-motion", spec);
         Assert.Contains("nunca simula progreso", spec);
         Assert.Contains("Responsabilidad y ubicación", spec);
@@ -212,7 +212,7 @@ public sealed class OnboardingPromptTests
         Assert.Contains("No derives a la persona a webs externas", spec);
         Assert.Contains("activa al instante", spec);
         Assert.Contains("nadie espera aprobación", spec);
-        Assert.Contains("registras y ya cuidas", spec);
+        Assert.Contains("monitor y proveedor, sin esperas", spec);
         Assert.DoesNotContain("Pendiente de aprobación", spec);
     }
 
@@ -231,8 +231,29 @@ public sealed class OnboardingPromptTests
         Assert.Contains("@media (min-width:44rem)", html);
         Assert.Contains("prefers-reduced-motion", html);
         Assert.Contains("@keyframes flowGlow", html);
-        Assert.Contains(".scene{perspective:", html);
-        Assert.Contains("preserve-3d", html);
+        Assert.Contains(".flow-path{", html);
+        Assert.Contains(".phase.current", html);
+        Assert.DoesNotContain(".scene{", html);
+        Assert.DoesNotContain("preserve-3d", html);
+    }
+
+[Fact]
+    public void FlowGuide_ShowsFivePhasesWithoutDraggableScene()
+    {
+        // Arlex, 2026-12-29: the draggable slider did not work; the
+        // graphic is now the whole flow in five clicks, QR first.
+        var guide = OnboardingEndpoints.BuildFlowGuide();
+
+        Assert.Contains("Escaneas el QR", guide);
+        Assert.Contains("Eliges tu agente", guide);
+        Assert.Contains("Tu agente crea tu consola", guide);
+        Assert.Contains("Te registras", guide);
+        Assert.Contains("Cuidas", guide);
+        Assert.Contains("aria-current=\"step\"", guide);
+        Assert.Equal(5, guide.Split("<li class=\"phase").Length - 1);
+        Assert.DoesNotContain("scene", guide);
+        Assert.DoesNotContain("world", guide);
+        Assert.DoesNotContain("house3d", guide);
     }
 
     [Fact]

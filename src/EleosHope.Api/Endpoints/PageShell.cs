@@ -120,53 +120,37 @@ public static class PageShell
         .center{text-align:center}
 
 
-        /* Didactic 3D mini-game (CSS 3D, no external dependencies):
-           light geometry, transform/opacity only, pauses off-screen. */
+        /* Five-click flow guide (Arlex, 2026-12-29): whole path
+           visible, current phase highlighted, done phases marked.
+           Replaces the draggable 3D scene; no drag, no 3D. */
         .game{text-align:center;overflow:hidden}
-        .scene{perspective:700px;height:15rem;margin:.4rem auto 0;
-          touch-action:pan-y;cursor:grab}
-        .world{position:relative;width:16rem;height:11rem;margin:0 auto;
-          transform-style:preserve-3d;
-          transform:rotateX(var(--rx,14deg)) rotateY(var(--ry,-18deg));
-          transition:transform .6s ease}
-        .ground{position:absolute;left:-2rem;right:-2rem;bottom:0;height:9rem;
-          background:linear-gradient(#e3efe9,#cfe4d8);border-radius:1rem;
-          transform:rotateX(72deg);transform-origin:bottom}
-        .house3d{position:absolute;bottom:2.2rem;width:3.4rem;height:3rem;
-          background:#fff;border:1px solid #e4ded0;border-radius:.3rem;
-          transform-style:preserve-3d;transition:transform .5s ease,opacity .5s}
-        .house3d::before{content:"";position:absolute;left:-.3rem;right:-.3rem;
-          top:-1.15rem;height:1.3rem;background:#e8836b;
-          clip-path:polygon(50% 0,100% 100%,0 100%)}
-        .house3d::after{content:"";position:absolute;left:1.25rem;bottom:0;
-          width:.9rem;height:1.5rem;background:#1f6f5c;border-radius:.2rem .2rem 0 0}
-        .house3d.b{left:.4rem}.house3d.c{right:.4rem;bottom:3rem;transform:scale(.85)}
-        .house3d.c::before{background:#0f3542}
-        .person3d{position:absolute;bottom:1.6rem;width:1.1rem;height:1.1rem;
-          border-radius:50%;background:#f2b544;
-          box-shadow:0 1.25rem 0 -.15rem #0f3542;transition:transform .5s ease}
-        .person3d.a{left:5.2rem}.person3d.b{right:5rem;background:#e8836b;
-          box-shadow:0 1.25rem 0 -.15rem #1f6f5c}
-        .qr3d{position:absolute;left:6.6rem;bottom:5.2rem;width:2.8rem;height:2.8rem;
-          background:#fff;border:3px solid #0f3542;border-radius:.4rem;
-          display:flex;align-items:center;justify-content:center;font-size:1.5rem;
-          transform:translateZ(2.2rem);transition:transform .5s ease,opacity .5s}
-        .console3d{position:absolute;left:5.9rem;bottom:4.4rem;width:4.2rem;
-          height:5.4rem;background:#0f3542;border-radius:.7rem;color:#fff;
-          font-size:1.6rem;display:flex;align-items:center;justify-content:center;
-          transform:translateZ(3rem) rotateY(8deg);opacity:0;
-          transition:transform .5s ease,opacity .5s}
-        .heart3d{position:absolute;left:7.3rem;bottom:6.4rem;font-size:2.2rem;
-          color:#e8836b;transform:translateZ(3.4rem);
-          animation:heartbeat 2.4s ease-in-out infinite;transition:opacity .5s}
-        .game[data-step="0"] .console3d,.game[data-step="1"] .console3d{opacity:0}
-        .game[data-step="2"] .console3d,.game[data-step="3"] .console3d,
-        .game[data-step="4"] .console3d{opacity:1}
-        .game[data-step="0"] .qr3d{transform:translateZ(3rem) scale(1.18)}
-        .game[data-step="1"] .qr3d,.game[data-step="2"] .qr3d,
-        .game[data-step="3"] .qr3d,.game[data-step="4"] .qr3d{opacity:.25}
-        .game[data-step="4"] .heart3d{transform:translateZ(3.4rem) translateX(3.2rem) scale(1.25)}
-        .game.paused *{animation-play-state:paused!important}
+        .flow-wrap{position:relative;margin:.6rem auto 0;max-width:34rem}
+        .flow-path{list-style:none;margin:0;padding:0;display:grid;
+          grid-template-columns:repeat(5,1fr);gap:.3rem;position:relative;z-index:1}
+        .flow-track{position:absolute;left:10%;right:10%;top:1.6rem;height:.3rem;
+          background:#e4ded0;border-radius:999px;overflow:hidden}
+        .flow-fill{display:block;height:100%;width:0;background:#1f6f5c;
+          border-radius:999px;transition:width .45s ease}
+        .phase{display:flex;flex-direction:column;align-items:center;gap:.35rem;
+          opacity:.45;transition:opacity .3s ease}
+        .phase-icon{width:3.2rem;height:3.2rem;border-radius:50%;background:#fff;
+          border:2px solid #e4ded0;display:flex;align-items:center;justify-content:center;
+          transition:transform .3s ease,border-color .3s ease,background .3s ease}
+        .phase-icon svg{width:1.7rem;height:1.7rem;stroke:#1f6f5c;fill:none;
+          stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+        .phase-icon.sun svg{stroke:#b97a10}
+        .phase-icon.coral svg{stroke:#c2502f}
+        .phase-name{font-size:.82rem;font-weight:600;line-height:1.25;color:#52676f}
+        .phase.done{opacity:1}
+        .phase.done .phase-icon{background:#e3efe9;border-color:#1f6f5c}
+        .phase.done .phase-name{color:#0f3542}
+        .phase.current{opacity:1}
+        .phase.current .phase-icon{border-color:#f2b544;background:#fdf0d8;
+          transform:scale(1.14);box-shadow:0 0 0 5px rgba(242,181,68,.3)}
+        .phase.current .phase-name{color:#0f3542;font-weight:750}
+        @media (max-width:26rem){.phase-icon{width:2.7rem;height:2.7rem}
+          .phase-icon svg{width:1.4rem;height:1.4rem}
+          .flow-track{top:1.35rem}.phase-name{font-size:.74rem}}
         .game-caption{min-height:3.2rem;font-weight:650;font-size:1.08rem;margin:.4rem 0}
         .game-caption span{display:block;font-weight:400;color:#52676f;font-size:.95rem}
         .dots{display:flex;gap:.45rem;justify-content:center;margin:.5rem 0}
