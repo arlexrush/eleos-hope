@@ -1,3 +1,5 @@
+using System.Security.Claims;
+
 namespace EleosHope.Api.Endpoints;
 
 /// <summary>
@@ -47,6 +49,8 @@ public static class PageShell
         nav.session a,nav.session button{width:auto;min-height:44px;
           padding:.5rem .9rem;font-size:.98rem;border-radius:.7rem}
         nav.session form{margin:0}
+        nav.session .session-user{color:#fff;font-size:.92rem;line-height:1.25;text-align:right;max-width:16rem;overflow-wrap:anywhere}
+        nav.session .session-user strong{display:block}
         nav.session .ghost{background:transparent;color:#fff;
           border:1px solid #cfe0d8}
         .badge{display:inline-block;background:#1f6f5c;color:#fff;border-radius:999px;
@@ -197,17 +201,51 @@ public static class PageShell
     /// Registrarme sit for anonymous visitors, Cerrar sesión sits for
     /// signed-in people — same place in the header on every page.
     /// </summary>
-    public sealed record SessionNav(bool SignedIn, string? AntiforgeryToken = null);
+    /// <summary>
+    /// Who is signed in must always be visible (Arlex, 2026-12-29):
+    /// name and email of the Eleos account in the header of every
+    /// page with a session, and an explicit «Sin sesión» otherwise,
+    /// so nobody acts thinking they are another account. Only the
+    /// signed-in person's own data, never anyone else's.
+    /// </summary>
+    public sealed record SessionNav(
+        bool SignedIn,
+        string? AntiforgeryToken = null,
+        string? DisplayName = null,
+        string? Email = null)
+    {
+        public static SessionNav FromUser(ClaimsPrincipal user, string? antiforgeryToken = null)
+        {
+            if (user.Identity?.IsAuthenticated != true)
+                return new SessionNav(false);
+            var email = user.FindFirstValue(ClaimTypes.Email)
+                ?? user.FindFirstValue("email")
+                ?? user.FindFirstValue("preferred_username");
+            var name = user.FindFirstValue(ClaimTypes.Name)
+                ?? user.Identity.Name;
+            // Identity.Name is usually the email itself; do not repeat it.
+            if (string.Equals(name, email, StringComparison.OrdinalIgnoreCase))
+                name = null;
+            return new SessionNav(true, antiforgeryToken, name, email);
+        }
+    }
 
     private static string HeaderActions(SessionNav? session) => session switch
     {
         null => "",
         { SignedIn: false } =>
             "<nav class=\"session\" aria-label=\"Sesión\">" +
+            "<span class=\"session-user\">Sin sesión</span>" +
             "<a class=\"btn ghost\" href=\"/account/login\">Entrar</a>" +
             "<a class=\"btn\" href=\"/account/join\">Registrarme</a></nav>",
         _ =>
             "<nav class=\"session\" aria-label=\"Sesión\">" +
+            "<span class=\"session-user\">" +
+            (string.IsNullOrWhiteSpace(session.DisplayName) ? "" :
+                "<strong>" + System.Net.WebUtility.HtmlEncode(session.DisplayName) + "</strong>") +
+            (string.IsNullOrWhiteSpace(session.Email) ? "Sesión activa" :
+                System.Net.WebUtility.HtmlEncode(session.Email)) +
+            "</span>" +
             "<form method=\"post\" action=\"/account/logout\">" +
             "<input type=\"hidden\" name=\"__RequestVerificationToken\" value=\"" +
             System.Net.WebUtility.HtmlEncode(session.AntiforgeryToken ?? "") + "\" />" +

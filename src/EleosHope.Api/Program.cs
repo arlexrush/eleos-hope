@@ -257,7 +257,7 @@ app.MapGet("/estado", (HttpContext context, IAntiforgery antiforgery) =>
     var signedIn = context.User.Identity?.IsAuthenticated == true;
     var token = signedIn ? antiforgery.GetAndStoreTokens(context).RequestToken : null;
     return Results.Content(
-        HomePage.StatusPage(signedIn, token), "text/html; charset=utf-8");
+        HomePage.StatusPage(signedIn, token, PageShell.SessionNav.FromUser(context.User).DisplayName, PageShell.SessionNav.FromUser(context.User).Email), "text/html; charset=utf-8");
 });
 // Session-aware root and volunteer main page: signed-in people land
 // here after login/registration with real navigation; anonymous
@@ -278,7 +278,7 @@ app.MapGet("/", async (HttpContext context, IAntiforgery antiforgery,
         role = actor?.Role.ToPersistedName();
     }
     return Results.Content(
-        HomePage.Build(signedIn, displayName, role, token),
+        HomePage.Build(signedIn, displayName, role, token, PageShell.SessionNav.FromUser(context.User).Email),
         "text/html; charset=utf-8");
 });
 app.MapAccountEndpoints();

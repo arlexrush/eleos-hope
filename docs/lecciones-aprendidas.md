@@ -448,3 +448,10 @@ de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.
   pausar» bajo el vídeo. Ese texto no estaba en `/unirse` —lo
   generaba la consola—; la especificación v1.26 lo prohíbe
   expresamente, y cualquier equivalente.
+- **Usuario autenticado visible (2026-12-29)**: Arlex pidió que en
+  la consola y en la página aparezca siempre quién está
+  autenticado. La cabecera de todas las páginas con sesión muestra
+  nombre y correo de la cuenta Eleos, y «Sin sesión» cuando no hay
+  sesión, para no actuar creyendo ser otra cuenta (monitor con una
+  cuenta, proveedor con otra). Especificación de consola v1.27 con
+  la misma norma para la cabecera de la consola.

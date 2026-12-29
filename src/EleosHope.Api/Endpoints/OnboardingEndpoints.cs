@@ -53,7 +53,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "1.26";
+    public const string ConsoleSpecVersion = "1.27";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -378,6 +378,12 @@ public static class OnboardingEndpoints
             (cabecera, hero/mini-juego, estado, ambas acciones,
             conexión/registro, ubicación, avisos, dignidad,
             ayuda/cerrar sesión) y no cambia entre agentes. Contenido:
+            - **Usuario autenticado visible siempre** (Arlex,
+              2026-12-29): la cabecera de la consola muestra en todo
+              momento quién está autenticado, con nombre y correo de
+              la cuenta Eleos, para que nadie actúe creyendo ser otra
+              cuenta; sin sesión dice «Sin sesión» y ofrece entrar.
+              Solo los datos de la propia persona, nunca de otras.
             - **Estado y conexión**: estado humano real («Conectando…»,
               «Autoriza a tu agente», «Ya estás dentro»); descubrimiento,
               registro de cliente y tokens por dentro, nunca botones
@@ -842,6 +848,9 @@ public static class OnboardingEndpoints
             Antes de entregar la consola, comprueba internamente:
             - [ ] Tokens exactos usados; ningún color fuera de la paleta.
             - [ ] Cabecera petróleo con marca, lema e insignia de estado real.
+            - [ ] Usuario autenticado visible siempre en la cabecera:
+                  nombre y correo de la cuenta Eleos, o «Sin sesión»
+                  cuando no hay sesión.
             - [ ] Orden de secciones 1–9 tal cual; ambas acciones
                   («Reportar una situación» y «Ofrecer un recurso»)
                   visibles para todo voluntario.
@@ -1314,7 +1323,7 @@ public static class OnboardingEndpoints
             </script>
             """;
         return Results.Content(
-            PageShell.Wrap("Únete a Eleos Hope", body, new PageShell.SessionNav(context.User.Identity?.IsAuthenticated == true, context.User.Identity?.IsAuthenticated == true ? antiforgery.GetAndStoreTokens(context).RequestToken : null)),
+            PageShell.Wrap("Únete a Eleos Hope", body, PageShell.SessionNav.FromUser(context.User, context.User.Identity?.IsAuthenticated == true ? antiforgery.GetAndStoreTokens(context).RequestToken : null)),
             "text/html; charset=utf-8");
     }
 

@@ -95,7 +95,7 @@ public static class AuthorizationEndpoints
               Puedes revocar esto cuando quieras.</p>
             </section>
             """;
-        var html = PageShell.Wrap("Autorizar agente", body, new PageShell.SessionNav(true, tokens.RequestToken));
+        var html = PageShell.Wrap("Autorizar agente", body, new PageShell.SessionNav(true, tokens.RequestToken, user.DisplayName, user.Email));
         return Results.Content(html, "text/html; charset=utf-8");
     }
 
