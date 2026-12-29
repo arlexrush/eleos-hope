@@ -86,11 +86,12 @@ public static class OnboardingEndpoints
             "en " + resource + " (OAuth), registrarme como " +
             "voluntario/a (activo al instante, sin esperar aprobación; " +
             "monitor y proveedor a la vez) " +
-            "o confirmar en la página segura de Eleos: solo te " +
+            "o confirmar en Eleos: solo te " +
             "autenticas como tu dueño, sin usuario ni " +
-            "contraseña. QR en tu consola. El MCP es para ti, no para " +
-            "mí: solo conexión y autorización; los formularios " +
-            "son opcionales si los pido. Normal: pregúntame por chat o " +
+            "contraseña. QR en tu consola. El MCP es para ti, mi agente, " +
+            "no para mí: solo conexión y autorización; los " +
+            "formularios de reporte y recursos son opcionales si " +
+            "los pido. Pregúntame por chat o " +
             "voz, envíalo al MCP y dame la confirmación logística " +
             "(qué, quién, cuándo). Revisa mis avisos al conectar y " +
             "preséntamelos en lenguaje humano. " +
@@ -177,8 +178,8 @@ public static class OnboardingEndpoints
               en la consola. La prueba de dos cuentas no se hace
               con este mismo agente: el proveedor debe ser otra
               persona con su propio agente, o se prueba la oferta
-              propia del dueño. El registro crea la cuenta y el
-              mandato juntos. **Sin contraseña: solo identidad del
+              propia del dueño. El registro
+              crea la cuenta y el mandato juntos. **Sin contraseña: solo identidad del
               agente y confirmación** (Arlex, 2026-12-29): el
               voluntario no introduce usuario ni contraseña; su
               agente presenta la identidad de su dueño y la persona
@@ -1064,9 +1065,11 @@ public static class OnboardingEndpoints
     /// Anthropic/OpenAI help on 2026-12-20; menu labels may move, so the
     /// text names the destination, not only the clicks.
     /// </summary>
-    public static string BuildConnectorInstructions(string resource)
+    public static string BuildConnectorInstructions(string resource, string? issuer = null)
     {
         var url = WebUtility.HtmlEncode(resource);
+        var joinUrl = WebUtility.HtmlEncode(
+            issuer is null ? "/unirse" : BuildJoinUrl(issuer));
         return $$"""
             <section class="card" id="conector">
               <h2 class="center">Conecta Eleos en tu agente</h2>
@@ -1111,6 +1114,13 @@ public static class OnboardingEndpoints
               mensaje de arriba, o regístrate directamente y conecta tu
               agente después. No hay usuario ni contraseña de voluntario:
               solo confirmas unirte en la página segura de Eleos.</p>
+              <h3 class="center">Invita a otra persona</h3>
+              <p class="center muted">Que escanee este código con su
+              teléfono y se una con su propio agente.</p>
+              <p class="center"><img src="/unirse/qr.svg" width="280"
+                   height="280" alt="Código QR para unirse a Eleos Hope"
+                   style="max-width:100%;height:auto;background:#fff;padding:12px;border-radius:16px"></p>
+              <p class="center"><a href="{{joinUrl}}">{{joinUrl}}</a></p>
             </section>
             <script>
             async function copyEleosUrl() {
@@ -1294,15 +1304,6 @@ public static class OnboardingEndpoints
               agente, él construye tu consola, te registras y ya puedes
               reportar y ofrecer ayuda sin exponer a nadie.</p>
             </section>
-            <section class="card center" id="qr">
-              <h2>Invita a otra persona</h2>
-              <p class="muted">Que escanee este código con su teléfono
-              y se una con su propio agente.</p>
-              <img src="/unirse/qr.svg" width="280" height="280"
-                   alt="Código QR para unirse a Eleos Hope"
-                   style="max-width:100%;height:auto;background:#fff;padding:12px;border-radius:16px">
-              <p><a href="{{issuer}}/unirse">{{issuer}}/unirse</a></p>
-            </section>
             <section class="card" id="agentes">
               <div class="actions">
                 <button type="button" onclick="joinAgent('https://muse.ai')">
@@ -1320,7 +1321,7 @@ public static class OnboardingEndpoints
               de Eleos, embebida en su espacio, una sola vez.</p>
               <textarea id="prompt" rows="4" readonly hidden>{{prompt}}</textarea>
             </section>
-            {{BuildConnectorInstructions(settings.Value.Resource)}}
+            {{BuildConnectorInstructions(settings.Value.Resource, settings.Value.Issuer)}}
             <div class="tiles" aria-label="Qué podrás hacer">
               <div class="tile"><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5"/><path d="M18.5 5v6M15.5 8h6"/></svg></div>
                 <strong>Registrarte</strong><span>monitor y proveedor, en un minuto</span></div>

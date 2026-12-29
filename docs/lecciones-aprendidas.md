@@ -573,3 +573,12 @@ de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.
   recuperar la misma cuenta reautorizando un agente nuevo con esa
   identidad; eso exige federación o prueba equivalente, pendiente.
   Especificación v1.34.
+- **Tres asserts de texto en CI (2026-12-29, 172/175)**: la spec
+  partía «crea la cuenta y el / mandato juntos» entre líneas; el
+  prompt había acortado «El MCP es para ti, mi agente, no para mí»
+  y «formularios de reporte y recursos son opcionales»; y el QR
+  estaba en una tarjeta propia, no en la sección conector que el
+  test revisa. Corrección sin debilitar tests: frase contigua en
+  la spec, frases completas en el prompt recortando texto no
+  asertado (1490/1500 caracteres) y QR movido dentro de la
+  sección conector de `/unirse`, sin duplicarlo en la página.
