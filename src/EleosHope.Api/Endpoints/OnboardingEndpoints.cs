@@ -53,7 +53,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "1.25";
+    public const string ConsoleSpecVersion = "1.26";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -822,7 +822,10 @@ public static class OnboardingEndpoints
               externos. Autoplay silenciado con controles,
               `playsinline`, póster por fase y, si el vídeo no
               carga, aviso breve y el flujo sigue funcionando sin
-              vídeo.
+              vídeo. Sin texto bajo el vídeo que explique el
+              bucle o la pausa (Arlex, 2026-12-29): nada de
+              «Reproduciéndose solo en bucle. Toca el vídeo para
+              pausar» ni equivalente.
 
             ### Prohibiciones de diseño
             - Sin JSON, sin endpoints de máquina, sin texto técnico
@@ -863,8 +866,9 @@ public static class OnboardingEndpoints
             - [ ] Vídeo de la fase encima del flujo, servido desde
                   Eleos (`/unirse/videos/fase-N.mp4`), empieza solo
                   al cargar, autoplay silenciado con controles y
-                  póster, tocarlo pausa/reanuda; sin vídeo el flujo
-                  sigue funcionando.
+                  póster, tocarlo pausa/reanuda; sin texto bajo el
+                  vídeo que explique el bucle o la pausa; sin vídeo
+                  el flujo sigue funcionando.
             - [ ] Microcopy exacto en español; cero JSON, cero
                   endpoints, cero texto técnico en la interfaz.
             - [ ] Contraste AA en los pares aprobados y objetivos

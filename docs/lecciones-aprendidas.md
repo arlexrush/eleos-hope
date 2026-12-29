@@ -442,3 +442,9 @@ de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.
   nodos para saltar manualmente y tocar el vídeo para
   pausar/reanudar. Misma norma en la especificación de consola
   v1.25.
+
+- **Sin texto bajo el vídeo del flujo (2026-12-29)**: Arlex pidió
+  eliminar «Reproduciéndose solo en bucle. Toca el vídeo para
+  pausar» bajo el vídeo. Ese texto no estaba en `/unirse` —lo
+  generaba la consola—; la especificación v1.26 lo prohíbe
+  expresamente, y cualquier equivalente.

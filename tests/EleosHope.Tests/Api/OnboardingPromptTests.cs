@@ -173,7 +173,7 @@ public sealed class OnboardingPromptTests
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
 
-        Assert.Equal("1.25", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("1.26", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("consola de referencia es la construida por Gemini", spec);
         Assert.Contains("no", spec);
         Assert.Contains("inventar otra", spec);
@@ -213,6 +213,7 @@ public sealed class OnboardingPromptTests
         Assert.Contains("nunca los", spec);
         Assert.Contains("regenera el agente", spec);
         Assert.Contains("SeaweedFS", spec);
+        Assert.Contains("Sin texto bajo el vídeo", spec);
         Assert.Contains("prefers-reduced-motion", spec);
         Assert.Contains("nunca simula progreso", spec);
         Assert.Contains("Responsabilidad y ubicación", spec);
