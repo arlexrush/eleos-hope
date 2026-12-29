@@ -463,3 +463,36 @@ de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.
   autorización de voluntario existente. Especificación v1.28: la
   cabecera lee la identidad de esta herramienta al conectar y en
   cada actualización, nunca la adivina ni la guarda de otra sesión.
+
+- **Cerrar sesión invisible en móvil (2026-12-29)**: Arlex no
+  encontraba el botón en el teléfono. La cabecera era flex sin
+  envolver: marca + usuario + botón desbordaban y «Cerrar sesión»
+  quedaba fuera de pantalla. Ahora la cabecera envuelve, la sesión
+  ocupa su propia fila y hay «Cambiar de cuenta» (cierra y aterriza
+  en el login) junto a «Cerrar sesión». Ojo: la sesión web (cookie
+  del navegador) y la autorización del agente (OAuth) son sesiones
+  distintas; la página puede decir «Sin sesión» en un navegador sin
+  cookie aunque el agente esté autorizado con otra cuenta.
+  Especificación v1.29: botones visibles en móvil en la cabecera.
+
+- **Sesión dentro de la consola (2026-12-29)**: Arlex instruyó que
+  usuario autenticado, login, cerrar sesión y registrarse se
+  resuelvan dentro de la consola, sin saltar a página externa, con
+  validaciones mínimas. Sustituye la norma anterior de contraseña
+  nunca en la consola: ahora se escribe en su formulario y viaja
+  por HTTPS directa a Eleos, sin guardarse en el cliente ni pasar
+  por chat/agente. Servidor: `GET /api/session` (identidad + token
+  antiforgery), login/registro JSON con antiforgery obligatorio,
+  errores genéricos que no revelan si la cuenta existe, rate limit
+  10/min por IP sobre login/registro además del lockout de Identity,
+  y logout que rota el security stamp y revoca tokens y
+  autorizaciones OAuth. Especificación v1.30.
+- **Test obsoleto tras sesión en consola (2026-12-29)**: CI 170/171,
+  único fallo `ConsoleSpec_IsVersionedAndCarriesAntiSimulationRule`
+  buscando `GET/POST https://auth.eleoshope.org/account/join`. Causa:
+  el contrato cambió con la sesión dentro de la consola (v1.30) —
+  registro y login son POST JSON con `RequestVerificationToken` en el
+  host auth e identidad en `GET /api/session` — y el assert seguía
+  exigiendo el formulario GET/POST anterior. Corrección: el test
+  exige el contrato nuevo completo (join, login, session) y la
+  ausencia del viejo; no se debilitó, se actualizó al diseño vigente.

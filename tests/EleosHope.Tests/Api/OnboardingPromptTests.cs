@@ -111,7 +111,14 @@ public sealed class OnboardingPromptTests
         Assert.DoesNotContain("| Conectar mi agente (descubrimiento)", spec);
         Assert.Contains("Ningún botón sin", spec);
         Assert.Contains("POST https://auth.eleoshope.org/connect/register", spec);
-        Assert.Contains("GET/POST https://auth.eleoshope.org/account/join", spec);
+        // In-console session contract (Arlex, 2026-12-29): registration
+        // and login resolve inside the console as JSON POSTs on the auth
+        // host with the antiforgery header, identity from GET /api/session;
+        // the old GET/POST form contract is gone from the spec.
+        Assert.Contains("POST https://auth.eleoshope.org/account/join JSON + cabecera RequestVerificationToken", spec);
+        Assert.Contains("POST https://auth.eleoshope.org/account/login JSON + cabecera RequestVerificationToken", spec);
+        Assert.Contains("GET https://auth.eleoshope.org/api/session", spec);
+        Assert.DoesNotContain("GET/POST https://auth.eleoshope.org/account/join", spec);
         Assert.Contains("herramienta `create_case`", spec);
         Assert.Contains("herramienta `publish_capacity`", spec);
         Assert.Contains("No expuestos al voluntario", spec);
@@ -173,7 +180,7 @@ public sealed class OnboardingPromptTests
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
 
-        Assert.Equal("1.28", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("1.30", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("consola de referencia es la construida por Gemini", spec);
         Assert.Contains("no", spec);
         Assert.Contains("inventar otra", spec);
@@ -373,7 +380,11 @@ public sealed class OnboardingPromptTests
         // Authenticated user always visible in the header (Arlex, 2026-12-29).
         Assert.Contains("Arlex", header);
         Assert.Contains("arlex@example.org", header);
-        Assert.DoesNotContain("/account/login", html);
+        // Change account + logout visible in the header (Arlex, 2026-12-29).
+        Assert.Contains("Cambiar de cuenta", header);
+        Assert.Contains("returnUrl", header);
+        Assert.Contains("/account/login", header);
+        Assert.DoesNotContain("href=\"/account/login\"", html);
         Assert.DoesNotContain("Registrarme", html);
     }
 

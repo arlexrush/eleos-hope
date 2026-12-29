@@ -15,6 +15,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
+using System.Threading.RateLimiting;
 using OpenIddict.Validation.AspNetCore;
 using static OpenIddict.Abstractions.OpenIddictConstants;
 
@@ -223,6 +225,22 @@ builder.Services.AddAuthorization(options =>
     }
 });
 
+// In-console auth forms (login/register): fixed window per IP on top
+// of Identity lockout, so credential stuffing meets a wall first.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy(ConsoleSession.RateLimitPolicy, context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+});
+
 builder.Services.AddHostedService<AuthSeeder>();
 
 // MCP Inspector runs in the browser on another localhost origin and fetches
@@ -245,6 +263,7 @@ if (knownProxies.Count > 0)
     app.UseForwardedHeaders();
 if (app.Environment.IsDevelopment())
     app.UseCors("mcp-inspector");
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 

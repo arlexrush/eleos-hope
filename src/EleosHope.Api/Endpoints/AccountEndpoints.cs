@@ -11,6 +11,8 @@ using EleosHope.Infrastructure.Persistence.Auth;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using OpenIddict.Abstractions;
+using System.Security.Claims;
 using OpenIddict.Validation.AspNetCore;
 
 namespace EleosHope.Api.Endpoints;
@@ -44,25 +46,89 @@ public static class AccountEndpoints
                 Policy = "scope:" + Scopes.CoordinationManage
             });
 
-        app.MapPost("/account/register", RegisterAsync);
+        app.MapPost("/account/register", RegisterAsync)
+            .RequireRateLimiting(ConsoleSession.RateLimitPolicy);
         app.MapGet("/account/login", LoginForm);
-        app.MapPost("/account/login", LoginAsync);
-        app.MapPost("/account/logout", async (
-            HttpContext context, IAntiforgery antiforgery,
-            SignInManager<ApplicationUser> signIn) =>
-        {
-            // Browser form logout is cookie-clearing: antiforgery required,
-            // then back to the root page. JSON callers keep the JSON reply.
-            if (context.Request.HasFormContentType)
+        app.MapPost("/account/login", LoginAsync)
+            .RequireRateLimiting(ConsoleSession.RateLimitPolicy);
+        app.MapPost("/account/logout", LogoutAsync);
+        // In-console session (Arlex, 2026-12-29): identity + antiforgery
+        // token for the console header and its login/register/logout
+        // forms, without jumping to an external page.
+        app.MapGet("/api/session", SessionAsync);
+    }
+
+    private static async Task<IResult> SessionAsync(
+        HttpContext context,
+        IAntiforgery antiforgery,
+        IActorRepository actors,
+        IClock clock,
+        CancellationToken cancellationToken)
+    {
+        var csrfToken = antiforgery.GetAndStoreTokens(context).RequestToken;
+        if (context.User.Identity?.IsAuthenticated != true)
+            return Results.Ok(new
             {
-                if (!await antiforgery.IsRequestValidAsync(context))
-                    return Results.BadRequest(new { error = "antiforgery", message = "Invalid antiforgery token." });
-                await signIn.SignOutAsync();
-                return Results.Redirect("/");
-            }
-            await signIn.SignOutAsync();
-            return Results.Ok(new { signedOut = true });
+                authenticated = false,
+                user = (object?)null,
+                csrfToken,
+                serverTime = clock.UtcNow
+            });
+        var subject = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var actor = subject is null
+            ? null
+            : await actors.GetBySubjectIdAsync(subject, cancellationToken);
+        var nav = PageShell.SessionNav.FromUser(context.User);
+        return Results.Ok(new
+        {
+            authenticated = true,
+            user = new
+            {
+                displayName = actor?.DisplayName ?? nav.DisplayName,
+                email = nav.Email,
+                role = actor?.Role.ToPersistedName(),
+                actorId = actor?.Id
+            },
+            csrfToken,
+            serverTime = clock.UtcNow
         });
+    }
+
+    private static async Task<IResult> LogoutAsync(
+        HttpContext context,
+        IAntiforgery antiforgery,
+        SignInManager<ApplicationUser> signIn,
+        UserManager<ApplicationUser> users,
+        IOpenIddictTokenManager tokens,
+        IOpenIddictAuthorizationManager authorizations,
+        CancellationToken cancellationToken)
+    {
+        // Cookie-clearing is state-changing in both shapes (browser form
+        // and in-console JSON): antiforgery always required.
+        if (!await antiforgery.IsRequestValidAsync(context))
+            return Results.BadRequest(new { error = "antiforgery", message = "Vuelve a intentarlo desde la consola." });
+        string? returnUrl = null;
+        if (context.Request.HasFormContentType)
+        {
+            var form = await context.Request.ReadFormAsync(cancellationToken);
+            returnUrl = form["returnUrl"].ToString();
+        }
+        // Invalidate, not just clear: rotate the security stamp (other
+        // cookies die) and revoke the person's OAuth tokens and
+        // authorizations, so agent refresh tokens stop working too.
+        var user = await users.GetUserAsync(context.User);
+        if (user is not null)
+        {
+            await users.UpdateSecurityStampAsync(user);
+            await foreach (var token in tokens.FindBySubjectAsync(user.Id.ToString(), cancellationToken))
+                await tokens.TryRevokeAsync(token, cancellationToken);
+            await foreach (var authorization in authorizations.FindBySubjectAsync(user.Id.ToString(), cancellationToken))
+                await authorizations.TryRevokeAsync(authorization, cancellationToken);
+        }
+        await signIn.SignOutAsync();
+        if (context.Request.HasFormContentType)
+            return Results.Redirect(ReturnUrlPolicy.Sanitize(returnUrl));
+        return Results.Ok(new { signedOut = true });
     }
 
     private static async Task<IResult> CreateInvitationAsync(
@@ -294,18 +360,31 @@ public static class AccountEndpoints
         }
         else
         {
+            // In-console JSON login sets the session cookie too:
+            // antiforgery token from GET /api/session, sent as the
+            // RequestVerificationToken header. No token, no login.
+            if (!await antiforgery.IsRequestValidAsync(context))
+                return Results.BadRequest(new { error = "antiforgery", message = "Vuelve a intentarlo desde la consola." });
             var request = await context.Request.ReadFromJsonAsync<LoginRequest>(cancellationToken);
             if (request is null)
-                return Results.BadRequest();
+                return Results.BadRequest(new { error = "app.validation", message = ConsoleSession.InvalidCredentialsMessage });
             email = request.Email;
             password = request.Password;
             returnUrl = context.Request.Query["returnUrl"];
         }
 
+        var validation = ConsoleSession.ValidateCredentials(email, password);
+        if (validation is not null)
+            return Results.BadRequest(new { error = "app.validation", message = validation });
+
         var result = await signIn.PasswordSignInAsync(
             email.Trim(), password, isPersistent: true, lockoutOnFailure: true);
         if (!result.Succeeded)
-            return Results.Unauthorized();
+            // Generic on purpose: never reveal whether the account
+            // exists, is locked or the password was wrong.
+            return Results.Json(
+                new { error = "auth.invalid", message = ConsoleSession.InvalidCredentialsMessage },
+                statusCode: StatusCodes.Status401Unauthorized);
         var safeReturn = ReturnUrlPolicy.Sanitize(returnUrl);
         if (isForm)
             return Results.Redirect(safeReturn);
