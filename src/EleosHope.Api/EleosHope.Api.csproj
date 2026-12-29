@@ -6,5 +6,6 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="OpenIddict.AspNetCore" />
+    <PackageReference Include="QRCoder" />
   </ItemGroup>
 </Project>

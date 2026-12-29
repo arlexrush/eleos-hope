@@ -15,10 +15,16 @@ public sealed class EfAccountEmailLookup(AuthDbContext db) : IAccountEmailLookup
     {
         if (!Guid.TryParse(subjectId, out var userId))
             return null;
-        return await db.Users
+        var email = await db.Users
             .AsNoTracking()
             .Where(u => u.Id == userId)
             .Select(u => u.Email)
             .FirstOrDefaultAsync(cancellationToken);
+        // Passwordless volunteers carry an internal placeholder
+        // email; it is not their email and is never shown as such.
+        return email is not null
+            && email.EndsWith("@eleos.local", StringComparison.OrdinalIgnoreCase)
+            ? null
+            : email;
     }
 }

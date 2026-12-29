@@ -91,6 +91,10 @@ var dataProtection = builder.Services.AddDataProtection()
 var keysPath = builder.Configuration["DataProtection:KeysPath"];
 if (!string.IsNullOrWhiteSpace(keysPath))
     dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+// Console identity is bound to the agent owner who granted the
+// OAuth mandate (Arlex, 2026-12-29): no password login inside the
+// console and no cross-site console session, so session and
+// antiforgery cookies always stay SameSite=Lax.
 builder.Services.AddAntiforgery(options =>
 {
     options.Cookie.Name = "eleoshope.antiforgery";
@@ -225,7 +229,7 @@ builder.Services.AddAuthorization(options =>
     }
 });
 
-// In-console auth forms (login/register): fixed window per IP on top
+// Web auth forms (login/register): fixed window per IP on top
 // of Identity lockout, so credential stuffing meets a wall first.
 builder.Services.AddRateLimiter(options =>
 {
@@ -243,26 +247,29 @@ builder.Services.AddRateLimiter(options =>
 
 builder.Services.AddHostedService<AuthSeeder>();
 
-// MCP Inspector runs in the browser on another localhost origin and fetches
-// OAuth metadata directly; allow it in Development only. Production keeps
-// no CORS: agents connect server-to-server or through their own backend.
-if (builder.Environment.IsDevelopment())
+builder.Services.AddCors(options =>
 {
-    // Origins come from the environment file (Cors__AllowedOriginsCsv).
-    var corsOrigins = (builder.Configuration["Cors:AllowedOriginsCsv"] ?? string.Empty)
-        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-    builder.Services.AddCors(options => options.AddPolicy("mcp-inspector", policy => policy
+    // MCP Inspector runs in the browser on another localhost origin
+    // and fetches OAuth metadata directly; Development only, no
+    // credentials. Origins from the environment file.
+    var corsOrigins = builder.Environment.IsDevelopment()
+        ? (builder.Configuration["Cors:AllowedOriginsCsv"] ?? string.Empty)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        : [];
+    options.AddPolicy("mcp-inspector", policy => policy
         .WithOrigins(corsOrigins)
         .AllowAnyHeader()
-        .AllowAnyMethod()));
-}
+        .AllowAnyMethod());
+});
 
 var app = builder.Build();
 
 if (knownProxies.Count > 0)
     app.UseForwardedHeaders();
-if (app.Environment.IsDevelopment())
-    app.UseCors("mcp-inspector");
+// Endpoint metadata selects the policy: mcp-inspector
+// (Development) on OAuth metadata. No CORS with credentials:
+// the console never holds a cookie session.
+app.UseCors();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();

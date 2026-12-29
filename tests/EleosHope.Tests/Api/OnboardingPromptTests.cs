@@ -56,6 +56,7 @@ public sealed class OnboardingPromptTests
         Assert.Contains("Revisa mis avisos al conectar", prompt);
         Assert.Contains("sistema de diseño cerrado", prompt);
         Assert.Contains("checklist visual", prompt);
+        Assert.Contains("solo te autenticas como tu dueño", prompt);
     }
 
     [Fact]
@@ -83,7 +84,8 @@ public sealed class OnboardingPromptTests
         Assert.Contains("En ChatGPT", html);
         Assert.Contains("servidor MCP", html);
         Assert.Contains("OAuth", html);
-        Assert.Contains("Nunca compartas tu contraseña", html);
+        Assert.Contains("No hay usuario ni contraseña de voluntario", html);
+        Assert.Contains("/unirse/qr.svg", html);
     }
 
     [Fact]
@@ -111,14 +113,22 @@ public sealed class OnboardingPromptTests
         Assert.DoesNotContain("| Conectar mi agente (descubrimiento)", spec);
         Assert.Contains("Ningún botón sin", spec);
         Assert.Contains("POST https://auth.eleoshope.org/connect/register", spec);
-        // In-console session contract (Arlex, 2026-12-29): registration
-        // and login resolve inside the console as JSON POSTs on the auth
-        // host with the antiforgery header, identity from GET /api/session;
-        // the old GET/POST form contract is gone from the spec.
-        Assert.Contains("POST https://auth.eleoshope.org/account/join JSON + cabecera RequestVerificationToken", spec);
-        Assert.Contains("POST https://auth.eleoshope.org/account/login JSON + cabecera RequestVerificationToken", spec);
-        Assert.Contains("GET https://auth.eleoshope.org/api/session", spec);
-        Assert.DoesNotContain("GET/POST https://auth.eleoshope.org/account/join", spec);
+        // Identity bound to the agent owner (Arlex, 2026-12-29):
+        // registration/login live on the secure Eleos page on the
+        // auth host, account and mandate created together at
+        // consent, console identity from get_my_identity; the
+        // in-console JSON session contract is retired.
+        Assert.Contains("GET/POST https://auth.eleoshope.org/account/join", spec);
+        Assert.Contains("GET/POST https://auth.eleoshope.org/account/login", spec);
+        Assert.Contains("amarrada al dueño del agente", spec);
+        Assert.Contains("solo se autentica como su dueño", spec);
+        Assert.Contains("otra persona con su propio agente", spec);
+        Assert.Contains("oferta propia del dueño", spec);
+        Assert.DoesNotContain("/api/session", spec);
+        Assert.DoesNotContain("account/join JSON", spec);
+        Assert.DoesNotContain("account/login JSON", spec);
+        Assert.Contains("Sin contraseña: solo identidad del", spec);
+        Assert.Contains("GET https://auth.eleoshope.org/unirse/qr.svg", spec);
         Assert.Contains("herramienta `create_case`", spec);
         Assert.Contains("herramienta `publish_capacity`", spec);
         Assert.Contains("No expuestos al voluntario", spec);
@@ -128,7 +138,8 @@ public sealed class OnboardingPromptTests
         Assert.Contains("El MCP es para los agentes, no para los humanos", spec);
         Assert.Contains("Interfaz obligatoria mínima", spec);
         Assert.Contains("conexión,", spec);
-        Assert.Contains("autenticación, registro y login", spec);
+        Assert.Contains("sin", spec);
+        Assert.Contains("formularios de contraseña en la consola", spec);
         Assert.Contains("Formularios opcionales", spec);
         Assert.Contains("solo se muestran si la persona lo", spec);
         Assert.Contains("Flujo principal conversacional", spec);
@@ -180,7 +191,7 @@ public sealed class OnboardingPromptTests
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
 
-        Assert.Equal("1.30", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("1.34", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("consola de referencia es la construida por Gemini", spec);
         Assert.Contains("no", spec);
         Assert.Contains("inventar otra", spec);

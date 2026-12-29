@@ -496,3 +496,89 @@ de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.
   exigiendo el formulario GET/POST anterior. Corrección: el test
   exige el contrato nuevo completo (join, login, session) y la
   ausencia del viejo; no se debilitó, se actualizó al diseño vigente.
+- **Sesión en consola bloqueada por CORS/cookie (2026-12-29)**: la
+  consola corre en otro origen; sin CORS con credenciales ni cookie
+  cross-site, el navegador bloqueaba el login y `/api/session` no se
+  podía comprobar. Arreglo: `CONSOLE_ALLOWED_ORIGINS` con orígenes
+  exactos configurados (nunca `*` con credenciales), CORS solo en
+  endpoints de sesión con preflight JSON + `RequestVerificationToken`,
+  cookies `SameSite=None; Secure` en HTTPS solo si hay orígenes
+  configurados (Lax por defecto) y token antiforgery legible vía
+  `/api/session`. Especificación v1.31, `docs/sesion-consola-cors.md`.
+- **Identidad amarrada al dueño del agente (2026-12-29)**: Arlex
+  decidió que la identidad en la consola es el dueño que autorizó
+  al agente (mandato OAuth) y que no se puede autenticar a Eleos
+  cualquier usuario desde una consola ajena. Sustituye la sesión
+  cookie/CORS en consola (v1.30/v1.31): retirados `GET /api/session`,
+  login/registro JSON, CORS con credenciales y
+  `CONSOLE_ALLOWED_ORIGINS`; cookies siempre `SameSite=Lax`;
+  login/registro solo formularios web same-site en el host auth.
+  Cambiar de cuenta = revocar y reautorizar con consentimiento;
+  registro = cuenta y mandato juntos. Identidad visible vía
+  `get_my_identity`. Especificación v1.32; el test
+  `ConsoleSpec_IsVersionedAndCarriesAntiSimulationRule` exige ahora
+  `GET/POST …/account/join|login` en el host auth y la ausencia del
+  contrato JSON retirado.
+- **client_id inválido al reautorizar (ID2052, 2026-12-29)**: al
+  reautorizar el agente como `ignakee@gmail.com`, OpenIddict respondió
+  `invalid_request` «The specified 'client_id' is invalid». Verificado
+  en código: el cliente DCR persiste en PostgreSQL
+  (`openiddict.Applications`, EF Core), no en memoria, y el logout solo
+  revoca tokens/autorizaciones por subject — nunca borra la aplicación
+  ni toca mandatos de otras cuentas. Un client_id inválido significa
+  que esa fila no existe en la BD a la que apunta la Api (registro
+  hecho contra otra instancia/BD o volumen de datos reiniciado) y el
+  agente reutiliza el client_id cacheado sin re-registrarse. No se
+  resucitan clientes desconocidos en authorize: cualquiera podría
+  inventar cliente y redirect URI. Corrección: registro DCR
+  idempotente (mismo nombre + redirect_uris devuelve el client_id
+  persistido) y `GET /connect/register/{clientId}` para comprobar si
+  el registro sigue vivo antes de autorizar. Recuperación en el PC:
+  desconectar/reconectar el conector del agente para que se
+  re-registre, y comprobar que el volumen
+  `eleos-hope-dev_postgres-data` y `POSTGRES_DB` de `.env.dev` no
+  cambiaron.
+- **El agente solo se autentica como su dueño (2026-12-29)**:
+  precisión de Arlex: «solo deberia autenticar arlexrush@gmail.com
+  que es el user de la cuenta de muse el agente». La v1.32 permitía
+  cambiar de cuenta revocando y reautorizando el mismo agente como
+  otra cuenta; eso queda retirado. El servidor no conoce la cuenta
+  Muse del agente, así que amarra por mandato
+  (`AgentOwnerBinding`): cliente DCR con grants válidos de una
+  cuenta no puede autorizarse como otra (GET y POST de authorize,
+  sin revelar al dueño); solo la revocación expresa del dueño
+  (logout web) o la expiración libera. Consecuencia necesaria: el
+  registro DCR idempotente por nombre+redirects de la corrección
+  ID2052 se retira, porque ese par lo presenta todo agente Muse y
+  compartir `client_id` bloquearía a otros agentes legítimos al
+  amarrarse al primer dueño. Cada registro = cliente propio.
+  Límite: re-registrarse crea un cliente nuevo indistinguible para
+  el servidor; la norma v1.33 obliga al agente a autenticarse solo
+  como su dueño. Prueba de dos cuentas: otra persona con su propio
+  agente, u oferta propia del dueño. Especificación v1.33.
+- **QR de unión y registro sin contraseña (2026-12-29)**: Arlex:
+  «quiero que el qr aparezca en la consola y la pagina» para que su
+  hijo lo escanee y se una como proveedor con su propio agente; y
+  «Sin contraseña: solo identidad del agente y confirmación». QR
+  generado por el servidor con QRCoder 1.10.0 (MIT, verificado en
+  NuGet, sin servicio externo) en `/unirse/qr.svg`, visible en
+  `/unirse` y norma v1.34 en «Conectar mi gente» con enlace en
+  texto debajo. Registro de voluntario sin usuario ni contraseña:
+  solo nombre y confirmar unirse; cuenta Identity sin password
+  hash, username interno generado, amarrada al mandato del agente;
+  login con contraseña queda solo para Administrator y cuentas
+  legadas. Límite honesto: no hay federación externa (Google/
+  Microsoft) en el código, así que Eleos aún no puede verificar
+  por sí mismo la identidad del dueño de la cuenta del agente ni
+  recuperar la misma cuenta reautorizando un agente nuevo con esa
+  identidad; eso exige federación o prueba equivalente, pendiente.
+  Especificación v1.34.
+- **Tres asserts de texto en CI (2026-12-29, 172/175)**: la spec
+  partía «crea la cuenta y el / mandato juntos» entre líneas; el
+  prompt había acortado «El MCP es para ti, mi agente, no para mí»
+  y «formularios de reporte y recursos son opcionales»; y el QR
+  estaba en una tarjeta propia, no en la sección conector que el
+  test revisa. Corrección sin debilitar tests: frase contigua en
+  la spec, frases completas en el prompt recortando texto no
+  asertado (1490/1500 caracteres) y QR movido dentro de la
+  sección conector de `/unirse`, sin duplicarlo en la página.
