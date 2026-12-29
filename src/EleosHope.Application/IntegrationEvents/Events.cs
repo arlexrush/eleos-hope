@@ -99,6 +99,30 @@ public sealed record ResourceNearby(
     string PublicArea,
     int EtaMinutes) : IIntegrationEvent;
 
+/// <summary>Provider confirmed through their agent that the resource
+/// left; the reporting monitor is notified (Arlex, 2026-12-29).</summary>
+public sealed record ResourceDepartureConfirmed(
+    Guid EventId,
+    DateTimeOffset OccurredAt,
+    Guid CommitmentId,
+    Guid CaseId,
+    Guid ProviderId,
+    Guid ReportedByActorId,
+    string PublicArea,
+    Guid ProviderActorId = default) : IIntegrationEvent;
+
+/// <summary>Reporting monitor confirmed through their agent that the
+/// resource arrived; the provider is notified.</summary>
+public sealed record ResourceArrivalConfirmed(
+    Guid EventId,
+    DateTimeOffset OccurredAt,
+    Guid CommitmentId,
+    Guid CaseId,
+    Guid ProviderId,
+    Guid ReportedByActorId,
+    string PublicArea,
+    Guid ProviderActorId = default) : IIntegrationEvent;
+
 public sealed record OutcomeRecorded(
     Guid EventId,
     DateTimeOffset OccurredAt,

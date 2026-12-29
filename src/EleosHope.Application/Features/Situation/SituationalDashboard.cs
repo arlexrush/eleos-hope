@@ -166,7 +166,7 @@ public static class SituationalDashboardBuilder
                             && ResourceMatches(o.Resource.ToString()))
                 .GroupBy(o => o.Resource.ToString())
                 .Select(g => (g.Key, g.Sum(o => o.Capacity.Available)))),
-            allCommitments.Count(c => c.Status == CommitmentStatus.Accepted
+            allCommitments.Count(c => c.IsCovering
                 && caseZone.TryGetValue(c.CaseId, out var z) && ZoneMatches(z)),
             volunteersOnDuty.Count(a => a.IsOnDutyAt(now) && ZoneMatches(a.Zone)));
 
@@ -191,12 +191,11 @@ public static class SituationalDashboardBuilder
             "un caso; no se inventan.");
 
         var mobilized = allCommitments
-            .Where(c => c.Status is CommitmentStatus.Accepted or CommitmentStatus.Completed)
+            .Where(c => c.IsCovering)
             .Where(c => caseZone.TryGetValue(c.CaseId, out var z) && ZoneMatches(z))
             .ToList();
-        var decided = allCommitments.Count(c => c.Status is CommitmentStatus.Accepted
-            or CommitmentStatus.Completed or CommitmentStatus.Declined
-            or CommitmentStatus.Expired);
+        var decided = allCommitments.Count(c => c.IsCovering
+            || c.Status is CommitmentStatus.Declined or CommitmentStatus.Expired);
         var mobilization = new DashboardMobilization(
             Counts(allCommitments.GroupBy(c => c.Status.ToString())
                 .Select(g => (g.Key, g.Count()))),

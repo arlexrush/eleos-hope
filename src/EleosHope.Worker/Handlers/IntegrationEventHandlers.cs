@@ -182,6 +182,40 @@ public static class IntegrationEventHandler
                     null, null, clock.UtcNow, null),
                     cancellationToken));
 
+    /// <summary>Departure notice for the reporting monitor (Arlex, 2026-12-29).</summary>
+    public static Task HandleAsync(
+        ResourceDepartureConfirmed message, IInboxStore inbox, INotificationChannel notifications,
+        IClock clock, IOptions<WorkerOptions> options,
+        ILogger<ResourceDepartureConfirmed> logger, CancellationToken cancellationToken) =>
+        OnceAsync(inbox, message, clock, Lease(options), logger, cancellationToken, () =>
+            message.ReportedByActorId == Guid.Empty
+                ? Task.CompletedTask
+                : notifications.NotifyAsync(ActorNotification.Create(
+                    message.ReportedByActorId, NotificationKind.ResourceDepartureConfirmed,
+                    message.EventId, message.CaseId, message.CommitmentId, message.PublicArea,
+                    message.ProviderActorId == message.ReportedByActorId
+                        ? $"Confirmaste la salida de tu recurso hacia la incidencia que reportaste en {message.PublicArea}. Cuando llegue, confirma la llegada."
+                        : $"Salida confirmada: el recurso para tu reporte en {message.PublicArea} ya salió y viene en camino. Cuando llegue, confirma la llegada con tu agente.",
+                    null, null, clock.UtcNow, null),
+                    cancellationToken));
+
+    /// <summary>Arrival notice for the provider (Arlex, 2026-12-29).</summary>
+    public static Task HandleAsync(
+        ResourceArrivalConfirmed message, IInboxStore inbox, INotificationChannel notifications,
+        IClock clock, IOptions<WorkerOptions> options,
+        ILogger<ResourceArrivalConfirmed> logger, CancellationToken cancellationToken) =>
+        OnceAsync(inbox, message, clock, Lease(options), logger, cancellationToken, () =>
+            message.ProviderActorId == Guid.Empty
+                ? Task.CompletedTask
+                : notifications.NotifyAsync(ActorNotification.Create(
+                    message.ProviderActorId, NotificationKind.ResourceArrivalConfirmed,
+                    message.EventId, message.CaseId, message.CommitmentId, message.PublicArea,
+                    message.ProviderActorId == message.ReportedByActorId
+                        ? $"Confirmaste la llegada de tu recurso a la incidencia que reportaste en {message.PublicArea}. La incidencia seguirá visible un día más en tu consola."
+                        : $"Llegada confirmada: el monitor confirmó que tu recurso llegó a la incidencia en {message.PublicArea}. Gracias por ayudar.",
+                    null, null, clock.UtcNow, null),
+                    cancellationToken));
+
     public static Task HandleAsync(
         CommitmentExpired message, IInboxStore inbox, INotificationChannel notifications,
         CoordinateCaseHandler coordinator,

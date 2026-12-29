@@ -62,14 +62,15 @@ internal sealed class FakeCommitmentRepository : ICommitmentRepository
             Store.Values.Where(c => c.CaseId == caseId).ToList());
     public Task<IReadOnlyList<Commitment>> ListActiveAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<Commitment>>(Store.Values
-            .Where(c => c.Status is CommitmentStatus.Proposed or CommitmentStatus.Accepted).ToList());
+            .Where(c => c.Status is CommitmentStatus.Proposed or CommitmentStatus.Accepted
+                or CommitmentStatus.DepartureConfirmed).ToList());
     public Task<IReadOnlyList<Commitment>> ListAllAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<Commitment>>(Store.Values.ToList());
     public Task<IReadOnlyList<Commitment>> ListAcceptedByProviderIdAsync(
         Guid providerId, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<Commitment>>(
             Store.Values.Where(c => c.ProviderId == providerId
-                && c.Status == CommitmentStatus.Accepted).ToList());
+                && c.Status is CommitmentStatus.Accepted or CommitmentStatus.DepartureConfirmed).ToList());
     public Task<IReadOnlyList<Commitment>> ListExpiredProposedAsync(
         DateTimeOffset now, int limit, CancellationToken cancellationToken = default) =>
         Task.FromResult(ListSnapshot ?? (IReadOnlyList<Commitment>)Store.Values

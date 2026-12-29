@@ -426,7 +426,7 @@ internal static class CoverageAssessment
             var mine = caseCommitments
                 .Where(c => offerById.TryGetValue(c.OfferId, out var x) && x.Offer.Resource == resource)
                 .ToList();
-            var accepted = mine.Where(c => c.Status is CommitmentStatus.Accepted or CommitmentStatus.Completed)
+            var accepted = mine.Where(c => c.IsCovering)
                 .Sum(c => c.ReservedQuantity);
             // The reporter's own proposal is not a wave: it neither
             // blocks the waves nor advances their ceiling when it
@@ -444,7 +444,7 @@ internal static class CoverageAssessment
 
             var resolvedAttempts = mine.Count(c => !IsReporter(c) &&
                 (c.Status is CommitmentStatus.Declined or CommitmentStatus.Expired
-                    or CommitmentStatus.Accepted or CommitmentStatus.Completed));
+                    || c.IsCovering));
             var threshold = CoveragePlanner.NextThreshold(options.WaveThresholds(), resolvedAttempts);
 
             var candidates = new List<CoverageCandidate>();

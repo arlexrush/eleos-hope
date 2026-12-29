@@ -86,7 +86,8 @@ public sealed class CommitmentRepository(EleosHopeDbContext db) : ICommitmentRep
         CancellationToken cancellationToken = default) =>
         await db.Commitments
             .Where(c => c.Status == CommitmentStatus.Proposed
-                        || c.Status == CommitmentStatus.Accepted)
+                        || c.Status == CommitmentStatus.Accepted
+                        || c.Status == CommitmentStatus.DepartureConfirmed)
             .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<Commitment>> ListAllAsync(
@@ -97,7 +98,8 @@ public sealed class CommitmentRepository(EleosHopeDbContext db) : ICommitmentRep
         Guid providerId, CancellationToken cancellationToken = default) =>
         await db.Commitments
             .Include(c => c.Legs)
-            .Where(c => c.ProviderId == providerId && c.Status == CommitmentStatus.Accepted)
+            .Where(c => c.ProviderId == providerId && c.Status is CommitmentStatus.Accepted
+                    or CommitmentStatus.DepartureConfirmed)
             .OrderBy(c => c.ExpiresAt)
             .ToListAsync(cancellationToken);
 

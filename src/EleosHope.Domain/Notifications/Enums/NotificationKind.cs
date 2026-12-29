@@ -9,5 +9,9 @@ public enum NotificationKind
     CommitmentAccepted,
     CommitmentDeclined,
     /// <summary>Accepted resource entered the nearby radius of the case.</summary>
-    ResourceNearby
+    ResourceNearby,
+    /// <summary>Provider confirmed the resource's departure; monitor is notified.</summary>
+    ResourceDepartureConfirmed,
+    /// <summary>Monitor confirmed the resource's arrival; provider is notified.</summary>
+    ResourceArrivalConfirmed
 }

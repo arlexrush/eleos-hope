@@ -381,3 +381,12 @@ de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.
   incidencia y necesidad —nunca por oleada, ni por otra oferta suya—,
   en paralelo con las oleadas para el resto. Su propuesta no bloquea
   oleadas ni avanza su techo al resolverse: rechazar no penaliza.
+
+- **Salida y llegada las confirman las personas, vía su agente
+  (2026-12-29)**: aceptar un compromiso no basta para saber si el
+  recurso salió ni si llegó. El proveedor confirma la salida y el
+  monitor que reportó confirma la llegada, cada uno diciéndoselo a su
+  agente; el sistema genera la notificación a la otra parte. Solo
+  quien le toca puede confirmar, repetir no duplica, y la incidencia
+  permanece en la consola lo que tarde el recurso en llegar más un
+  día tras la llegada.

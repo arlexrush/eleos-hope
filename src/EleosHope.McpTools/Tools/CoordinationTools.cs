@@ -10,7 +10,9 @@ public sealed class CoordinationTools(
     CoordinateCaseHandler coordinateCase,
     ReserveResourceHandler reserveResource,
     AcceptCommitmentHandler acceptCommitment,
-    DeclineInvitationHandler declineInvitation)
+    DeclineInvitationHandler declineInvitation,
+    ConfirmResourceDepartureHandler confirmDeparture,
+    ConfirmResourceArrivalHandler confirmArrival)
 {
     [McpServerTool(Name = "coordinate_case"), Description(
         "Eleos_Coordinador: mobilise a case's remaining needs in geographic ETA waves " +
@@ -57,6 +59,29 @@ public sealed class CoordinationTools(
         CancellationToken cancellationToken = default) =>
         ToolSupport.Ok(await acceptCommitment.HandleAsync(
             new AcceptCommitmentCommand(commitmentId), cancellationToken));
+
+    [McpServerTool(Name = "confirm_resource_departure"), Description(
+        "Provider only: confirm through your agent that the resource of an accepted " +
+        "commitment has left towards the incident (Arlex, 2026-12-29). The reporting " +
+        "monitor is notified (inbox, email/Telegram). Idempotent: confirming again " +
+        "changes nothing and notifies nobody again.")]
+    public async Task<string> ConfirmResourceDeparture(
+        [Description("Commitment id.")] Guid commitmentId,
+        CancellationToken cancellationToken = default) =>
+        ToolSupport.Ok(await confirmDeparture.HandleAsync(
+            new ConfirmResourceDepartureCommand(commitmentId), cancellationToken));
+
+    [McpServerTool(Name = "confirm_resource_arrival"), Description(
+        "Reporting monitor only: confirm through your agent that the resource of an " +
+        "accepted commitment arrived at the incident (Arlex, 2026-12-29). The provider " +
+        "is notified (inbox, email/Telegram). Idempotent: confirming again changes " +
+        "nothing and notifies nobody again. The incident stays on the console one " +
+        "day after the arrival.")]
+    public async Task<string> ConfirmResourceArrival(
+        [Description("Commitment id.")] Guid commitmentId,
+        CancellationToken cancellationToken = default) =>
+        ToolSupport.Ok(await confirmArrival.HandleAsync(
+            new ConfirmResourceArrivalCommand(commitmentId), cancellationToken));
 
     [McpServerTool(Name = "decline_invitation"), Description(
         "Decline a commitment proposed to your provider profile; reserved capacity is released.")]

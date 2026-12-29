@@ -11,6 +11,7 @@ public sealed class CaseTools(
     CreateCaseHandler createCase,
     AddObservationHandler addObservation,
     GetCaseStatusHandler getCaseStatus,
+    ListMyIncidentsHandler listMyIncidents,
     TrackCaseResourcesHandler trackCaseResources,
     RecordOutcomeHandler recordOutcome)
 {
@@ -81,6 +82,20 @@ public sealed class CaseTools(
         [Description("Case id.")] Guid caseId,
         CancellationToken cancellationToken = default) =>
         ToolSupport.Ok(await getCaseStatus.HandleAsync(new GetCaseStatusQuery(caseId), cancellationToken));
+
+    [McpServerTool(Name = "list_my_incidents"), Description(
+        "List the console incidents of your person: only active incidents and " +
+        "incidents awaiting resource confirmation, in two differentiated sections " +
+        "(active / awaitingConfirmation). Each resource carries its human state " +
+        "(propuesto, aceptado, salida_confirmada, llegada_confirmada) and whether " +
+        "your person must confirm next (provider confirms departure with " +
+        "confirm_resource_departure; reporting monitor confirms arrival with " +
+        "confirm_resource_arrival). An incident stays visible while resources " +
+        "travel and one day after the last arrival, then leaves the console.")]
+    public async Task<string> ListMyIncidents(
+        CancellationToken cancellationToken = default) =>
+        ToolSupport.Ok(await listMyIncidents.HandleAsync(
+            new ListMyIncidentsQuery(), cancellationToken));
 
     [McpServerTool(Name = "track_case_resources"), Description(
         "Track the committed resources travelling to a case you reported (or any case " +

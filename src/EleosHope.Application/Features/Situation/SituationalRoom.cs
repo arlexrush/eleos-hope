@@ -184,11 +184,13 @@ public static class SituationalRoomAggregator
         }
 
         foreach (var commitment in activeCommitments.Where(c =>
-                     c.Status is CommitmentStatus.Proposed or CommitmentStatus.Accepted))
+                     c.Status is CommitmentStatus.Proposed or CommitmentStatus.Accepted
+                     or CommitmentStatus.DepartureConfirmed))
         {
             // On the way = accepted and heading to the case; proposed
             // is still waiting for the provider's yes.
-            if (commitment.Status != CommitmentStatus.Accepted)
+            if (commitment.Status is not (CommitmentStatus.Accepted
+                    or CommitmentStatus.DepartureConfirmed))
                 continue;
             if (caseZoneById.TryGetValue(commitment.CaseId, out var zone))
                 Bucket(zone).CommitmentsOnTheWay++;
@@ -305,7 +307,8 @@ public sealed class SituationalRoomHandler(
         var allCommitments = await commitments.ListAllAsync(cancellationToken);
         var activeCommitments = allCommitments
             .Where(c => c.Status is Domain.Coordination.Enums.CommitmentStatus.Proposed
-                        or Domain.Coordination.Enums.CommitmentStatus.Accepted)
+                        or Domain.Coordination.Enums.CommitmentStatus.Accepted
+                        or Domain.Coordination.Enums.CommitmentStatus.DepartureConfirmed)
             .ToList();
         var onDuty = await actors.ListOnDutyAsync(now, cancellationToken);
 

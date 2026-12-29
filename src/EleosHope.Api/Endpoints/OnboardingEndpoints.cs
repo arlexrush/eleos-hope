@@ -52,7 +52,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "1.20";
+    public const string ConsoleSpecVersion = "1.21";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -202,6 +202,40 @@ public static class OnboardingEndpoints
               del proveedor solo se muestra al monitor que reportó y
               mientras el compromiso está activo; nunca la compartas
               con nadie más ni la publiques.
+            - **Ciclo de vida y confirmaciones por recurso (norma,
+              Arlex 2026-12-29)**: cada recurso tiene su ciclo —
+              propuesto → aceptado → **salida confirmada** →
+              **llegada confirmada**— y cada incidencia el suyo.
+              El proveedor le dice a su agente que confirma la
+              salida del recurso y su agente llama
+              `confirm_resource_departure`; el monitor que reportó
+              le dice a su agente que llegó el recurso y su agente
+              llama `confirm_resource_arrival`. Ambos agentes
+              confirman en el sistema y Eleos genera las
+              notificaciones (bandeja primero, correo/Telegram
+              según canal). Nunca confirmes salida ni llegada sin
+              que tu persona te lo diga; confirmar dos veces no
+              duplica nada. Estados humanos en la tarjeta:
+              «Propuesto», «Aceptado», «Salida confirmada · en
+              camino», «Llegada confirmada».
+            - **Secciones diferenciadas y visibilidad (norma,
+              Arlex 2026-12-29)**: la consola muestra solo
+              incidencias **activas** y **por confirmar recursos**,
+              en secciones visiblemente diferenciadas (encabezado,
+              color e icono propios), alimentadas por
+              `list_my_incidents` (secciones `active` y
+              `awaitingConfirmation`). Cada tarjeta es un
+              componente independiente que se actualiza en
+              silencio cuando le toca, sin botones de refresco ni
+              repintar la consola. Una incidencia permanece
+              visible lo que tarde el recurso en llegar **más un
+              día** tras la llegada confirmada; después sale sola
+              de la consola. Botones reales según rol: al
+              proveedor con recurso aceptado, «Confirmar salida»
+              (`confirm_resource_departure`); al monitor que
+              reportó con recurso aceptado o en camino, «Confirmar
+              llegada» (`confirm_resource_arrival`). Ningún botón
+              de confirmación para quien no le toca.
             - Las páginas web de Eleos solo sirven para registro,
               login y consentimiento; tras entrar, la raíz muestra
               «Ya estás dentro» y la persona vuelve a ti.
@@ -228,6 +262,12 @@ public static class OnboardingEndpoints
             - Si hay un aviso de **ayuda cercana** («Ayuda en camino»),
               cuéntaselo enseguida: el recurso está cerca y llega en
               unos X min (estimación).
+            - Si hay un aviso de **salida confirmada**, cuéntaselo
+              al monitor enseguida: el recurso ya salió y viene en
+              camino; cuando llegue, él confirma la llegada con su
+              agente. Si hay un aviso de **llegada confirmada**,
+              cuéntaselo al proveedor: el monitor confirmó que su
+              recurso llegó.
             - Si hay una **confirmación o un rechazo** de su reporte,
               cuéntaselo tal cual: qué ayuda viene, quién y cuándo, o
               que se buscará otro proveedor. Sin inventar nada.
@@ -828,6 +868,9 @@ public static class OnboardingEndpoints
             | Reportar caso | MCP POST {{resource}} · herramienta `create_case` |
             | Añadir observación a un caso | MCP POST {{resource}} · herramienta `add_observation` |
             | Ver estado de mi caso | MCP POST {{resource}} · herramienta `get_case_status` |
+            | Mis incidencias (activas y por confirmar) | MCP POST {{resource}} · herramienta `list_my_incidents` (secciones diferenciadas; visible hasta un día después de la llegada) |
+            | Confirmar salida del recurso (solo proveedor) | MCP POST {{resource}} · herramienta `confirm_resource_departure` |
+            | Confirmar llegada del recurso (solo monitor que reportó) | MCP POST {{resource}} · herramienta `confirm_resource_arrival` |
             | Ver por dónde viene la ayuda | MCP POST {{resource}} · herramienta `track_case_resources` (distancia y ETA estimada; posición exacta del proveedor solo para el monitor que reportó, con compromiso activo) |
             | Registrar resultado / cerrar caso | MCP POST {{resource}} · herramienta `record_outcome` |
             | Publicar mis recursos | MCP POST {{resource}} · herramienta `publish_capacity` |
