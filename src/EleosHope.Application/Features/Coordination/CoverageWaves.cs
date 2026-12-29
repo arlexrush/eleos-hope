@@ -113,7 +113,11 @@ internal sealed record NeedAssessment(
     // and in parallel with the waves (Arlex, 2026-12-26). Candidates
     // never contains it, so it can never be proposed twice.
     CoverageCandidate? ReporterCandidate = null,
-    int ReporterPendingQuantity = 0);
+    int ReporterPendingQuantity = 0,
+    // Real pending proposals on record, so read models count what was
+    // actually proposed, never the wave that would be proposed.
+    int PendingCount = 0,
+    int ReporterPendingCount = 0);
 
 /// <summary>
 /// Pure wave arithmetic: ordering, wave selection and threshold
@@ -435,11 +439,12 @@ internal static class CoverageAssessment
             bool IsReporter(Commitment c) =>
                 offerById.TryGetValue(c.OfferId, out var x)
                 && x.Provider.ActorId == careCase.ReportedByActorId;
-            var pending = mine.Where(c => c.Status == CommitmentStatus.Proposed && !IsReporter(c))
-                .Sum(c => c.ReservedQuantity);
-            var reporterPending = mine
-                .Where(c => c.Status == CommitmentStatus.Proposed && IsReporter(c))
-                .Sum(c => c.ReservedQuantity);
+            var pendingCommitments = mine
+                .Where(c => c.Status == CommitmentStatus.Proposed && !IsReporter(c)).ToList();
+            var pending = pendingCommitments.Sum(c => c.ReservedQuantity);
+            var reporterPendingCommitments = mine
+                .Where(c => c.Status == CommitmentStatus.Proposed && IsReporter(c)).ToList();
+            var reporterPending = reporterPendingCommitments.Sum(c => c.ReservedQuantity);
             var remaining = Math.Max(0, wanted - atScene - accepted - pending - reporterPending);
 
             var resolvedAttempts = mine.Count(c => !IsReporter(c) &&
@@ -487,7 +492,8 @@ internal static class CoverageAssessment
             assessments.Add(new NeedAssessment(
                 need, resource, remaining, pending, threshold,
                 CoveragePlanner.Order(candidates),
-                CoveragePlanner.Order(reporterCandidates).FirstOrDefault(), reporterPending));
+                CoveragePlanner.Order(reporterCandidates).FirstOrDefault(), reporterPending,
+                pendingCommitments.Count, reporterPendingCommitments.Count));
         }
         return assessments;
     }
@@ -505,7 +511,11 @@ internal static class CoverageAssessment
             return NoProviders(assessment);
         var wave = CoveragePlanner.SelectWave(
             assessment.Candidates, assessment.RemainingQuantity, assessment.ThresholdMinutes);
-        return Proposed(assessment, wave, options);
+        // Anti-simulation (real failure 2026-12-30): viable candidates
+        // are not a proposal. Until a commitment exists on record,
+        // nothing was proposed and nobody was notified, however near
+        // the nearest offer is; the count and the message say so.
+        return Proposed(assessment, wave, options, notified: false);
     }
 
     public static CoverageState Overall(IReadOnlyList<CoverageState> states)
@@ -532,19 +542,21 @@ internal static class CoverageAssessment
         null, null, 0, 0);
 
     public static CoverageState ReporterAsked(
-        NeedAssessment assessment, int proposedCount = 0) => new(
+        NeedAssessment assessment, int? proposedCount = null) => new(
         "reporter_asked",
         "Eleos te preguntó si quieres aportar tu recurso publicado a la " +
         "incidencia que reportaste. La búsqueda de ayuda sigue en " +
         "paralelo: la incidencia no espera tu respuesta, y decir que " +
         "no no te penaliza.",
-        assessment.ThresholdMinutes, null, proposedCount, assessment.RemainingQuantity);
+        assessment.ThresholdMinutes, null,
+        proposedCount ?? assessment.ReporterPendingCount, assessment.RemainingQuantity);
 
     public static CoverageState WaitingWave(NeedAssessment assessment) => new(
         "waiting_wave",
         "Eleos ya avisó a los proveedores de esta oleada y espera su respuesta; " +
         "si nadie acepta, ampliará la búsqueda automáticamente.",
-        assessment.ThresholdMinutes, null, 0, assessment.RemainingQuantity);
+        assessment.ThresholdMinutes, null, assessment.PendingCount,
+        assessment.RemainingQuantity);
 
     public static CoverageState NoProviders(NeedAssessment assessment) => new(
         "no_providers",
@@ -553,8 +565,12 @@ internal static class CoverageAssessment
         assessment.ThresholdMinutes, null, 0, assessment.RemainingQuantity);
 
     public static CoverageState Proposed(
-        NeedAssessment assessment, IReadOnlyList<CoverageCandidate> wave, CoverageOptions options)
+        NeedAssessment assessment, IReadOnlyList<CoverageCandidate> wave, CoverageOptions options,
+        bool notified = true)
     {
+        // notified=false is the read model before coordination ran:
+        // the wave is who would be asked, not who was asked.
+        var proposedCount = notified ? wave.Count : 0;
         var nearestEta = wave.Select(c => c.EtaMinutes).Where(eta => eta is not null).Min();
         var firstCeiling = options.WaveThresholds()[0];
         var jumpedFar = assessment.ThresholdMinutes is { } ceiling
@@ -563,24 +579,42 @@ internal static class CoverageAssessment
             return new CoverageState(
                 "nearest_provider",
                 nearestEta is { } eta
-                    ? $"No hay proveedores cerca; Eleos avisó al viable más cercano, " +
-                      $"a unos {eta} min estimados."
-                    : "No hay proveedores cerca; Eleos avisó al viable más cercano, " +
-                      "sin posición conocida para estimar la llegada.",
-                assessment.ThresholdMinutes, nearestEta, wave.Count, assessment.RemainingQuantity);
+                    ? notified
+                        ? $"No hay proveedores cerca; Eleos avisó al viable más cercano, " +
+                          $"a unos {eta} min estimados."
+                        : $"No hay proveedores cerca; el viable más cercano está a unos " +
+                          $"{eta} min estimados y la propuesta está pendiente de envío."
+                    : notified
+                        ? "No hay proveedores cerca; Eleos avisó al viable más cercano, " +
+                          "sin posición conocida para estimar la llegada."
+                        : "No hay proveedores cerca; hay un proveedor viable sin posición " +
+                          "conocida y la propuesta está pendiente de envío.",
+                assessment.ThresholdMinutes, nearestEta, proposedCount, assessment.RemainingQuantity);
         if (assessment.ThresholdMinutes is null || assessment.ThresholdMinutes > firstCeiling)
             return new CoverageState(
                 "expanding_search",
                 nearestEta is { } eta
-                    ? $"Eleos amplió la búsqueda y avisó a proveedores a unos {eta} min estimados."
-                    : "Eleos amplió la búsqueda y avisó a los siguientes proveedores viables.",
-                assessment.ThresholdMinutes, nearestEta, wave.Count, assessment.RemainingQuantity);
+                    ? notified
+                        ? $"Eleos amplió la búsqueda y avisó a proveedores a unos {eta} min estimados."
+                        : $"Eleos amplió la búsqueda: hay proveedores viables a unos {eta} min " +
+                          "estimados y la propuesta está pendiente de envío."
+                    : notified
+                        ? "Eleos amplió la búsqueda y avisó a los siguientes proveedores viables."
+                        : "Eleos amplió la búsqueda: hay proveedores viables y la propuesta " +
+                          "está pendiente de envío.",
+                assessment.ThresholdMinutes, nearestEta, proposedCount, assessment.RemainingQuantity);
         return new CoverageState(
             "searching_near",
             nearestEta is { } nearEta
-                ? $"Eleos está buscando cerca: avisó a proveedores a unos {nearEta} min estimados."
-                : "Eleos está buscando cerca entre los proveedores viables.",
-            assessment.ThresholdMinutes, nearestEta, wave.Count, assessment.RemainingQuantity);
+                ? notified
+                    ? $"Eleos está buscando cerca: avisó a proveedores a unos {nearEta} min estimados."
+                    : $"Eleos está buscando cerca: hay proveedores viables a unos {nearEta} min " +
+                      "estimados y la propuesta está pendiente de envío."
+                : notified
+                    ? "Eleos está buscando cerca entre los proveedores viables."
+                    : "Eleos está buscando cerca: hay proveedores viables y la propuesta " +
+                      "está pendiente de envío.",
+            assessment.ThresholdMinutes, nearestEta, proposedCount, assessment.RemainingQuantity);
     }
 
     private static ProviderNode? NodeOf(Provider provider, CapacityOffer offer) =>

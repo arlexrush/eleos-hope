@@ -218,4 +218,59 @@ public class CoverageWavesTests
         Assert.Empty(result.Value.ProposedCommitmentIds);
         Assert.Equal("no_providers", result.Value.Coverage.State);
     }
+
+    /// <summary>
+    /// Real failure 2026-12-30: case in Benimàmet needing 1, viable
+    /// offer of 5 nearby, yet no commitment and no provider notice —
+    /// while get_case_status claimed searching_near with proposedCount
+    /// 1. The read model counted the wave that would be proposed as
+    /// already notified, masking that coordination never ran. Status
+    /// must say nothing was proposed yet, and the recovery sweep
+    /// (HandleActiveCasesAsync, run periodically by the Worker) must
+    /// create the commitment and the provider notification event.
+    /// </summary>
+    [Fact]
+    public async Task StatusBeforeCoordination_NeverClaimsProposalSent_AndSweepRecovers()
+    {
+        var caseId = SeedCase(blankets: 1);
+        var provider = SeedProvider("Son", 39.4700, quantity: 5);
+
+        var status = await new GetCaseStatusHandler(
+                _cases, _commitments, _providers, new FakeActorRepository(), _clock,
+                new FakeCurrentActor(_monitorId, ActorRole.Monitor, Scopes.CasesReadOwn),
+                Options.Create(new CoverageOptions()))
+            .HandleAsync(new GetCaseStatusQuery(caseId));
+
+        Assert.True(status.IsSuccess);
+        Assert.Equal("searching_near", status.Value.Coverage.State);
+        Assert.Equal(0, status.Value.Coverage.ProposedCount);
+        Assert.DoesNotContain("avisó", status.Value.Coverage.Message);
+        Assert.Contains("pendiente de envío", status.Value.Coverage.Message);
+        Assert.Empty(_commitments.Store);
+        Assert.Empty(_events.Published.OfType<CommitmentProposed>());
+
+        // The Worker's periodic recovery sweep proposes what the lost
+        // event missed: commitment on record plus provider notice.
+        var sweep = await Coordinator().HandleActiveCasesAsync();
+
+        Assert.True(sweep.IsSuccess);
+        Assert.Equal(1, sweep.Value);
+        var commitment = Assert.Single(_commitments.Store.Values);
+        Assert.Equal(provider.Provider.Id, commitment.ProviderId);
+        Assert.Equal(CommitmentStatus.Proposed, commitment.Status);
+        Assert.Equal(1, commitment.ReservedQuantity);
+        var notice = Assert.Single(_events.Published.OfType<CommitmentProposed>());
+        Assert.Equal(provider.ActorId, notice.ProviderActorId);
+        Assert.Equal(commitment.Id, notice.CommitmentId);
+
+        // Now the status counts the real pending proposal.
+        var after = await new GetCaseStatusHandler(
+                _cases, _commitments, _providers, new FakeActorRepository(), _clock,
+                new FakeCurrentActor(_monitorId, ActorRole.Monitor, Scopes.CasesReadOwn),
+                Options.Create(new CoverageOptions()))
+            .HandleAsync(new GetCaseStatusQuery(caseId));
+        Assert.True(after.IsSuccess);
+        Assert.Equal("waiting_wave", after.Value.Coverage.State);
+        Assert.Equal(1, after.Value.Coverage.ProposedCount);
+    }
 }

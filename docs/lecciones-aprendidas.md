@@ -671,3 +671,22 @@ de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.
   desconectar/reconectar el conector una vez para que se
   re-registre contra esta BD; después la reautorización funciona a
   la primera y sobrevive recreaciones.
+- Propuesta contada sin compromiso (2026-12-30): caso en Benimàmet,
+  necesidad Food x1 y oferta viable Food x5, pero sin compromiso ni
+  notificación al proveedor, mientras `get_case_status` decía
+  `searching_near` con `proposedCount` 1. Causa doble: (1) el modelo
+  de lectura contaba la oleada que *se propondría* como ya avisada
+  («avisó a proveedores»), simulación que enmascaraba el fallo;
+  (2) la coordinación solo se disparaba por eventos de integración,
+  así que un evento perdido, un Worker caído al reportar o un fallo
+  del coordinador (se registraba en log y el inbox se completaba)
+  dejaban el caso sin propuesta para siempre. Corrección: el estado
+  cuenta solo compromisos reales en registro y dice «propuesta
+  pendiente de envío» hasta que exista; el Worker re-coordina todos
+  los casos activos en cada tick del DeadlineWatcher (barrido
+  idempotente: oleada pendiente espera, oferta intentada no se
+  re-propone); un fallo de coordinación en un handler lanza para
+  reintento Wolverine en vez de completar el claim del inbox; y se
+  enrutan a la cola ResourceNearby/Departure/Arrival, que faltaban.
+  En su PC: pull + actualizar; el barrido propone en el primer tick
+  (≤60 s) sin re-reportar el caso, y el proveedor recibe el aviso.

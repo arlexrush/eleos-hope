@@ -56,7 +56,10 @@ publicada. También puede invocarse a mano con la herramienta MCP
 transmitir, por necesidad y en conjunto:
 
 - `searching_near` — «Eleos está buscando cerca: avisó a proveedores a
-  unos X min estimados.»
+  unos X min estimados.» Si la propuesta aún no se envió, lo dice:
+  «hay proveedores viables a unos X min estimados y la propuesta está
+  pendiente de envío», con `proposedCount` 0. El estado cuenta solo
+  compromisos reales en registro, nunca la oleada hipotética.
 - `waiting_wave` — la oleada está avisada y se espera respuesta; si
   nadie acepta, la búsqueda se amplía sola.
 - `expanding_search` — «Eleos amplió la búsqueda y avisó a proveedores

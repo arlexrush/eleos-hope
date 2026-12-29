@@ -61,6 +61,9 @@ builder.UseWolverine(opts =>
     opts.PublishMessage<CommitmentAccepted>().ToRabbitQueue(queue);
     opts.PublishMessage<CommitmentDeclined>().ToRabbitQueue(queue);
     opts.PublishMessage<CommitmentExpired>().ToRabbitQueue(queue);
+    opts.PublishMessage<ResourceNearby>().ToRabbitQueue(queue);
+    opts.PublishMessage<ResourceDepartureConfirmed>().ToRabbitQueue(queue);
+    opts.PublishMessage<ResourceArrivalConfirmed>().ToRabbitQueue(queue);
     opts.PublishMessage<OutcomeRecorded>().ToRabbitQueue(queue);
     opts.ListenToRabbitQueue(queue);
 
