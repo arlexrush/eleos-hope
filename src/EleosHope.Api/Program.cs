@@ -89,8 +89,16 @@ builder.Services.AddScoped<ICurrentActor, ClaimsCurrentActor>();
 var dataProtection = builder.Services.AddDataProtection()
     .SetApplicationName("EleosHope");
 var keysPath = builder.Configuration["DataProtection:KeysPath"];
-if (!string.IsNullOrWhiteSpace(keysPath))
-    dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+if (string.IsNullOrWhiteSpace(keysPath))
+{
+    // Outside compose (local dotnet run) still persist under the
+    // user profile instead of the ephemeral default, so cookies
+    // survive restarts there too. Compose sets the volume path.
+    keysPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "EleosHope", "DataProtection-Keys");
+}
+dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
 // Console identity is bound to the agent owner who granted the
 // OAuth mandate (Arlex, 2026-12-29): no password login inside the
 // console and no cross-site console session, so session and
@@ -174,21 +182,43 @@ builder.Services.AddOpenIddict()
         options.SetRefreshTokenLifetime(TimeSpan.FromDays(90));
         options.SetAuthorizationCodeLifetime(TimeSpan.FromMinutes(5));
 
-        if (builder.Environment.IsDevelopment())
+        var hasSigning = !string.IsNullOrWhiteSpace(authSettings.SigningCertificatePath);
+        var hasEncryption = !string.IsNullOrWhiteSpace(authSettings.EncryptionCertificatePath);
+        if (hasSigning != hasEncryption)
+            throw new InvalidOperationException(
+                "Auth signing and encryption certificates must be configured together.");
+        if (hasSigning)
         {
-            // Ephemeral development certificates: tokens die on restart, by design.
-            options.AddDevelopmentEncryptionCertificate();
-            options.AddDevelopmentSigningCertificate();
-        }
-        else
-        {
-            // Production certificates come from configuration (mounted files /
-            // secrets), never from the repository. Rotate by adding the new
+            // Configured certificates (mounted files / secrets), never
+            // from the repository. Rotate by adding the new
             // certificate before removing the old one.
             options.AddSigningCertificate(LoadCertificate(
                 authSettings.SigningCertificatePath, authSettings.SigningCertificatePassword, "signing"));
             options.AddEncryptionCertificate(LoadCertificate(
                 authSettings.EncryptionCertificatePath, authSettings.EncryptionCertificatePassword, "encryption"));
+        }
+        else if (builder.Environment.IsDevelopment())
+        {
+            // Persisted development certificates, generated once in
+            // a volume (AUTH_DEVELOPMENT_CERTIFICATE_DIRECTORY).
+            // OpenIddict's AddDevelopment*Certificate kept them in
+            // the container user store, off every volume, so each
+            // Api recreate minted new keys and invalidated every
+            // agent session (401) although tokens live in PostgreSQL.
+            var certificateDirectory = string.IsNullOrWhiteSpace(authSettings.DevelopmentCertificateDirectory)
+                ? Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "EleosHope", "AuthCertificates")
+                : authSettings.DevelopmentCertificateDirectory;
+            options.AddSigningCertificate(
+                PersistentDevelopmentCertificates.LoadOrCreate(certificateDirectory, "signing"));
+            options.AddEncryptionCertificate(
+                PersistentDevelopmentCertificates.LoadOrCreate(certificateDirectory, "encryption"));
+        }
+        else
+        {
+            throw new InvalidOperationException(
+                "Auth signing/encryption certificate paths are not configured for production.");
         }
 
         // Advertise dynamic client registration in the AS metadata.

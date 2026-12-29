@@ -15,6 +15,13 @@ public sealed class AuthSettings
     public string? SigningCertificatePassword { get; set; }
     public string? EncryptionCertificatePath { get; set; }
     public string? EncryptionCertificatePassword { get; set; }
+    /// <summary>
+    /// Development only: directory (a volume in compose) where the
+    /// self-signed signing/encryption certificates are generated once
+    /// and persisted, so agent sessions survive Api recreates.
+    /// Production ignores it and requires the mounted certificates.
+    /// </summary>
+    public string? DevelopmentCertificateDirectory { get; set; }
     /// <summary>First administrator, seeded only when no user exists yet.</summary>
     public string? BootstrapAdminEmail { get; set; }
     public string? BootstrapAdminPassword { get; set; }

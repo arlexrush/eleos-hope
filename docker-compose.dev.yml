@@ -110,6 +110,11 @@ services:
       Auth__SigningCertificatePassword: ${AUTH_SIGNING_CERTIFICATE_PASSWORD:-}
       Auth__EncryptionCertificatePath: ${AUTH_ENCRYPTION_CERTIFICATE_PATH:-}
       Auth__EncryptionCertificatePassword: ${AUTH_ENCRYPTION_CERTIFICATE_PASSWORD:-}
+      # Development signing/encryption certificates, generated once
+      # and persisted in the api-auth-certificates volume below:
+      # without this every api recreate minted new keys and killed
+      # every agent session (401) although tokens live in Postgres.
+      Auth__DevelopmentCertificateDirectory: ${AUTH_DEVELOPMENT_CERTIFICATE_DIRECTORY:-/home/app/.aspnet/AuthCertificates}
       # Seeded development client (MCP Inspector); empty id disables it.
       Auth__Clients__0__ClientId: ${AUTH_INSPECTOR_CLIENT_ID:-eleos-mcp-inspector}
       Auth__Clients__0__DisplayName: ${AUTH_INSPECTOR_DISPLAY_NAME:-MCP Inspector (development)}
@@ -142,6 +147,7 @@ services:
     # No published port: only the Gateway reaches the Api.
     volumes:
       - api-data-protection-keys:/home/app/.aspnet/DataProtection-Keys
+      - api-auth-certificates:/home/app/.aspnet/AuthCertificates
     depends_on:
       postgres:
         condition: service_healthy
@@ -280,4 +286,5 @@ volumes:
   postgres-data:
   seaweedfs-data:
   api-data-protection-keys:
+  api-auth-certificates:
   mail-oauth-cache:
