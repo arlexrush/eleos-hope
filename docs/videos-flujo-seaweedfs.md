@@ -26,13 +26,15 @@ comunitaria ya no tiene soporte.
 - Página `/unirse`: reproductor encima del camino de 5 nodos. El
   flujo es **automático** (Arlex, 2026-12-29): el vídeo empieza solo
   al cargar y, al terminar, avanza solo a la siguiente fase con
-  nodo, progreso y texto sincronizados; para en la fase 5 y ofrece
-  «Repetir el flujo». Nodos y Empezar/Siguiente/Atrás solo saltan
-  manualmente y tocar el vídeo lo pausa/reanuda. Autoplay silenciado
+  nodo, progreso y texto sincronizados; al terminar la fase 5 vuelve
+  solo a la fase 1 y sigue en bucle continuo, sin parar (Arlex,
+  2026-12-29). Sin botones Atrás ni Empezar/Siguiente
+  (Arlex, 2026-12-29): tocar un nodo solo salta manualmente
+  y tocar el vídeo lo pausa/reanuda. Autoplay silenciado
   con controles y póster por fase; con `prefers-reduced-motion` no
   hay autoplay ni avance automático, y si el vídeo no carga, aviso
   breve y el flujo sigue funcionando.
-- Especificación de consola v1.23: misma norma automática; ningún agente
+- Especificación de consola v1.25: misma norma automática con bucle continuo y sin botones Atrás/Siguiente; ningún agente
   regenera los vídeos ni los descarga de servicios externos.
 
 ## Qué correr en el PC (una vez)

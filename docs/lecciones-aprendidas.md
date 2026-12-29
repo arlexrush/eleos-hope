@@ -426,3 +426,19 @@ de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.
   Atrás/Empezar-Siguiente quedan para saltos manuales y tocar el
   vídeo pausa/reanuda. Misma norma en la especificación de consola
   v1.23.
+
+- **Bucle continuo del flujo (2026-12-29)**: Arlex corrigió que el
+  flujo no debe parar en la fase 5: «el flujo debe repetirse
+  continuamente». El evento `ended` envuelve el índice
+  (`(i + 1) % 5`), de la 5 vuelve a la 1 y sigue sin botón de
+  repetir; saltos manuales y pausa al tocar se mantienen, y con
+  `prefers-reduced-motion` no hay autoplay ni bucle automático.
+  Misma norma en la especificación de consola v1.24.
+
+- **Sin botones Atrás/Siguiente en el flujo (2026-12-29)**: Arlex
+  pidió «elimina los botones atrás y siguiente». Con el bucle
+  continuo automático ya no aportaban nada: fuera markup, JS y CSS
+  (`.game-nav`, `.celebrate`) de `/unirse`; quedan los clics en
+  nodos para saltar manualmente y tocar el vídeo para
+  pausar/reanudar. Misma norma en la especificación de consola
+  v1.25.

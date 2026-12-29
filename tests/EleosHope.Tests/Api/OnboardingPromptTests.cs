@@ -173,7 +173,7 @@ public sealed class OnboardingPromptTests
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
 
-        Assert.Equal("1.23", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("1.25", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("consola de referencia es la construida por Gemini", spec);
         Assert.Contains("no", spec);
         Assert.Contains("inventar otra", spec);
@@ -203,8 +203,10 @@ public sealed class OnboardingPromptTests
         Assert.Contains("Movimiento, animación y 3D didáctico", spec);
         Assert.Contains("Flujo guiado automático en 5 fases", spec);
         Assert.Contains("avanza solo a", spec);
-        Assert.Contains("ofrece repetir", spec);
-        Assert.Contains("no hay autoplay ni avance", spec);
+        Assert.Contains("bucle continuo, sin parar", spec);
+        Assert.Contains("Sin botones Atrás ni", spec);
+        Assert.Contains("Empezar/Siguiente", spec);
+        Assert.Contains("no hay autoplay, avance ni", spec);
         Assert.Contains("Sin arrastre y sin 3D", spec);
         Assert.Contains("Vídeo por fase encima del flujo", spec);
         Assert.Contains("/unirse/videos/fase-1.mp4", spec);
@@ -243,6 +245,7 @@ public sealed class OnboardingPromptTests
         Assert.Contains(".phase.current", html);
         Assert.DoesNotContain(".scene{", html);
         Assert.DoesNotContain("preserve-3d", html);
+        Assert.DoesNotContain(".game-nav", html);
     }
 
 [Fact]
@@ -267,14 +270,22 @@ public sealed class OnboardingPromptTests
         Assert.Contains("flowVideo", guide);
         Assert.Contains("/unirse/videos/fase-1.mp4", guide);
         Assert.Contains("poster=\"/unirse/videos/fase-1.jpg\"", guide);
-        // Automatic flow (Arlex, 2026-12-29): no loop (ended must
-        // fire to advance) and no autoplay attribute (the script
-        // starts it, unless prefers-reduced-motion); repeat option
-        // appears after phase 5.
+        // Automatic continuous loop (Arlex, 2026-12-29): no loop
+        // attribute (ended must fire to advance and wrap from
+        // phase 5 back to phase 1) and no autoplay attribute (the
+        // script starts it, unless prefers-reduced-motion); the
+        // wrap lives in the page script, so the guide markup has
+        // no repeat button: the flow never stops.
         Assert.DoesNotContain("loop", guide);
         Assert.DoesNotContain("autoplay", guide);
-        Assert.Contains("flowRepeat", guide);
-        Assert.Contains("Repetir el flujo", guide);
+        Assert.DoesNotContain("flowRepeat", guide);
+        Assert.DoesNotContain("Repetir el flujo", guide);
+        // No Atrás / Empezar-Siguiente buttons (Arlex,
+        // 2026-12-29): the loop is automatic and node taps
+        // are the only manual jump.
+        Assert.DoesNotContain("gameBack", guide);
+        Assert.DoesNotContain("gameNext", guide);
+        Assert.DoesNotContain("game-nav", guide);
         Assert.Contains("muted", guide);
         Assert.Contains("controls", guide);
         Assert.True(guide.IndexOf("flowVideo") < guide.IndexOf("flowPath"));
