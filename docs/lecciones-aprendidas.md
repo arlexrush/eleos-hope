@@ -613,3 +613,22 @@ de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.
   conformidad C-01…C-15 verificable punto por punto y regla: si
   algo no está en la especificación, no se inventa, se pregunta.
   Prompt de unión con la misma regla, bajo el límite de 1500.
+
+- 2026-12-29: la consola no actualizaba su estado en silencio.
+  Norma de Arlex: interfaz dividida en componentes, inclusive
+  reutilizables, que cambien y actualicen su estado de forma
+  independiente según el estado general. Spec v1.37: cada tarjeta
+  componente con fuente y cadencia propias, estado general único
+  que coordina sin recargar la consola, sin botones de actualizar,
+  sin interrumpir vídeo/formularios/lectura y fallo aislado por
+  componente.
+
+- 2026-12-29: la experiencia se interrumpía por la actualización
+  de la consola o sus componentes. Spec v1.38: actualización
+  silenciosa real y verificable —solo cambia el dato que cambió
+  dentro de su componente, prohibido repintar tarjetas/listas/
+  consola enteras o remontar componentes, sin saltos de scroll,
+  sin cambios de altura que muevan lo leído, sin parpadeo ni
+  esqueletos sobre datos visibles, datos nuevos sin desplazar,
+  panel/vídeo/foco/texto a medias intocables y aceptación
+  observable de dos ciclos sin que nada se mueva—.

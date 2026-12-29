@@ -219,6 +219,22 @@ public sealed class OnboardingPromptTests
         Assert.Contains("Checklist de conformidad (verificar punto por punto", spec);
         Assert.Contains("C-01", spec);
         Assert.Contains("C-15", spec);
+        Assert.Contains("Componentes independientes y reutilizables", spec);
+        Assert.Contains("Estado general único que coordina", spec);
+        Assert.Contains("Fuente y cadencia por componente", spec);
+        Assert.Contains("Sin botones de actualizar en ningún", spec);
+        Assert.Contains("Fallo aislado", spec);
+        Assert.Contains("los demás siguen actualizándose", spec);
+        Assert.Contains("Actualización silenciosa real, dato a dato", spec);
+        Assert.Contains("Solo cambia el", spec);
+        Assert.Contains("dato que cambió, dentro de su componente", spec);
+        Assert.Contains("Prohibido repintar la tarjeta entera", spec);
+        Assert.Contains("Sin saltos ni parpadeo", spec);
+        Assert.Contains("salto de scroll", spec);
+        Assert.Contains("Datos nuevos sin desplazar", spec);
+        Assert.Contains("Contexto intocable durante la actualización", spec);
+        Assert.Contains("Aceptación observable", spec);
+        Assert.Contains("la actualización no es silenciosa y no se", spec);
     }
 
     [Fact]
@@ -226,7 +242,7 @@ public sealed class OnboardingPromptTests
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
 
-        Assert.Equal("1.36", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("1.38", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("consola de referencia es la construida por Gemini", spec);
         Assert.Contains("no", spec);
         Assert.Contains("inventar otra", spec);

@@ -58,7 +58,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "1.36";
+    public const string ConsoleSpecVersion = "1.38";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -371,8 +371,17 @@ public static class OnboardingEndpoints
                   cuenta en `get_my_identity` detiene la operación.
             - [ ] C-11 Publicar sin providerId; ningún identificador
                   inventado ni pedido a la persona.
-            - [ ] C-12 Actualización silenciosa por tarjeta, posición
-                  de lectura y contexto conservados.
+            - [ ] C-12 Componentes independientes y reutilizables,
+                  cada uno con su fuente, cadencia y actualización
+                  silenciosa real: solo cambia el dato que cambió,
+                  sin repintar tarjetas enteras, sin saltos de
+                  scroll, sin cambios de altura que muevan lo que
+                  se lee y sin parpadeo; estado general único que
+                  coordina sin recargar la consola, sin botones de
+                  actualizar, posición, panel abierto, vídeo, foco
+                  y texto a medias conservados, datos nuevos sin
+                  desplazar, y fallo de un componente sin detener
+                  a los demás.
             - [ ] C-13 Botones nunca muertos; esperas con caducidad,
                   motivo y «Reintentar».
             - [ ] C-14 Tokens, tipografía, medidas y microcopy de la
@@ -771,6 +780,104 @@ public static class OnboardingEndpoints
               actualización de estado y un reinicio de la vista; la
               posición, la tarjeta desplegada y el texto a medias
               son los mismos antes y después.
+
+            - **Componentes independientes y reutilizables
+              (arquitectura obligatoria, Arlex 2026-12-29).** La
+              consola se divide en componentes; cada tarjeta es
+              un componente reutilizable con identidad estable,
+              estado propio, fuente de datos propia y ciclo de
+              actualización propio. El mismo tipo de componente
+              (incidencia, aviso, oferta, recurso) se reutiliza
+              para cada elemento, sin copias divergentes. Ningún
+              componente espera a otro para pintarse ni para
+              actualizarse.
+            - **Estado general único que coordina.** Un único
+              estado general de la consola (identidad, mandato,
+              conexión, rol) coordina a los componentes: cada
+              componente lee del estado general lo que le toca y
+              reacciona solo a sus cambios. Cambiar el estado
+              general nunca recarga ni repinta la consola entera:
+              solo se actualizan los componentes afectados, cada
+              uno en su sitio.
+            - **Fuente y cadencia por componente.** Identidad y
+              estado: `get_my_identity` al conectar y cada 60 s.
+              Incidencias y ayuda en camino:
+              `list_my_incidents` cada 30 s y al abrir su panel.
+              Avisos: `list_my_notifications` cada 30 s.
+              Ubicación: estado local y GPS autorizado, al
+              cambiar. Telegram: al conectar y tras vincular.
+              Vídeo de «Conectar mi gente»: su propio bucle, sin
+              reiniciarse por actualizaciones de otros
+              componentes. Sala situacional: solo Administrator,
+              cada 60 s. Sin botones de actualizar en ningún
+              componente: la actualización es automática y
+              silenciosa; «Reintentar» solo aparece tras un
+              fallo, dentro del componente afectado.
+            - **Sin interrumpir.** Ninguna actualización mueve la
+              posición de lectura, cierra un panel, reinicia el
+              vídeo, borra texto a medias ni roba el foco de un
+              formulario. Si un dato cambia mientras la persona
+              escribe, el componente espera a que termine o
+              aplica el cambio sin tocar lo escrito.
+            - **Actualización silenciosa real, dato a dato
+              (Arlex 2026-12-29: «la experiencia de usuario se
+              interrumpe por la actualización»).** Silenciosa no
+              es solo «sin botón»: es invisible. Solo cambia el
+              dato que cambió, dentro de su componente y en su
+              sitio exacto: un texto, un número, un estado, una
+              fila. Prohibido repintar la tarjeta entera, la
+              lista entera o la consola entera para cambiar un
+              dato; prohibido desmontar y remontar un componente
+              que sigue existiendo; cada elemento conserva su
+              identidad estable entre actualizaciones, y lo que
+              no cambió no se toca.
+            - **Sin saltos ni parpadeo.** Ninguna actualización
+              produce salto de scroll, cambio de altura que
+              mueva lo que se está leyendo, parpadeo, pantalla
+              en blanco momentánea, esqueleto de carga sobre
+              datos ya visibles ni animación que desplace
+              contenido. Si un dato nuevo necesita más altura,
+              crece por debajo de lo visible o espera a que la
+              persona se mueva; nunca empuja el texto que tiene
+              delante. Los contadores y estados reservan su
+              sitio para no empujar a sus vecinos al cambiar.
+            - **Datos nuevos sin desplazar.** Un aviso o una
+              incidencia nueva entra en su lista sin mover lo
+              que la persona lee ni robarle el foco: si está
+              leyendo esa lista, el elemento nuevo espera
+              marcado como nuevo o entra por debajo de su
+              posición; nunca se inserta empujando su lectura
+              ni la devuelve arriba. Nada de «hay novedades»
+              que obligue a tocar para seguir leyendo lo mismo.
+            - **Contexto intocable durante la actualización.**
+              Panel abierto, vídeo en reproducción (sin
+              reinicio, sin pausa, sin volver a la fase 1),
+              foco, cursor, selección de texto y texto a medias
+              sobreviven idénticos a cualquier actualización,
+              también a la del propio componente. Si aplicar un
+              cambio tocaría ese contexto, se aplica solo la
+              parte que no lo toca y el resto espera.
+            - **Fallo aislado.** Si un componente falla o tarda,
+              los demás siguen actualizándose; el afectado
+              conserva lo último conocido, lo dice en su propia
+              tarjeta con motivo y «Reintentar», y reintenta solo
+              en su siguiente cadencia. Nunca pantalla de error
+              general por un componente, nunca consola vacía.
+            - Aceptación observable: deja la consola abierta sin
+              tocar nada y cada componente se actualiza solo en
+              su cadencia; baja a mitad de una tarjeta, abre un
+              panel, deja el vídeo corriendo y un texto a medias
+              con el foco dentro, y espera dos ciclos completos
+              de actualización con datos que cambian: la
+              posición de lectura es la misma línea, el panel
+              sigue abierto, el vídeo no se reinició ni se
+              pausó, el texto y el foco siguen intactos, ningún
+              dato nuevo desplazó lo leído y no hubo parpadeo ni
+              salto visible; solo cambiaron los datos que
+              cambiaron. Provoca el fallo de un componente y los
+              demás siguen. Si algo se mueve, parpadea o se
+              pierde, la actualización no es silenciosa y no se
+              entrega.
 
             ### Botones nunca muertos y estados que caducan (norma)
             - **Ningún botón queda muerto.** Si una consulta ya está
