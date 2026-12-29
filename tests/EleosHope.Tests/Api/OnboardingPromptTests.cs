@@ -219,6 +219,12 @@ public sealed class OnboardingPromptTests
         Assert.Contains("Checklist de conformidad (verificar punto por punto", spec);
         Assert.Contains("C-01", spec);
         Assert.Contains("C-15", spec);
+        Assert.Contains("Componentes independientes y reutilizables", spec);
+        Assert.Contains("Estado general único que coordina", spec);
+        Assert.Contains("Fuente y cadencia por componente", spec);
+        Assert.Contains("Sin botones de actualizar en ningún", spec);
+        Assert.Contains("Fallo aislado", spec);
+        Assert.Contains("los demás siguen actualizándose", spec);
     }
 
     [Fact]
@@ -226,7 +232,7 @@ public sealed class OnboardingPromptTests
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
 
-        Assert.Equal("1.36", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("1.37", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("consola de referencia es la construida por Gemini", spec);
         Assert.Contains("no", spec);
         Assert.Contains("inventar otra", spec);
