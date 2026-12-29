@@ -38,6 +38,7 @@ public static class OnboardingEndpoints
     {
         app.MapGet("/unirse", JoinLanding);
         app.MapGet("/unirse/consola", ConsoleSpec);
+        app.MapGet("/unirse/videos/{file}", FlowVideoAsync);
         app.MapGet("/account/join", JoinForm);
         app.MapPost("/account/join", JoinAsync);
 
@@ -52,7 +53,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "1.21";
+    public const string ConsoleSpecVersion = "1.22";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -778,21 +779,38 @@ public static class OnboardingEndpoints
             - Carga honesta: el indicador gira solo mientras espera
               respuesta real; nunca simula progreso, porcentaje ni
               conexión. Sin respuesta, para y muestra el estado real.
-            - **Mini-juego 3D didáctico guiado**: escena ligera del
-              barrio —casas, personas, corazón— con 5 pasos exactos:
-              escanea el QR → elige tu agente → tu agente construye la
-              consola → te registras y ya cuidas → reportas/ofreces y
-              el corazón llega. Interacción: tocar para avanzar,
-              arrastrar para girar la escena, puntos de progreso
-              (5, en acento/sol), texto mínimo por paso y celebración
-              breve (corazón + sol, máximo 1.2s) que desemboca en la
-              acción principal. CSS 3D en línea es la norma; librería
-              3D solo con versión fijada y mismo rendimiento.
-            - Fallback obligatorio: con `prefers-reduced-motion`, sin
-              soporte 3D o en teléfono modesto, la misma explicación
-              en 2D estática equivalente —5 tarjetas o pasos numerados
-              con el mismo texto breve—; la consola y sus botones
-              funcionan siempre sin el 3D y sin animaciones.
+            - **Flujo guiado en 5 clics** (Arlex, 2026-12-29; sustituye
+              a la escena 3D arrastrable, que no funcionaba): camino
+              completo visible con las 5 fases —escanea el QR → elige
+              tu agente → tu agente construye la consola → te
+              registras (monitor y proveedor, sin esperas) → cuidas:
+              reportas, Eleos coordina, el recurso sale y llega con
+              confirmaciones—. Cada clic en Empezar/Siguiente avanza
+              una fase y Atrás retrocede; la fase actual va destacada,
+              las recorridas marcadas, con línea de progreso, puntos
+              (5) y texto mínimo por paso; el último clic lleva a
+              elegir agente. Sin arrastre y sin 3D: gráfico 2D en
+              línea, accesible (`aria-current` en la fase actual),
+              móvil primero; con `prefers-reduced-motion` o sin
+              JavaScript el camino completo sigue visible y los
+              botones de agente funcionan siempre.
+            - **Vídeo por fase encima del flujo** (Arlex,
+              2026-12-29): encima del camino de 5 nodos va el vídeo
+              de la fase actual —1 escanea el QR con el móvil, 2
+              aparecen los 4 robots agente y elige uno, 3 el robot
+              elegido escribe código y construye la consola, 4 se
+              registra en el ordenador, 5 atiende a la persona en
+              situación de calle hablando con su agente por el
+              móvil— y cambia al avanzar, retroceder o tocar un
+              nodo. Los vídeos se sirven desde el almacenamiento de
+              Eleos (SeaweedFS local, bucket `eleos-media`) en
+              `{{baseUrl}}/unirse/videos/fase-1.mp4` …
+              `fase-5.mp4` (póster `fase-N.jpg`): **nunca los
+              regenera el agente** ni se descargan de servicios
+              externos. Autoplay silenciado con controles,
+              `playsinline`, póster por fase y, si el vídeo no
+              carga, aviso breve y el flujo sigue funcionando sin
+              vídeo.
 
             ### Prohibiciones de diseño
             - Sin JSON, sin endpoints de máquina, sin texto técnico
@@ -822,8 +840,13 @@ public static class OnboardingEndpoints
             - [ ] Iconos SVG de línea en círculos suaves; cero emojis.
             - [ ] Estado humano exacto según servidor; sin simular
                   conexión, registro, reporte ni avisos.
-            - [ ] Mini-juego 3D de 5 pasos con fallback 2D y
+            - [ ] Flujo guiado en 5 clics, sin arrastre ni 3D, fase
+                  actual destacada y recorridas marcadas;
                   `prefers-reduced-motion` respetado.
+            - [ ] Vídeo de la fase encima del flujo, servido desde
+                  Eleos (`/unirse/videos/fase-N.mp4`), cambia con la
+                  fase, autoplay silenciado con controles y póster;
+                  sin vídeo el flujo sigue funcionando.
             - [ ] Microcopy exacto en español; cero JSON, cero
                   endpoints, cero texto técnico en la interfaz.
             - [ ] Contraste AA en los pares aprobados y objetivos
@@ -985,6 +1008,103 @@ public static class OnboardingEndpoints
             """;
     }
 
+    /// <summary>
+    /// Five-click flow guide on /unirse (Arlex, 2026-12-29): replaces
+    /// the draggable 3D scene, which did not work. The whole path is
+    /// server-rendered and visible without JavaScript; the script only
+    /// moves the done/current state as Empezar/Siguiente/Atrás are
+    /// tapped. No drag, no 3D.
+    /// </summary>
+    public static string BuildFlowGuide() => """
+        <figure class="flow-video">
+          <video id="flowVideo" controls muted autoplay loop playsinline
+                 preload="metadata" poster="/unirse/videos/fase-1.jpg"
+                 aria-label="Vídeo de la fase actual del flujo de Eleos Hope">
+            <source id="flowVideoSource" src="/unirse/videos/fase-1.mp4"
+                    type="video/mp4">
+          </video>
+          <figcaption id="flowVideoFallback" hidden>El vídeo de esta fase
+          no cargó; el flujo de abajo sigue funcionando.</figcaption>
+        </figure>
+        <div class="flow-wrap">
+        <ol class="flow-path" id="flowPath"
+            aria-label="El flujo de Eleos Hope en cinco fases">
+          <li class="phase current" aria-current="step">
+            <span class="phase-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM21 14v.01M14 21v.01M18 18h3v3h-3z"/></svg></span>
+            <span class="phase-name">Escaneas el QR</span></li>
+          <li class="phase">
+            <span class="phase-icon sun"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg></span>
+            <span class="phase-name">Eliges tu agente</span></li>
+          <li class="phase">
+            <span class="phase-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M10.5 18.5h3M9.5 7h5M9.5 10.5h5"/></svg></span>
+            <span class="phase-name">Tu agente crea tu consola</span></li>
+          <li class="phase">
+            <span class="phase-icon sun"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5"/><path d="M18.5 5v6M15.5 8h6"/></svg></span>
+            <span class="phase-name">Te registras</span></li>
+          <li class="phase">
+            <span class="phase-icon coral"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C7 16.5 3.5 13.3 3.5 9.6 3.5 7 5.5 5 8 5c1.7 0 3.2.9 4 2.3C12.8 5.9 14.3 5 16 5c2.5 0 4.5 2 4.5 4.6 0 3.7-3.5 6.9-8.5 10.9z"/></svg></span>
+            <span class="phase-name">Cuidas</span></li>
+        </ol>
+        <div class="flow-track" aria-hidden="true"><span class="flow-fill" id="flowFill"></span></div>
+        </div>
+        """;
+
+    /// <summary>Only the five phase videos and their posters exist.</summary>
+    public static bool IsFlowVideoFile(string? file) =>
+        file is not null && System.Text.RegularExpressions.Regex.IsMatch(
+            file, "^fase-[1-5]\\.(mp4|jpg)$");
+
+    /// <summary>
+    /// Serves one flow video/poster from SeaweedFS (Arlex, 2026-12-29):
+    /// stored once in the eleos-media bucket, never regenerated, never
+    /// public. Range is forwarded so mobile browsers can seek; any
+    /// storage failure is a plain 404 and the flow guide keeps working
+    /// without video (poster/fallback on the page).
+    /// </summary>
+    private static async Task FlowVideoAsync(
+        HttpContext context, string file,
+        IOptions<MediaSettings> media, IHttpClientFactory httpFactory)
+    {
+        if (!IsFlowVideoFile(file))
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+        var settings = media.Value;
+        var uri = settings.S3Endpoint.TrimEnd('/') + "/" + settings.Bucket
+            + "/" + settings.FlowVideosPrefix.Trim('/') + "/" + file;
+        using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+        if (context.Request.Headers.TryGetValue("Range", out var range))
+            request.Headers.TryAddWithoutValidation("Range", range.ToString());
+        try
+        {
+            using var response = await httpFactory.CreateClient("media")
+                .SendAsync(request, HttpCompletionOption.ResponseHeadersRead,
+                    context.RequestAborted);
+            if (!response.IsSuccessStatusCode)
+            {
+                context.Response.StatusCode = StatusCodes.Status404NotFound;
+                return;
+            }
+            context.Response.StatusCode = (int)response.StatusCode;
+            context.Response.ContentType = file.EndsWith(".mp4")
+                ? "video/mp4" : "image/jpeg";
+            if (response.Content.Headers.ContentLength is { } length)
+                context.Response.ContentLength = length;
+            if (response.Content.Headers.ContentRange is { } contentRange)
+                context.Response.Headers.ContentRange = contentRange.ToString();
+            context.Response.Headers.AcceptRanges = "bytes";
+            context.Response.Headers.CacheControl = "public, max-age=3600";
+            await response.Content.CopyToAsync(
+                context.Response.Body, context.RequestAborted);
+        }
+        catch (Exception) when (!context.RequestAborted.IsCancellationRequested)
+        {
+            if (!context.Response.HasStarted)
+                context.Response.StatusCode = StatusCodes.Status404NotFound;
+        }
+    }
+
     private static IResult JoinLanding(HttpContext context, IAntiforgery antiforgery, IOptions<AuthSettings> settings)
     {
         var resource = WebUtility.HtmlEncode(settings.Value.Resource);
@@ -1022,27 +1142,17 @@ public static class OnboardingEndpoints
             </section>
 
             <section class="card game" id="juego" data-step="0"
-                     aria-label="Juego guiado: así funciona Eleos Hope">
-              <div class="scene" id="scene" aria-hidden="true">
-                <div class="world" id="world">
-                  <div class="ground"></div>
-                  <div class="house3d b"></div><div class="house3d c"></div>
-                  <div class="person3d a"></div><div class="person3d b"></div>
-                  <div class="qr3d">&#9638;</div>
-                  <div class="console3d">&#10084;</div>
-                  <div class="heart3d">&#10084;</div>
-                </div>
-              </div>
+                     aria-label="Así funciona Eleos Hope, en cinco pasos">
+              {{BuildFlowGuide()}}
               <p class="game-caption" id="gameCaption" aria-live="polite"></p>
               <div class="dots" id="gameDots" aria-hidden="true"></div>
               <div class="game-nav">
                 <button type="button" class="ghost" id="gameBack">Atrás</button>
                 <button type="button" id="gameNext">Empezar</button>
               </div>
-              <p class="small muted">Arrastra la escena para girarla. En resumen:
-              escaneas el QR, eliges tu agente, él construye tu consola, te
-              registras y ya puedes reportar y ofrecer ayuda sin exponer
-              a nadie.</p>
+              <p class="small muted">En resumen: escaneas el QR, eliges tu
+              agente, él construye tu consola, te registras y ya puedes
+              reportar y ofrecer ayuda sin exponer a nadie.</p>
             </section>
             <section class="card" id="agentes">
               <div class="actions">
@@ -1102,14 +1212,24 @@ public static class OnboardingEndpoints
                 ["1. Escaneas el QR", "Llegas aquí, a la página de Eleos."],
                 ["2. Eliges tu agente", "Muse, Gemini, ChatGPT o Claude: el tuyo."],
                 ["3. Tu agente construye tu consola", "Embebida en su espacio, una sola vez."],
-                ["4. Te registras y ya cuidas", "Sin esperas: monitor y proveedor a la vez."],
-                ["5. Cuidas", "Reportas y ofreces ayuda. El corazón llega."]
+                ["4. Te registras", "Sin esperas: monitor y proveedor a la vez."],
+                ["5. Cuidas", "Reportas, Eleos coordina y el recurso sale y llega, con confirmaciones."]
               ];
               var game = document.getElementById('juego'), i = 0;
               var cap = document.getElementById('gameCaption');
               var dots = document.getElementById('gameDots');
               var next = document.getElementById('gameNext');
               var back = document.getElementById('gameBack');
+              var phases = document.querySelectorAll('#flowPath .phase');
+              var fill = document.getElementById('flowFill');
+              var video = document.getElementById('flowVideo');
+              var videoSource = document.getElementById('flowVideoSource');
+              var videoFallback = document.getElementById('flowVideoFallback');
+              if (video) {
+                video.addEventListener('error', function () {
+                  videoFallback.hidden = false;
+                }, true);
+              }
               steps.forEach(function () { dots.appendChild(document.createElement('i')); });
               function show() {
                 game.dataset.step = i;
@@ -1117,6 +1237,22 @@ public static class OnboardingEndpoints
                 Array.prototype.forEach.call(dots.children, function (d, j) {
                   d.className = j <= i ? 'on' : '';
                 });
+                Array.prototype.forEach.call(phases, function (ph, j) {
+                  ph.classList.toggle('done', j < i);
+                  ph.classList.toggle('current', j === i);
+                  if (j === i) ph.setAttribute('aria-current', 'step');
+                  else ph.removeAttribute('aria-current');
+                });
+                fill.style.width = (i / (steps.length - 1) * 100) + '%';
+                if (video && video.dataset.phase != i) {
+                  video.dataset.phase = i;
+                  videoFallback.hidden = true;
+                  video.poster = '/unirse/videos/fase-' + (i + 1) + '.jpg';
+                  videoSource.src = '/unirse/videos/fase-' + (i + 1) + '.mp4';
+                  video.load();
+                  var play = video.play();
+                  if (play) play.catch(function () { /* controls remain */ });
+                }
                 back.disabled = i === 0;
                 next.textContent = i === 0 ? 'Empezar'
                   : i === steps.length - 1 ? '¡A cuidar! Elige tu agente' : 'Siguiente';
@@ -1131,22 +1267,10 @@ public static class OnboardingEndpoints
                 }
               };
               back.onclick = function () { if (i > 0) { i--; show(); } };
-              var scene = document.getElementById('scene'), world = document.getElementById('world');
-              var drag = null;
-              scene.addEventListener('pointerdown', function (e) { drag = e.clientX; });
-              scene.addEventListener('pointermove', function (e) {
-                if (drag === null) return;
-                var ry = Math.max(-45, Math.min(25, -18 + (e.clientX - drag) / 4));
-                world.style.setProperty('--ry', ry + 'deg');
+              Array.prototype.forEach.call(phases, function (ph, j) {
+                ph.style.cursor = 'pointer';
+                ph.onclick = function () { i = j; show(); };
               });
-              ['pointerup', 'pointerleave'].forEach(function (ev) {
-                scene.addEventListener(ev, function () { drag = null; });
-              });
-              if ('IntersectionObserver' in window) {
-                new IntersectionObserver(function (es) {
-                  game.classList.toggle('paused', !es[0].isIntersecting);
-                }).observe(game);
-              }
               show();
             })();
             </script>

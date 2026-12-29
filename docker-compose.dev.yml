@@ -49,6 +49,34 @@ services:
     image: ${REDIS_IMAGE:-redis:7-alpine}
     ports: ["${DATA_BIND_ADDRESS:-127.0.0.1}:${REDIS_HOST_PORT:-16379}:6379"]
 
+  # SeaweedFS: local S3-compatible media storage (Arlex, 2026-12-29;
+  # MinIO discarded, community edition unmaintained). Holds the five
+  # flow videos once, in bucket eleos-media. The S3 port binds loopback
+  # only (upload script); the Api reads it on the internal network and
+  # serves /unirse/videos/... — the bucket is never public and S3 is
+  # never exposed through the tunnel. Anonymous identity may only Read
+  # eleos-media (that is how the Api fetches, without credentials in
+  # code); writing needs the admin key from .env.dev. The s3.json is
+  # generated at start from .env.dev, the single source of config.
+  # See docs/videos-flujo-seaweedfs.md.
+  seaweedfs:
+    image: ${SEAWEEDFS_IMAGE:-chrislusf/seaweedfs:4.57}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        printf '{"identities":[{"name":"anonymous","actions":["Read:${MEDIA_BUCKET:-eleos-media}"]},
+        {"name":"eleos-admin","credentials":[{"accessKey":"%s","secretKey":"%s"}],
+        "actions":["Admin","Read","Write","List","Tagging"]}]}'
+        "$${SEAWEEDFS_ACCESS_KEY}" "$${SEAWEEDFS_SECRET_KEY}" > /tmp/s3.json &&
+        exec weed server -dir=/data -s3 -s3.port=8333 -s3.config=/tmp/s3.json
+        -master.volumeSizeLimitMB=${SEAWEEDFS_VOLUME_SIZE_LIMIT_MB:-1024}
+    environment:
+      SEAWEEDFS_ACCESS_KEY: ${SEAWEEDFS_ACCESS_KEY:-eleos-admin}
+      SEAWEEDFS_SECRET_KEY: ${SEAWEEDFS_SECRET_KEY:-change-me}
+    ports: ["${DATA_BIND_ADDRESS:-127.0.0.1}:${SEAWEEDFS_HOST_PORT:-18333}:8333"]
+    volumes: [seaweedfs-data:/data]
+
+
   # --- Application containers (profile "app") -------------------------------
   # Static addresses on the compose network so the Api can trust
   # X-Forwarded-* only from the Gateway container. Subnet and addresses
@@ -107,6 +135,10 @@ services:
       # Coverage waves: get_case_status reads thresholds for the human state.
       Coverage__WaveEtaThresholdsMinutesCsv: ${COVERAGE_WAVE_ETA_THRESHOLDS_MINUTES_CSV:-30,45,60,90,120}
       Coverage__ResponseWindowMinutes: ${COVERAGE_RESPONSE_WINDOW_MINUTES:-15}
+      # Flow videos: Api reads SeaweedFS internally, serves /unirse/videos/.
+      Media__S3Endpoint: ${MEDIA_S3_ENDPOINT_CONTAINER:-http://seaweedfs:8333}
+      Media__Bucket: ${MEDIA_BUCKET:-eleos-media}
+      Media__FlowVideosPrefix: ${MEDIA_FLOW_VIDEOS_PREFIX:-flow-videos}
     # No published port: only the Gateway reaches the Api.
     volumes:
       - api-data-protection-keys:/home/app/.aspnet/DataProtection-Keys
@@ -246,5 +278,6 @@ networks:
 
 volumes:
   postgres-data:
+  seaweedfs-data:
   api-data-protection-keys:
   mail-oauth-cache:
