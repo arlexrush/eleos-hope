@@ -1,4 +1,5 @@
 using EleosHope.Domain.Notifications.Aggregates;
+using EleosHope.Domain.Notifications.Enums;
 
 namespace EleosHope.Application.Abstractions;
 
@@ -15,6 +16,15 @@ public interface INotificationInbox
     /// (idempotent under at-least-once delivery). Returns true when added.
     /// </summary>
     Task<bool> AddAsync(ActorNotification notification, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// True when a notice of any of <paramref name="kinds"/> already
+    /// exists for the commitment (recovery sweep: a proposed commitment
+    /// without its notice gets the event re-emitted, never duplicated).
+    /// </summary>
+    Task<bool> ExistsForCommitmentAsync(
+        Guid commitmentId, IReadOnlyCollection<NotificationKind> kinds,
+        CancellationToken cancellationToken = default);
 
     /// <summary>Newest first; unread only unless <paramref name="includeRead"/>.</summary>
     Task<IReadOnlyList<ActorNotification>> ListForActorAsync(

@@ -107,8 +107,11 @@ public static class IntegrationEventHandler
                       $"Acepta o rechaza antes de {message.ExpiresAt:u}; " +
                       "nunca sin tu sí, y decir que no no te penaliza."
                     : $"Eleos te propone un compromiso en {message.PublicArea}: " +
-                      $"{message.ReservedQuantity} unidad(es) reservadas. " +
-                      $"Acepta o rechaza antes de {message.ExpiresAt:u}.",
+                      $"{message.ReservedQuantity} unidad(es)" +
+                      (string.IsNullOrWhiteSpace(message.Resource)
+                          ? ""
+                          : $" de {message.Resource}") +
+                      $" reservadas. Acepta o rechaza antes de {message.ExpiresAt:u}.",
                 JsonSerializer.Serialize(message.Legs.Select(l => new
                 {
                     ownerActorId = l.OwnerActorId,

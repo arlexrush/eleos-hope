@@ -1,4 +1,5 @@
 using EleosHope.Application.Features.Coordination;
+using EleosHope.Application.Features.Notifications;
 using Microsoft.Extensions.Options;
 
 namespace EleosHope.Worker.Services;
@@ -44,6 +45,19 @@ public sealed class DeadlineWatcher(
                         sweep.Value);
                 else if (sweep.IsFailure)
                     logger.LogWarning("Coverage recovery sweep failed: {Error}", sweep.Error.Message);
+
+                // A proposed commitment whose notice never landed (event
+                // dead-lettered, handler unconstructible, ...) gets its
+                // proposal event re-emitted; the inbox dedupes by
+                // commitment, so a late original delivery cannot double
+                // the notice (real failure 2026-12-30).
+                var notices = scope.ServiceProvider
+                    .GetRequiredService<EnsureProposalNoticesHandler>();
+                var recovered = await notices.HandleAsync(stoppingToken);
+                if (recovered > 0)
+                    logger.LogInformation(
+                        "Proposal notice recovery re-emitted {Count} missing notice(s).",
+                        recovered);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {

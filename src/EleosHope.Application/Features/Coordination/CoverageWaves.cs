@@ -389,7 +389,8 @@ public sealed class CoordinateCaseHandler(
             commitment.ExpiresAt,
             commitment.Legs.Select(l => new CommitmentLegEvent(
                 l.OwnerActorId, l.Description, l.DueAt)).ToList(),
-            reporterOwnOffer),
+            reporterOwnOffer,
+            candidate.Offer.Resource.ToString()),
             cancellationToken);
         proposedIds.Add(commitment.Id);
         return true;

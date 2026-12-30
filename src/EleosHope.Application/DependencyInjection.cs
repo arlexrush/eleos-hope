@@ -32,6 +32,7 @@ public static class DependencyInjection
         services.AddScoped<CoordinateCaseHandler>();
         services.AddScoped<GetMyIdentityHandler>();
         services.AddScoped<ListMyNotificationsHandler>();
+        services.AddScoped<EnsureProposalNoticesHandler>();
         services.AddScoped<MarkNotificationsReadHandler>();
         services.AddScoped<LinkTelegramHandler>();
         services.AddScoped<HandleTelegramUpdateHandler>();

@@ -53,8 +53,10 @@ public static class DependencyInjection
         services.AddScoped<INotificationEmailSender, SmtpNotificationEmailSender>();
         // Telegram channel: typed HttpClient for the Bot API; hosts bind
         // TelegramOptions from the .env-fed "Telegram" section.
-        services.AddHttpClient<ITelegramBotClient, TelegramBotClient>(
-            client => client.Timeout = TimeSpan.FromSeconds(30));
+        // NOT a typed HttpClient: that registration is an opaque factory
+        // and Wolverine cannot construct handlers reaching it (see
+        // TelegramBotClient). Plain scoped registration instead.
+        services.AddScoped<ITelegramBotClient, TelegramBotClient>();
         services.AddScoped<INotificationTelegramSender, TelegramNotificationSender>();
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
         services.AddScoped<IEventPublisher, OutboxEventPublisher>();

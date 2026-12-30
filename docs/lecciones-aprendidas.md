@@ -690,3 +690,22 @@ de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.
   enrutan a la cola ResourceNearby/Departure/Arrival, que faltaban.
   En su PC: pull + actualizar; el barrido propone en el primer tick
   (≤60 s) sin re-reportar el caso, y el proveedor recibe el aviso.
+- Propuesta real sin aviso en bandeja (2026-12-30): compromiso
+  propuesto a Ensupresencia, visible en sus incidencias, pero
+  `list_my_notifications` sin aviso de Benimàmet (solo 8 viejos de
+  Campanar). Causa: la cadena del handler `CommitmentProposed`
+  alcanzaba `ITelegramBotClient` registrado como cliente Http tipado
+  (`AddHttpClient<...>`), una factory opaca; Wolverine
+  (`ServiceLocationPolicy.NotAllowed`) no podía construir el handler
+  y el mensaje quedaba en error queue sin crear el aviso — misma
+  clase de fallo que el `AuthDbContext` de 2026-12-19, introducida
+  al enchufar Telegram (2026-12-26). Corrección: cliente Telegram
+  con `HttpClient` estático compartido y registro scoped normal,
+  construible sin service location; el aviso nombra recurso además
+  de zona y vencimiento; la bandeja deduplica por (compromiso,
+  tipo) además de por evento; y el DeadlineWatcher re-emite el
+  evento de toda propuesta vigente sin aviso, porque lo que cae en
+  error queue no se reentrega solo. Regla: toda dependencia nueva
+  alcanzable desde un handler Wolverine debe ser construible sin
+  factory opaca (ni DbContext con opciones scoped, ni cliente Http
+  tipado); hay test guardián de la registración.

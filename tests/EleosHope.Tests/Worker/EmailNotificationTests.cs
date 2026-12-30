@@ -27,6 +27,11 @@ public class EmailNotificationTests
             Store.Add(notification);
             return Task.FromResult(true);
         }
+        public Task<bool> ExistsForCommitmentAsync(
+            Guid commitmentId, IReadOnlyCollection<NotificationKind> kinds,
+            CancellationToken ct = default) =>
+            Task.FromResult(Store.Any(
+                n => n.CommitmentId == commitmentId && kinds.Contains(n.Kind)));
         public Task<IReadOnlyList<ActorNotification>> ListForActorAsync(
             Guid id, bool includeRead, int limit, CancellationToken ct = default) =>
             Task.FromResult<IReadOnlyList<ActorNotification>>([]);
