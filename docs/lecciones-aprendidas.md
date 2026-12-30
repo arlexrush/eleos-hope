@@ -709,3 +709,21 @@ de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.
   alcanzable desde un handler Wolverine debe ser construible sin
   factory opaca (ni DbContext con opciones scoped, ni cliente Http
   tipado); hay test guardián de la registración.
+- Caso varado tras expiración (2026-12-30): oferta Food x5 activa
+  (radio 10 km) y caso de Benimàmet en `no_providers` tras el
+  barrido, con único compromiso `Expired` de Ensupresencia. Causa:
+  `CoverageAssessment.Assess` excluía para siempre toda oferta ya
+  intentada para el caso (`attemptedOfferIds`), también la expirada
+  sin respuesta; si era la única viable, ninguna oleada posterior
+  tenía salida, contra la plena cobertura. Corrección: el silencio
+  no es un «no» — la oferta expirada vuelve a ser candidata en
+  oleada posterior con ventana nueva, pero solo cuando no queda
+  oferta viable sin intentar (la búsqueda avanza primero hacia
+  proveedores nuevos; la ventana de respuesta es la cadencia, y
+  una propuesta vigente nunca se duplica). La rechazada
+  explícitamente nunca se re-propone, y si solo quedan rechazadas
+  el estado lo dice en vez de afirmar que no hay proveedor viable.
+  La pregunta al monitor que reportó sigue siendo una sola vez por
+  incidencia, también si expiró. Tests: re-propuesta tras expiración
+  con ventana y aviso nuevos sin duplicar en barridos siguientes, y
+  rechazo nunca re-propuesto con estado honesto.

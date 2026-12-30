@@ -13,8 +13,10 @@ namespace EleosHope.Worker.Services;
 /// 2026-12-30): coordination normally triggers from integration events,
 /// so one lost event or a Worker down at report time left a case with a
 /// viable offer, no commitment and no notification, forever. The sweep is
-/// idempotent — pending waves wait, attempted offers are never re-proposed
-/// — so running it every interval only proposes what events missed.
+/// idempotent — pending waves wait, declined offers are never retried,
+/// and an offer expired unanswered is re-asked only when no untried
+/// viable offer remains — so running it every interval only proposes
+/// what events missed or what a later wave owes.
 /// </summary>
 public sealed class DeadlineWatcher(
     IServiceScopeFactory scopeFactory,

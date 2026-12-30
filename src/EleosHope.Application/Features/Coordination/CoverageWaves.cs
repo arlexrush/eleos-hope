@@ -117,7 +117,13 @@ internal sealed record NeedAssessment(
     // Real pending proposals on record, so read models count what was
     // actually proposed, never the wave that would be proposed.
     int PendingCount = 0,
-    int ReporterPendingCount = 0);
+    int ReporterPendingCount = 0,
+    // Candidates are offers whose earlier proposal expired unanswered,
+    // offered again only because no untried viable offer remains.
+    bool CandidatesAreExpiredRetries = false,
+    // A viable offer exists but its provider explicitly declined this
+    // need, so the honest state can say why nobody is being asked.
+    bool HasDeclinedViableOffers = false);
 
 /// <summary>
 /// Pure wave arithmetic: ordering, wave selection and threshold
@@ -187,8 +193,15 @@ internal static class CoveragePlanner
 /// (next wave), and when new capacity is published for waiting cases.
 /// Each run proposes at most one wave per need; a need with a pending
 /// proposal waits for that wave to resolve, which also makes redelivery
-/// idempotent: already-proposed offers are never proposed twice for the
-/// same case, and declined/expired offers are not retried.
+/// idempotent: a pending offer is never proposed twice for the same
+/// case, and an explicitly declined offer is never retried. An offer
+/// whose proposal expired unanswered may be proposed again in a later
+/// wave with a fresh response window, but only once no untried viable
+/// offer remains — the search always expands to new providers first,
+/// so nobody silent is re-asked while others have not been asked, and
+/// the response window itself is the cadence between re-asks (real
+/// failure 2026-12-30: the only viable offer expired unanswered and
+/// the case was stranded in no_providers forever).
 /// </summary>
 public sealed class CoordinateCaseHandler(
     ICareCaseRepository cases,
@@ -418,7 +431,20 @@ internal static class CoverageAssessment
         var offerById = allProviders
             .SelectMany(p => p.CapacityOffers.Select(o => (Provider: p, Offer: o)))
             .ToDictionary(x => x.Offer.Id);
-        var attemptedOfferIds = caseCommitments.Select(c => c.OfferId).ToHashSet();
+        // An offer is blocked while any commitment for it is pending,
+        // covering or explicitly declined. Expiry alone does not block:
+        // silence is not a no, so the offer may be asked again in a
+        // later wave (see CandidatesAreExpiredRetries). A declined
+        // offer stays blocked even if an earlier attempt expired.
+        var blockedOfferIds = caseCommitments
+            .Where(c => c.Status != CommitmentStatus.Expired)
+            .Select(c => c.OfferId).ToHashSet();
+        var expiredOfferIds = caseCommitments
+            .Where(c => c.Status == CommitmentStatus.Expired)
+            .Select(c => c.OfferId).ToHashSet();
+        var declinedOfferIds = caseCommitments
+            .Where(c => c.Status == CommitmentStatus.Declined)
+            .Select(c => c.OfferId).ToHashSet();
 
         var assessments = new List<NeedAssessment>();
         foreach (var group in careCase.Needs.GroupBy(n => n.Type))
@@ -454,7 +480,9 @@ internal static class CoverageAssessment
             var threshold = CoveragePlanner.NextThreshold(options.WaveThresholds(), resolvedAttempts);
 
             var candidates = new List<CoverageCandidate>();
+            var expiredRetryCandidates = new List<CoverageCandidate>();
             var reporterCandidates = new List<CoverageCandidate>();
+            var hasDeclinedViableOffers = false;
             if (remaining > 0)
             {
                 foreach (var provider in allProviders)
@@ -463,8 +491,7 @@ internal static class CoverageAssessment
                     if (offer.Resource != resource
                         || offer.Capacity.Available < 1
                         || !offer.IsFresh(now)
-                        || !offer.Schedule.IsAvailableAt(now)
-                        || attemptedOfferIds.Contains(offer.Id))
+                        || !offer.Schedule.IsAvailableAt(now))
                         continue;
                     var distance = DistanceOf(provider, offer, careCase.ExactLocation, dutyByActor);
                     // The provider's declared service area is its own
@@ -474,27 +501,50 @@ internal static class CoverageAssessment
                     var node = NodeOf(provider, offer);
                     if (node is not null && distance is { } km && km > node.Area.RadiusKm)
                         continue;
+                    if (blockedOfferIds.Contains(offer.Id))
+                    {
+                        // Viable but explicitly declined: remembered so
+                        // the state can say why nobody is being asked.
+                        // The reporter's own decline is never held
+                        // against them in the message.
+                        if (declinedOfferIds.Contains(offer.Id)
+                            && provider.ActorId != careCase.ReportedByActorId)
+                            hasDeclinedViableOffers = true;
+                        continue;
+                    }
                     var candidate = new CoverageCandidate(
                         provider, offer, distance, RouteEta.EtaMinutes(distance));
                     // Asked once per incident and need, never per wave
                     // (Arlex, 2026-12-26): any earlier own proposal for
                     // this need — accepted, declined or expired — means
                     // Eleos does not ask again, even for another offer.
+                    // The expired-retry below is for wave providers
+                    // only; it never resurrects the reporter's question.
                     if (provider.ActorId == careCase.ReportedByActorId)
                     {
                         if (!mine.Any(IsReporter))
                             reporterCandidates.Add(candidate);
                     }
+                    else if (expiredOfferIds.Contains(offer.Id))
+                        expiredRetryCandidates.Add(candidate);
                     else
                         candidates.Add(candidate);
                 }
             }
 
+            // Untried viable offers always enter before re-asking a
+            // provider who stayed silent; expired offers are the last
+            // resort that keeps full coverage honest instead of
+            // stranding the case in no_providers (2026-12-30).
+            var candidatesAreExpiredRetries = candidates.Count == 0
+                && expiredRetryCandidates.Count > 0;
             assessments.Add(new NeedAssessment(
                 need, resource, remaining, pending, threshold,
-                CoveragePlanner.Order(candidates),
+                CoveragePlanner.Order(
+                    candidatesAreExpiredRetries ? expiredRetryCandidates : candidates),
                 CoveragePlanner.Order(reporterCandidates).FirstOrDefault(), reporterPending,
-                pendingCommitments.Count, reporterPendingCommitments.Count));
+                pendingCommitments.Count, reporterPendingCommitments.Count,
+                candidatesAreExpiredRetries, hasDeclinedViableOffers));
         }
         return assessments;
     }
@@ -561,8 +611,12 @@ internal static class CoverageAssessment
 
     public static CoverageState NoProviders(NeedAssessment assessment) => new(
         "no_providers",
-        "Todavía no hay ningún proveedor viable para esta necesidad en la red; " +
-        "Eleos seguirá buscando en cuanto aparezca una oferta.",
+        assessment.HasDeclinedViableOffers
+            ? "Los proveedores viables para esta necesidad ya la rechazaron, " +
+              "así que Eleos no vuelve a preguntarles; seguirá buscando en " +
+              "cuanto aparezca una oferta nueva."
+            : "Todavía no hay ningún proveedor viable para esta necesidad en la red; " +
+              "Eleos seguirá buscando en cuanto aparezca una oferta.",
         assessment.ThresholdMinutes, null, 0, assessment.RemainingQuantity);
 
     public static CoverageState Proposed(
@@ -573,6 +627,18 @@ internal static class CoverageAssessment
         // the wave is who would be asked, not who was asked.
         var proposedCount = notified ? wave.Count : 0;
         var nearestEta = wave.Select(c => c.EtaMinutes).Where(eta => eta is not null).Min();
+        if (assessment.CandidatesAreExpiredRetries)
+            return new CoverageState(
+                "expanding_search",
+                notified
+                    ? "La propuesta anterior expiró sin respuesta; Eleos volvió " +
+                      "a avisar al proveedor viable, con una ventana nueva " +
+                      "para responder."
+                    : "La propuesta anterior expiró sin respuesta; hay un " +
+                      "proveedor viable al que Eleos volverá a avisar en la " +
+                      "siguiente oleada, con una ventana nueva para responder.",
+                assessment.ThresholdMinutes, nearestEta, proposedCount,
+                assessment.RemainingQuantity);
         var firstCeiling = options.WaveThresholds()[0];
         var jumpedFar = assessment.ThresholdMinutes is { } ceiling
             && wave.All(c => c.EtaMinutes is null || c.EtaMinutes > ceiling);

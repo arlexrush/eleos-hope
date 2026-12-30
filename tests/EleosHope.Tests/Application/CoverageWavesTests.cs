@@ -132,6 +132,120 @@ public class CoverageWavesTests
         Assert.Equal(mid.Provider.Id, _commitments.Store[secondId].ProviderId);
     }
 
+    /// <summary>
+    /// Real failure 2026-12-30: Benimàmet case needing 1, the only
+    /// viable offer (Food x5, still active) proposed once and expired
+    /// unanswered; the sweep then left the case in no_providers
+    /// forever because every attempted offer was excluded for good.
+    /// Silence is not a no: with no untried viable offer left, the
+    /// next wave re-proposes the same offer with a fresh response
+    /// window and a new provider notice, and a pending re-proposal is
+    /// never duplicated by later sweeps.
+    /// </summary>
+    [Fact]
+    public async Task Expiry_OnlyViableProvider_ReproposedInNextWaveWithNewWindowAndNotice()
+    {
+        var caseId = SeedCase(blankets: 1);
+        var only = SeedProvider("Only", 39.4700, quantity: 5);
+
+        var first = await Coordinator().HandleAsync(new CoordinateCaseCommand(caseId));
+        var firstId = Assert.Single(first.Value.ProposedCommitmentIds);
+        Assert.Equal(only.Provider.Id, _commitments.Store[firstId].ProviderId);
+
+        _clock.UtcNow = Now.AddMinutes(16);
+        var expire = new ExpireCommitmentsHandler(
+            _commitments, _providers, new FakeUnitOfWork(), _events, _clock);
+        Assert.Equal(1, (await expire.HandleAsync(new ExpireCommitmentsCommand())).Value.Expired);
+        Assert.Equal(CommitmentStatus.Expired, _commitments.Store[firstId].Status);
+        Assert.Equal(5, only.Provider.CapacityOffers.First().Capacity.Available);
+
+        // Before the sweep runs, the status is honest: not stranded
+        // in no_providers, and nothing re-proposed yet.
+        var before = await new GetCaseStatusHandler(
+                _cases, _commitments, _providers, new FakeActorRepository(), _clock,
+                new FakeCurrentActor(_monitorId, ActorRole.Monitor, Scopes.CasesReadOwn),
+                Options.Create(new CoverageOptions()))
+            .HandleAsync(new GetCaseStatusQuery(caseId));
+        Assert.True(before.IsSuccess);
+        Assert.NotEqual("no_providers", before.Value.Coverage.State);
+        Assert.Equal(0, before.Value.Coverage.ProposedCount);
+        Assert.Contains("expiró sin respuesta", before.Value.Coverage.Message);
+        Assert.DoesNotContain("volvió a avisar", before.Value.Coverage.Message);
+
+        var sweep = await Coordinator().HandleActiveCasesAsync();
+
+        Assert.True(sweep.IsSuccess);
+        Assert.Equal(1, sweep.Value);
+        var second = Assert.Single(_commitments.Store.Values,
+            c => c.Status == CommitmentStatus.Proposed);
+        Assert.NotEqual(firstId, second.Id);
+        Assert.Equal(only.Provider.Id, second.ProviderId);
+        Assert.Equal(1, second.ReservedQuantity);
+        // Fresh response window from the re-proposal, not the old one.
+        Assert.Equal(_clock.UtcNow.AddMinutes(15), second.ExpiresAt);
+        Assert.Equal(4, only.Provider.CapacityOffers.First().Capacity.Available);
+        // A new commitment means a new notice for the provider; the
+        // inbox dedupes by commitment, so this one is not swallowed.
+        var notices = _events.Published.OfType<CommitmentProposed>().ToList();
+        Assert.Equal(2, notices.Count);
+        Assert.Equal(second.Id, notices[1].CommitmentId);
+        Assert.Equal(only.ActorId, notices[1].ProviderActorId);
+
+        var after = await new GetCaseStatusHandler(
+                _cases, _commitments, _providers, new FakeActorRepository(), _clock,
+                new FakeCurrentActor(_monitorId, ActorRole.Monitor, Scopes.CasesReadOwn),
+                Options.Create(new CoverageOptions()))
+            .HandleAsync(new GetCaseStatusQuery(caseId));
+        Assert.True(after.IsSuccess);
+        Assert.Equal("waiting_wave", after.Value.Coverage.State);
+        Assert.Equal(1, after.Value.Coverage.ProposedCount);
+
+        // Cadence: while the re-proposal is pending, later sweeps
+        // never duplicate it or re-notify the provider.
+        var again = await Coordinator().HandleActiveCasesAsync();
+        Assert.True(again.IsSuccess);
+        Assert.Equal(0, again.Value);
+        Assert.Equal(2, _commitments.Store.Count);
+        Assert.Equal(2, _events.Published.OfType<CommitmentProposed>().Count());
+    }
+
+    /// <summary>
+    /// An explicit decline is a no, unlike expiry: the same offer is
+    /// never re-proposed for the case, and the state says honestly
+    /// why nobody is being asked instead of claiming no viable
+    /// provider exists.
+    /// </summary>
+    [Fact]
+    public async Task Decline_OnlyViableProvider_NeverReproposed_AndStateSaysWhy()
+    {
+        var caseId = SeedCase(blankets: 1);
+        var only = SeedProvider("Only", 39.4700, quantity: 5);
+
+        var first = await Coordinator().HandleAsync(new CoordinateCaseCommand(caseId));
+        var firstId = Assert.Single(first.Value.ProposedCommitmentIds);
+
+        var decline = new DeclineInvitationHandler(
+            _cases, _commitments, _providers, new FakeUnitOfWork(), _events, _clock,
+            new FakeCurrentActor(only.ActorId, ActorRole.Provider, Scopes.CommitmentsRespond));
+        Assert.True((await decline.HandleAsync(new DeclineInvitationCommand(firstId))).IsSuccess);
+
+        var sweep = await Coordinator().HandleActiveCasesAsync();
+
+        Assert.True(sweep.IsSuccess);
+        Assert.Equal(0, sweep.Value);
+        Assert.Single(_commitments.Store);
+        Assert.Single(_events.Published.OfType<CommitmentProposed>());
+
+        var status = await new GetCaseStatusHandler(
+                _cases, _commitments, _providers, new FakeActorRepository(), _clock,
+                new FakeCurrentActor(_monitorId, ActorRole.Monitor, Scopes.CasesReadOwn),
+                Options.Create(new CoverageOptions()))
+            .HandleAsync(new GetCaseStatusQuery(caseId));
+        Assert.True(status.IsSuccess);
+        Assert.Equal("no_providers", status.Value.Coverage.State);
+        Assert.Contains("ya la rechazaron", status.Value.Coverage.Message);
+    }
+
     [Fact]
     public async Task OnlyFarProvider_FullCoverageProposesNearestViable()
     {

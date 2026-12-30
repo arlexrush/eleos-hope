@@ -27,8 +27,18 @@ Eleos_Coordinador (el software) coordina automáticamente:
 4. Si no existe ningún proveedor viable, el caso queda en estado claro
    («todavía no hay ningún proveedor viable…») y se reintenta en cuanto
    se publica capacidad nueva.
-5. Una oferta ya propuesta, rechazada o expirada para un caso no se
-   vuelve a proponer para ese caso; la búsqueda siempre avanza.
+5. Una oferta con propuesta vigente nunca se duplica, y una rechazada
+   explícitamente no se vuelve a proponer para ese caso: un «no» se
+   respeta. Una oferta cuya propuesta expiró sin respuesta sí puede
+   volver a proponerse en una oleada posterior, con ventana nueva,
+   pero solo cuando ya no queda ninguna oferta viable sin intentar:
+   la búsqueda siempre avanza primero hacia proveedores nuevos, y la
+   ventana de respuesta es la cadencia entre re-preguntas a quien
+   guardó silencio. Sin esta salida, el único proveedor viable que
+   no respondió dejaba el caso en `no_providers` para siempre
+   (fallo real 2026-12-30, Benimàmet). Si solo quedan ofertas
+   rechazadas, el estado lo dice («ya la rechazaron») en vez de
+   afirmar que no hay proveedor viable.
 
 Disparadores (Worker): caso reportado, compromiso aceptado (cobertura
 parcial), compromiso rechazado, compromiso expirado y capacidad nueva
