@@ -778,3 +778,15 @@ de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.
   `/unirse/videos/*` en 404. Ahora el script levanta SeaweedFS,
   sube solo los vídeos que falten (`-SoloSiFaltan`) y verifica el
   vídeo servido; la Api depende de `seaweedfs` en el compose.
+- CI en rojo tras v2.0 (2026-12-31, 8 tests): seis eran frases del
+  contrato partidas por el salto de línea al reescribir la spec
+  («cualquier usuario / desde una consola ajena», «scroll /
+  horizontal»…): el texto seguía, pero `Assert.Contains` busca la
+  frase exacta en una línea. Al reescribir la spec hay que auditar
+  todas las aserciones, no solo la primera que falla en cada test,
+  porque detrás de cada una había más frases partidas. Y dos eran
+  de fondo: una propuesta pendiente que cubre la necesidad dejaba
+  el estado en `covered` («cubierta por la ayuda en camino») sin
+  que nadie hubiera aceptado, porque `remaining` descuenta lo
+  pendiente. `covered` exige aceptado o en el sitio; pendiente que
+  cubre es `waiting_wave`.

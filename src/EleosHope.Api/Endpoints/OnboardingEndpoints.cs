@@ -81,7 +81,7 @@ public static class OnboardingEndpoints
             "texto mientras la generas, sin narrar lo que haces; " +
             "tu primer mensaje es mi " +
             "estado y tu pregunta de reporte o recurso. " +
-            "App mínima: logo y mi usuario, sin refrescar la " +
+            "Una app mínima: logo y mi usuario, sin refrescar la " +
             "autenticación, flujo por pasos y mapa tras la " +
             "salida; nada más. Conéctame " +
             "al MCP " +
@@ -342,29 +342,33 @@ public static class OnboardingEndpoints
             ## Identidad amarrada y registro
             - Identidad amarrada al dueño del agente: la consola
               muestra quién autorizó al agente (`get_my_identity`)
-              y no se puede autenticar a Eleos cualquier usuario
-              desde una consola ajena. No hay login libre con
-              contraseña dentro de la consola ni registro con
-              usuario y contraseña.
+              y no se puede autenticar a Eleos
+              cualquier usuario desde una consola ajena.
+              No hay login libre con contraseña dentro de la
+              consola ni registro con usuario y contraseña.
             - **Este agente solo se autentica como su dueño**: la
               cuenta de Eleos del dueño de la cuenta del agente,
               nunca otra. El servidor rechaza autorizarlo como otra
               mientras el mandato del dueño siga válido. Sin
-              «Cambiar de cuenta»: otra persona con su propio
-              agente, o la oferta propia del dueño, son las dos
-              vías de prueba de dos cuentas.
+              «Cambiar de cuenta»:
+              otra persona con su propio agente, o la
+              oferta propia del dueño, son las dos vías de prueba
+              de dos cuentas.
             - Sin contraseña: solo identidad del agente y
-              confirmación. La persona confirma unirse en la página
-              segura de Eleos y consiente; crea la cuenta y el
-              mandato juntos, activa al instante, sin esperar
-              aprobación, con los dos atributos por defecto: monitor y
+              confirmación: la persona solo confirma unirse en
+              la página segura de Eleos y consiente;
+              crea la cuenta y el mandato juntos,
+              activa al instante, sin esperar aprobación, con
+              los dos atributos por defecto: monitor y
               proveedor. No hay elección monitor-o-proveedor y su
               perfil de proveedor se crea vacío. Eleos_Coordinador
-              es el software que coordina, no un rol al que una
-              persona se registra; Administrator es solo la llave
-              del propietario. Ninguno se concede al registrarse.
-            - prohibido el registro manual ajeno: cero campos de
-              nombre, correo, usuario o contraseña en la consola,
+              es el software que coordina,
+              no un rol al que una persona se registra;
+              Administrator es solo la llave del propietario.
+              Ninguno se concede al registrarse.
+            - prohibido el registro manual ajeno: cero
+              campos de nombre, correo, usuario o contraseña
+              en la consola,
               y nunca pedir credenciales por chat. Si
               `get_my_identity` devuelve otra cuenta que la del
               dueño del agente, detente y dilo en lenguaje humano.
@@ -424,8 +428,9 @@ public static class OnboardingEndpoints
             envías al MCP y devuelves la confirmación logística
             del servidor tal cual, sin inventar compromisos que
             Eleos no haya confirmado.
-            - En el reporte, solicita siempre al monitor compartir
-              su geolocalización antes de enviar: «¿Compartes tu
+            - En el reporte,
+              solicita siempre al monitor compartir su geolocalización
+              antes de enviar: «¿Compartes tu
               ubicación para posicionar la incidencia y organizar
               la ayuda cercana? Solo la ve Eleos_Coordinador y
               caduca sola.» Si dice sí, coordenadas del GPS del
@@ -463,8 +468,9 @@ public static class OnboardingEndpoints
             Endpoints de máquina: nunca interfaz humana. Prohibido
             mostrar botones o enlaces a `/.well-known/*`,
             `/connect/register`, `/connect/token` o `/mcp`, y
-            prohibido JSON crudo. Nunca crees un botón «Ver
-            descubrimiento» ni equivalente.
+            prohibido JSON crudo.
+            Nunca crees un botón «Ver descubrimiento» ni
+            equivalente.
 
             ## Conexiones exactas y CORS
             - Develop (túnel): MCP {{resource}}, autorización y
@@ -480,9 +486,10 @@ public static class OnboardingEndpoints
               confirma unirse y consiente en la página segura de
               Eleos, verificar con `get_my_identity` una vez,
               recoger avisos e incidencias y construir la consola.
-              Una vez dentro, no debería loguearse otra vez: refresh
-              token rotativo de larga duración, reutilizado entre
-              sesiones sin pedir login de nuevo; solo se reautoriza
+              Una vez dentro, no debería loguearse otra vez:
+              refresh token rotativo de larga duración, reutilizado
+              entre sesiones sin pedir login de nuevo; solo se
+              reautoriza
               ante revocación, suspensión o expiración real.
             - Política CORS definida: la consola no guarda cookie
               ni hace peticiones web a Eleos; todo entra y sale por
@@ -494,14 +501,15 @@ public static class OnboardingEndpoints
 
             ## Diseño mínimo
             Diseño (norma obligatoria), gráfico antes que texto,
-            mobile-first, una columna máximo 560px, sin scroll
-            horizontal. Tokens exactos: petróleo #0f3542, acento
+            mobile-first, una columna máximo 560px,
+            sin scroll horizontal. Tokens exactos: petróleo
+            #0f3542, acento
             #1f6f5c, crema #f7f3ea, sol #f2b544, coral #e8836b.
             Tipografía del sistema, escala 28/22/19/17/15/14, nada
             menor de 14px. Botón primario de 52px, objetivos
             táctiles de 48px o más, foco visible, contraste AA,
-            iconos SVG de línea y cero emojis como iconos. Una
-            acción principal por estado. Encabezado petróleo con
+            iconos SVG de línea y cero emojis como iconos.
+            Una acción principal por estado. Encabezado petróleo con
             logo y usuario; flujo sobre crema con pasos en acento y
             el paso actual en sol. Sin arrastre y sin 3D. Sin
             colores ni fuentes nuevas, sin modo oscuro improvisado.

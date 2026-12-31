@@ -123,7 +123,12 @@ internal sealed record NeedAssessment(
     bool CandidatesAreExpiredRetries = false,
     // A viable offer exists but its provider explicitly declined this
     // need, so the honest state can say why nobody is being asked.
-    bool HasDeclinedViableOffers = false);
+    bool HasDeclinedViableOffers = false,
+    // Wanted quantity already met by accepted commitments or resources
+    // at the scene, without counting pending proposals: only then is
+    // the need "covered". A pending proposal that would cover it is
+    // waiting_wave, never covered (nobody has accepted yet).
+    bool CoveredByAcceptedOrScene = false);
 
 /// <summary>
 /// Pure wave arithmetic: ordering, wave selection and threshold
@@ -286,9 +291,13 @@ public sealed class CoordinateCaseHandler(
         CancellationToken cancellationToken)
     {
         if (assessment.RemainingQuantity < 1)
-            return assessment.ReporterPendingQuantity > 0
-                ? CoverageAssessment.ReporterAsked(assessment)
-                : CoverageAssessment.Covered();
+            return assessment.CoveredByAcceptedOrScene
+                ? CoverageAssessment.Covered()
+                : assessment.ReporterPendingQuantity > 0
+                    ? CoverageAssessment.ReporterAsked(assessment)
+                    : assessment.PendingQuantity > 0
+                        ? CoverageAssessment.WaitingWave(assessment)
+                        : CoverageAssessment.Covered();
 
         var remaining = assessment.RemainingQuantity;
         var proposedHere = new List<CoverageCandidate>();
@@ -554,7 +563,8 @@ internal static class CoverageAssessment
                     candidatesAreExpiredRetries ? expiredRetryCandidates : candidates),
                 CoveragePlanner.Order(reporterCandidates).FirstOrDefault(), reporterPending,
                 pendingCommitments.Count, reporterPendingCommitments.Count,
-                candidatesAreExpiredRetries, hasDeclinedViableOffers));
+                candidatesAreExpiredRetries, hasDeclinedViableOffers,
+                wanted <= atScene + accepted));
         }
         return assessments;
     }
@@ -563,9 +573,13 @@ internal static class CoverageAssessment
     public static CoverageState StateOf(NeedAssessment assessment, CoverageOptions options)
     {
         if (assessment.RemainingQuantity < 1)
-            return assessment.ReporterPendingQuantity > 0
-                ? ReporterAsked(assessment)
-                : Covered();
+            return assessment.CoveredByAcceptedOrScene
+                ? Covered()
+                : assessment.ReporterPendingQuantity > 0
+                    ? ReporterAsked(assessment)
+                    : assessment.PendingQuantity > 0
+                        ? WaitingWave(assessment)
+                        : Covered();
         if (assessment.PendingQuantity > 0)
             return WaitingWave(assessment);
         if (assessment.Candidates.Count == 0)

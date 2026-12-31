@@ -78,7 +78,10 @@ transmitir, por necesidad y en conjunto:
   viable más cercano, a unos X min estimados.»
 - `no_providers` — todavía no hay proveedor viable; Eleos seguirá
   buscando en cuanto aparezca una oferta.
-- `covered` — la necesidad está cubierta.
+- `covered` — la necesidad está cubierta por compromisos aceptados
+  o recursos en el sitio. Una propuesta pendiente que cubriría la
+  necesidad no es `covered`: es `waiting_wave`, porque nadie ha
+  aceptado todavía (2026-12-31).
 
 ## Parámetros (.env)
 
