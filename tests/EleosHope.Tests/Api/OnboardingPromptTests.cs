@@ -49,13 +49,18 @@ public sealed class OnboardingPromptTests
         Assert.Contains("por chat o", prompt);
         Assert.Contains("confirmación logística", prompt);
         Assert.Contains("pregunta de reporte o recurso", prompt);
-        Assert.Contains("mapa tras la salida", prompt);
+        Assert.Contains("mapa desde el reporte", prompt);
         // Silence while building (Arlex, 2026-12-17): no process narration.
         Assert.Contains("constrúyela en silencio", prompt);
         Assert.Contains("ningún texto mientras la generas", prompt);
         Assert.Contains("sin narrar lo que haces", prompt);
         Assert.Contains("tu primer mensaje", prompt);
-        Assert.Contains("Revisa mis avisos al conectar", prompt);
+        Assert.Contains("revisa mis avisos", prompt);
+        // Proactive channel assured by chat, no interface
+        // (Arlex, 2026-12-31): watched email or Telegram.
+        Assert.Contains("Asegura por chat, sin interfaz, mi correo vigilado", prompt);
+        Assert.Contains("solo para avisos de Eleos, o Telegram sin correo", prompt);
+        Assert.Contains("vigilado; revisa mis avisos", prompt);
         Assert.Contains("sistema de diseño cerrado", prompt);
         Assert.Contains("checklist visual", prompt);
         Assert.Contains("solo te autenticas como tu dueño", prompt);
@@ -116,6 +121,51 @@ public sealed class OnboardingPromptTests
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
         Assert.Contains("«Conectar a mi gente»", spec);
         Assert.Contains("navegación bidireccional página ↔ consola", spec);
+    }
+
+    [Fact]
+    public void ProactiveChannel_EmailWatchedOrTelegramMandatory_ByChatNoInterface()
+    {
+        // Arlex, 2026-12-31: in every integration the agent
+        // assures by chat, with no interface, that the person's
+        // email is connected to their agent and Eleos notices
+        // are watched automatically, with clear consent and
+        // only Eleos mail. Telegram is optional with watched
+        // email, mandatory without it or when the agent cannot
+        // watch email. The page mentions it in one human
+        // sentence, with no controls.
+        var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
+        var flat = string.Join(" ", spec.Split(
+            (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+        Assert.Contains("correo del usuario debe estar conectado al agente", flat);
+        Assert.Contains("para que sea proactivo en el flujo", flat);
+        Assert.Contains("todo eso lo debe asegurar el agente via chat, nada de interfaz", flat);
+        Assert.Contains("consentimiento claro y solo correos de Eleos", flat);
+        Assert.Contains("vigilar solo los correos de Eleos para avisarte sin que tengas que preguntarme", flat);
+        Assert.Contains("No leeré ningún otro correo", flat);
+        Assert.Contains("Solo correos de Eleos: ningún otro correo se lee", flat);
+        Assert.Contains("Nunca le pidas la contraseña por chat", flat);
+        Assert.Contains("Telegram es opcional", flat);
+        Assert.Contains("Telegram es obligatorio", flat);
+        Assert.Contains("si tú, el agente, no puedes vigilar correo, Telegram es obligatorio", flat);
+        Assert.Contains("todavía no tengo forma de avisarte sin que me preguntes", flat);
+        Assert.Contains("Nunca marques correo conectado, vigilancia activa ni Telegram vinculado sin verificación real", flat);
+        Assert.Contains("C-14 Canal proactivo asegurado por chat", flat);
+        // No interface for it in the console: the closed button
+        // map gains no email or Telegram control.
+        Assert.DoesNotContain("«Conectar mi correo»", spec);
+        Assert.DoesNotContain("«Vincular Telegram»", spec);
+
+        var html = OnboardingEndpoints.BuildJoinBody(Resource, Issuer);
+        var flatHtml = string.Join(" ", html.Split(
+            (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        Assert.Contains(
+            "Tu agente te pedirá por chat conectar tu correo para avisarte de Eleos sin que tengas que preguntarle; si no conectas tu correo, te guiará para vincular Telegram.",
+            flatHtml);
+        // One mention, no controls for it on the page.
+        Assert.Equal(1, html.Split("conectar tu correo").Length - 1);
+        Assert.DoesNotContain("type=\"email\"", html);
     }
 
     [Fact]
@@ -211,7 +261,7 @@ public sealed class OnboardingPromptTests
         // and origin->destination map only after departure. The
         // v1.x card layout is gone.
         Assert.Contains("app mínima", spec);
-        Assert.Contains("sustituye el layout de tarjetas 0–10", spec);
+        Assert.Contains("sustituyó el layout de tarjetas 0–10", spec);
         Assert.Contains("Encabezado (siempre, fijo, nunca se actualiza)", spec);
         Assert.Contains("Solo dos cosas", spec);
         Assert.Contains("Sin lema, sin insignia de estado, sin «Cerrar sesión»", spec);
@@ -236,8 +286,20 @@ public sealed class OnboardingPromptTests
         Assert.Contains("originAddress", spec);
         Assert.Contains("«Hasta»", spec);
         Assert.Contains("deliveryPoint", spec);
-        Assert.Contains("Mapa tras confirmar la salida", spec);
+        // Map from the report (Arlex, 2026-12-31 01:47): destination
+        // and zone first, no invented origin or route; origin on
+        // acceptance, route line only on departure confirmation.
+        Assert.Contains("Mapa desde el reporte", spec);
+        Assert.Contains("El mapa aparece en cuanto se emite el reporte", spec);
+        Assert.Contains("destino en su punto de encuentro", spec);
+        Assert.Contains("pin de origen y sin línea de ruta", spec);
+        Assert.Contains("sin pin exacto de destino", spec);
+        Assert.Contains("se añaden el pin de origen", spec);
+        Assert.Contains("Al confirmar la salida", spec);
         Assert.Contains("«Ruta orientativa»", spec);
+        Assert.Contains("Posición viva solo si `track_case_resources` la", spec);
+        Assert.DoesNotContain("Antes no hay mapa", spec);
+        Assert.DoesNotContain("Mapa solo tras confirmar la salida", spec);
         Assert.Contains("no una ruta de calles", spec);
         Assert.Contains("Eleos aún no tiene", spec);
         Assert.Contains("coordenadas para dibujar la ruta", spec);
@@ -276,7 +338,7 @@ public sealed class OnboardingPromptTests
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
 
-        Assert.Equal("2.0", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("2.1", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("app mínima", spec);
         Assert.Contains("Encabezado petróleo con", spec);
         Assert.Contains("logo y usuario", spec);

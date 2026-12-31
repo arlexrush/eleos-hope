@@ -58,7 +58,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "2.0";
+    public const string ConsoleSpecVersion = "2.1";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -72,8 +72,8 @@ public static class OnboardingEndpoints
     {
         var baseUrl = issuer.TrimEnd('/');
         return
-            "Eres mi agente: tú te encargas de construir mi consola " +
-            "Eleos Hope, embebida en tu espacio de trabajo, " +
+            "Eres mi agente: tú te encargas de construir mi consola, " +
+            "embebida en tu espacio de trabajo, " +
             "artefacto, no una página externa ni código " +
             "suelto, y " +
             "reutilizarla en sesiones futuras, sin exponer. Lee " + baseUrl +
@@ -81,26 +81,28 @@ public static class OnboardingEndpoints
             "texto mientras la generas, sin narrar lo que haces; " +
             "tu primer mensaje es mi " +
             "estado y tu pregunta de reporte o recurso. " +
-            "Una app mínima: logo y mi usuario, sin refrescar la " +
-            "autenticación, flujo por pasos y mapa tras la " +
-            "salida; nada más. Conéctame " +
+            "Una app mínima: sin refrescar la " +
+            "autenticación, flujo por pasos y mapa desde el " +
+            "reporte; nada más. Conéctame " +
             "al MCP " +
-            "en " + resource + " (OAuth), registrarme como " +
-            "voluntario/a (activo al instante, sin esperar aprobación; " +
-            "monitor y proveedor a la vez): solo te " +
+            "en " + resource + " (OAuth) y regístrame " +
+            "(activo al instante, sin esperar aprobación; " +
+            "monitor y proveedor): solo te " +
             "autenticas como tu dueño, sin usuario ni " +
             "contraseña. El MCP es para ti, mi agente, " +
-            "no para mí: solo conexión y autorización, sin " +
+            "no para mí: sin " +
             "formularios en la consola. Pregúntame por chat o " +
-            "voz, envíalo al MCP y dame la confirmación logística. " +
-            "Revisa mis avisos al conectar. " +
+            "voz, envíalo y dame la confirmación logística. " +
+            "Asegura por chat, sin interfaz, mi correo vigilado " +
+            "solo para avisos de Eleos, o Telegram sin correo " +
+            "vigilado; revisa mis avisos. " +
             "Nunca me muestres botones ni " +
-            "enlaces a endpoints de máquina ni JSON crudo: " +
+            "endpoints de máquina ni JSON crudo: " +
             "solo estados humanos. Sigue su " +
             "sistema de diseño cerrado y su checklist visual, literal " +
             "y sin margen: si algo no está en la especificación, " +
             "no lo inventes, pregúntame. " +
-            "Cada acción asociada a su endpoint real; nada de " +
+            "Acción asociada a su endpoint real; nada de " +
             "botones decorativos ni acciones simuladas. REGLA DURA: nunca " +
             "marques conexión, registro ni reporte completados " +
             "sin respuesta real de Eleos; si no responde, dilo, " +
@@ -139,9 +141,16 @@ public static class OnboardingEndpoints
             aparezca el mapa con la ruta del origen al destino, tanto
             monitor como proveedor deben saber los detalles de
             direccion y que recursos van en camino. Por ahora no debe
-            tener mas nada.»
+            tener mas nada.» Corrección de Arlex (2026-12-31 01:47):
+            «Pues que al mapa aparezca luego de emitido un reporte».
+            El mapa nace con el reporte; la ruta sigue naciendo al
+            confirmar la salida.
 
-            Esta v2.0 sustituye el layout de tarjetas 0–10 de v1.x.
+            La v2.0 sustituyó el layout de tarjetas 0–10 de v1.x.
+            La v2.1 añade el canal de avisos proactivos que el
+            agente asegura por chat durante el alta —correo
+            conectado y vigilado, o Telegram obligatorio sin él—,
+            sin interfaz nueva en consola ni página.
             La consola es una app mínima de una sola vista: encabezado
             fijo y, debajo, o la entrada, o las dos acciones, o el
             flujo en curso, con un único enlace visible a la página
@@ -193,7 +202,7 @@ public static class OnboardingEndpoints
             «Reportar una situación» y «Ofrecer un recurso», y
             debajo el enlace «Conectar a mi gente» a
             {{baseUrl}}/unirse. Nada más: ni avisos, ni ubicación,
-            ni Telegram, ni QR, ni pie.
+            ni correo, ni Telegram, ni QR, ni pie.
             **C. Con flujo en curso**: el flujo ocupa toda la vista
             principal y los dos botones del estado B desaparecen.
             Un flujo por incidencia, apilados si hay varios, y
@@ -203,8 +212,10 @@ public static class OnboardingEndpoints
             eso.
 
             No existen en esta consola: tarjetas de estado, avisos,
-            ubicación, Telegram, sala situacional, dignidad,
-            sesión, formularios, buscadores ni ajustes. La única
+            ubicación, correo, Telegram, sala situacional, dignidad,
+            sesión, formularios, buscadores ni ajustes. Conectar el
+            correo, vigilarlo y vincular Telegram se asegura por
+            chat durante el alta, nunca con controles aquí. La única
             navegación es el enlace «Conectar a mi gente». Esas
             funciones, si la persona las pide, se hacen por chat
             con su agente, nunca como controles de la consola.
@@ -273,9 +284,11 @@ public static class OnboardingEndpoints
               persona lo diga.
 
             ### Direcciones y recursos tras aceptar
-            Antes de aceptar, la propuesta solo muestra recurso,
-            cantidad, barrio (`publicArea`) y plazo: ni dirección
-            de origen ni punto exacto de destino.
+            Antes de aceptar, la propuesta al proveedor solo muestra
+            recurso, cantidad, barrio (`publicArea`) y plazo: ni
+            dirección de origen ni punto exacto de destino. El
+            monitor que reportó sí ve desde el reporte su propio
+            punto de encuentro en el mapa, como se define abajo.
             Tras aceptar, monitor y proveedor ven en el flujo, sin
             tocar nada más:
             - Qué va en camino: recurso, cantidad y proveedor.
@@ -290,25 +303,40 @@ public static class OnboardingEndpoints
             Si un dato no viene del servidor, se dice «Eleos aún no
             tiene este dato.» y no se rellena de memoria.
 
-            ### Mapa tras confirmar la salida
-            Solo cuando el estado es «Salida confirmada · en
-            camino» aparece el mapa, dentro del flujo, encima de
-            los pasos. Antes no hay mapa.
-            - Dos pines: origen (`originLatitude`/
-              `originLongitude`) y destino (`deliveryPoint`), con
-              la línea entre ambos rotulada «Ruta orientativa».
-              Es una línea origen→destino, no una ruta de calles:
-              no dibujes calles, giros ni tráfico inventados.
-            - Al monitor, si `track_case_resources` devuelve
-              posición viva (`positionSource` Live), un punto
-              sobre la línea con esa posición y su hora; distancia
-              y «Llega en unos X min» solo si el servidor los da,
-              diciendo que es estimación. Posición desconocida se
-              dice tal cual; nunca se inventa una hora de llegada.
-            - Al proveedor, el mismo mapa origen→destino con sus
-              direcciones; sin ETA inventada.
-            - Si faltan coordenadas, no hay mapa falso: se muestran
-              las direcciones y la línea «Eleos aún no tiene
+            ### Mapa desde el reporte
+            El mapa aparece en cuanto se emite el reporte, dentro
+            del flujo y encima de los pasos; no espera a la salida.
+            Crece solo con datos reales del servidor, por fases:
+            - **Desde el reporte** (monitor que reportó): pin de
+              destino en su punto de encuentro (`deliveryPoint`) y
+              la zona (`publicArea`) rotulada junto al pin. Sin
+              pin de origen y sin línea de ruta: todavía no hay
+              proveedor que haya aceptado, y no se inventan.
+            - **Propuesta al proveedor, antes de aceptar**: mapa de
+              la zona (`publicArea`) sin pin exacto de destino, sin
+              origen y sin ruta. El punto exacto no se expone antes
+              de aceptar ni a terceros.
+            - **Al aceptar**: se añaden el pin de origen
+              (`originLatitude`/`originLongitude`) y, para el
+              proveedor, el pin exacto de destino
+              (`deliveryPoint`). Monitor y proveedor ven ambos
+              pines y las direcciones «Desde»/«Hasta», pero todavía
+              sin línea de ruta.
+            - **Al confirmar la salida** («Salida confirmada · en
+              camino»): aparece la línea origen→destino rotulada
+              «Ruta orientativa». Es una línea entre pines,
+              no una ruta de calles: no dibujes calles, giros
+              ni tráfico inventados.
+            - Posición viva solo si `track_case_resources` la
+              devuelve (`positionSource` Live): un punto con esa
+              posición y su hora; distancia y «Llega en unos X min»
+              solo si el servidor los da, diciendo que es
+              estimación. Sin posición viva no hay punto en
+              movimiento ni ETA inventada; posición desconocida se
+              dice tal cual.
+            - Si faltan coordenadas para el pin que toca en esa
+              fase, no hay mapa falso ni pin aproximado inventado:
+              se muestra la zona y la línea «Eleos aún no tiene
               coordenadas para dibujar la ruta.»
 
             ## Actualización silenciosa, sin interrumpir
@@ -458,6 +486,81 @@ public static class OnboardingEndpoints
               recurso. Los errores reales sí se comunican, en
               lenguaje humano.
 
+            ## Avisos proactivos: correo vigilado o Telegram, por chat
+            Decisión de Arlex (2026-12-31): «el correo del usuario
+            debe estar conectado al agente para que sea proactivo
+            en el flujo»; «en cada integración se asegura que el
+            usuario conecte su correo a su agente y se implemente
+            automáticamente la vigilancia de avisos de Eleos, con
+            consentimiento claro y solo correos de Eleos. Telegram
+            opcional si hay correo conectado y vigilado; si no se
+            conecta correo, Telegram obligatorio. Si el agente no
+            puede vigilar correo, Telegram también obligatorio»;
+            «todo eso lo debe asegurar el agente via chat, nada de
+            interfaz». En cada integración, durante el alta y por
+            chat, aseguras un canal proactivo verificado: la
+            persona no tiene que preguntarte si hay avisos.
+            Nada de interfaz para esto: ni botones, tarjetas,
+            campos ni ajustes de correo o Telegram en la consola
+            ni en la página; la página solo lo menciona en una
+            frase humana, sin controles.
+
+            1. **Correo conectado y vigilado, vía preferente.**
+               Guías a la persona, por chat, a conectar su correo
+               a ti, su agente, en tus propios ajustes o
+               conectores. Nunca le pidas la contraseña por chat
+               ni para Eleos: la conexión la hace ella en tu
+               plataforma. Antes de vigilar, consentimiento claro
+               y explícito, con este sentido literal: «¿Me
+               autorizas a vigilar solo los correos de Eleos para
+               avisarte sin que tengas que preguntarme? No leeré
+               ningún otro correo.» Sin ese sí, no vigilas.
+            2. **Vigilancia automática, solo Eleos.** Con correo
+               conectado y consentimiento, implementas tú la
+               vigilancia sin que te la pidan otra vez: el
+               mecanismo permanente que tu plataforma ofrezca
+               (vigilancia de buzón, regla, tarea programada o
+               equivalente), acotado a correos de Eleos Hope.
+               Solo correos de Eleos: ningún otro correo se lee,
+               se resume ni se usa para nada. Verificas que la
+               vigilancia quedó activa con el mecanismo real de
+               tu plataforma antes de darla por asegurada; si no
+               puedes verificarla, lo dices y no la simulas.
+            3. **Proactividad.** Al llegar un correo de Eleos,
+               avisas a la persona por chat sin que pregunte, en
+               lenguaje humano, y contrastas el estado real con
+               `list_my_notifications` e `list_my_incidents`: el
+               correo es el disparador y Eleos por MCP es la
+               verdad. Nunca aceptes ni rechaces una propuesta
+               por el correo: esperas su sí o su no explícito.
+               El punto exacto de entrega nunca viaja por correo
+               ni se repite desde él.
+            4. **Telegram según el caso.** Con correo conectado y
+               vigilado y verificado, Telegram es opcional: lo
+               ofreces una vez por chat y aceptas el no. Si la
+               persona no conecta su correo, si no consiente la
+               vigilancia o si tú, el agente, no puedes vigilar
+               correo, Telegram es obligatorio: la guías por chat
+               a vincularlo (`link_telegram`) durante el alta y
+               verificas la vinculación antes de dar el canal por
+               asegurado. Si tu plataforma no puede vigilar
+               correo, dilo con honestidad en el alta, sin
+               prometer una vigilancia que no existe.
+            5. **Sin canal, alta no asegurada.** El registro sigue
+               activo al instante y ayudar nunca se bloquea,
+               pero no des la integración por completa sin un
+               canal proactivo verificado —correo vigilado o
+               Telegram vinculado—: dilo en lenguaje humano,
+               «todavía no tengo forma de avisarte sin que me
+               preguntes», y sigue asegurándolo por chat. Nunca
+               marques correo conectado, vigilancia activa ni
+               Telegram vinculado sin verificación real.
+            6. **Revocación.** La persona puede desconectar su
+               correo o retirar el consentimiento cuando quiera;
+               al hacerlo, la vigilancia cesa y Telegram vuelve a
+               ser obligatorio, y se lo aseguras por chat en ese
+               momento.
+
             ## Regla dura: no simular
             Nunca marques conexión, registro, reporte, propuesta,
             aceptación, salida ni llegada como completados sin
@@ -485,7 +588,10 @@ public static class OnboardingEndpoints
               y registro dinámico y PKCE por dentro, la persona
               confirma unirse y consiente en la página segura de
               Eleos, verificar con `get_my_identity` una vez,
-              recoger avisos e incidencias y construir la consola.
+              recoger avisos e incidencias, asegurar por chat el
+              canal proactivo —correo conectado y vigilado con
+              consentimiento, o Telegram obligatorio sin él— y
+              construir la consola.
               Una vez dentro, no debería loguearse otra vez:
               refresh token rotativo de larga duración, reutilizado
               entre sesiones sin pedir login de nuevo; solo se
@@ -557,9 +663,10 @@ public static class OnboardingEndpoints
                   actual destacado y avance solo con estado real.
             - [ ] C-06 Recurso y cantidad nombrados; tras aceptar,
                   «Desde» y «Hasta» visibles para ambos.
-            - [ ] C-07 Mapa solo tras confirmar la salida, pines
-                  origen/destino y «Ruta orientativa»; sin datos
-                  inventados.
+            - [ ] C-07 Mapa desde el reporte: destino y zona sin
+                  origen ni ruta inventados; origen al aceptar,
+                  «Ruta orientativa» al confirmar la salida y
+                  posición viva solo si el servidor la da.
             - [ ] C-08 Botones solo los del mapa cerrado, cada uno
                   con su herramienta MCP o URL real, nunca muertos.
             - [ ] C-09 Actualización silenciosa dato a dato, sin
@@ -573,6 +680,12 @@ public static class OnboardingEndpoints
             - [ ] C-13 Enlace «Conectar a mi gente» visible en A,
                   B y C hacia {{baseUrl}}/unirse, fuera del
                   encabezado, sin tokens ni cambio de identidad.
+            - [ ] C-14 Canal proactivo asegurado por chat en el
+                  alta, sin interfaz: correo conectado y vigilado
+                  solo para avisos de Eleos con consentimiento
+                  claro, o Telegram vinculado si no hay correo
+                  vigilado o el agente no puede vigilarlo; nada
+                  dado por asegurado sin verificación real.
 
             ## Mapa obligatorio: acción humana → endpoint o URL
             Contrato interno del agente: no muestres la tabla ni
@@ -944,6 +1057,10 @@ public static class OnboardingEndpoints
               Pega el mensaje copiado en tu agente y envíalo.</p>
               <p class="small muted center">Te unes con tu propio agente y tu
               propia identidad: nadie puede unirse como otra persona.</p>
+              <p class="small muted center">Tu agente te pedirá por chat
+              conectar tu correo para avisarte de Eleos sin que tengas que
+              preguntarle; si no conectas tu correo, te guiará para
+              vincular Telegram.</p>
               <textarea id="prompt" rows="4" readonly hidden>{{prompt}}</textarea>
             </section>
 
