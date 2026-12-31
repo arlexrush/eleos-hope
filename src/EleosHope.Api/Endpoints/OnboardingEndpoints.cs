@@ -324,9 +324,9 @@ public static class OnboardingEndpoints
               sin línea de ruta.
             - **Al confirmar la salida** («Salida confirmada · en
               camino»): aparece la línea origen→destino rotulada
-              «Ruta orientativa». Es una línea entre pines, no una
-              ruta de calles: no dibujes calles, giros ni tráfico
-              inventados.
+              «Ruta orientativa». Es una línea entre pines,
+              no una ruta de calles: no dibujes calles, giros
+              ni tráfico inventados.
             - Posición viva solo si `track_case_resources` la
               devuelve (`positionSource` Live): un punto con esa
               posición y su hora; distancia y «Llega en unos X min»
