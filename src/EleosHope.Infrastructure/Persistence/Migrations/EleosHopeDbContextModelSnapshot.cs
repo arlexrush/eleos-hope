@@ -105,9 +105,30 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)");
 
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasDefaultValue("FoodWater");
+
                     b.Property<Point>("ExactLocation")
                         .IsRequired()
                         .HasColumnType("geography(Point,4326)");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("es");
+
+                    b.Property<string>("Layer")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("Individual");
 
                     b.Property<string>("Outcome")
                         .HasMaxLength(2000)
@@ -130,6 +151,8 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ReportedByActorId");
+
+                    b.HasIndex("Layer", "EventType");
 
                     b.ToTable("care_cases", "eleos");
                 });
@@ -162,6 +185,42 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
                     b.HasIndex("CareCaseId");
 
                     b.ToTable("case_needs", "eleos");
+                });
+
+            modelBuilder.Entity("EleosHope.Domain.Cases.Entities.IncidentVariable", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool?>("BoolValue")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid?>("CareCaseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<double?>("NumberValue")
+                        .HasColumnType("double precision");
+
+                    b.Property<string>("TextValue")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CareCaseId", "Key")
+                        .IsUnique();
+
+                    b.ToTable("case_incident_variables", "eleos");
                 });
 
             modelBuilder.Entity("EleosHope.Domain.Cases.Entities.Observation", b =>
@@ -243,6 +302,16 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("OfferId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("PickupAddress")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<double?>("PickupLatitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("PickupLongitude")
+                        .HasColumnType("double precision");
+
                     b.Property<Guid>("ProviderId")
                         .HasColumnType("uuid");
 
@@ -251,6 +320,10 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Status")
                         .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Vehicle")
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
 
@@ -400,6 +473,41 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
                     b.ToTable("actors", "eleos");
                 });
 
+            modelBuilder.Entity("EleosHope.Domain.Identity.Aggregates.ConsoleEmbedPass", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("IssuedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("MandateId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("RedeemedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("ActorId", "IssuedAt");
+
+                    b.ToTable("console_embed_passes", "eleos");
+                });
+
             modelBuilder.Entity("EleosHope.Domain.Identity.Entities.AgentMandate", b =>
                 {
                     b.Property<Guid>("Id")
@@ -528,8 +636,16 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Description")
+                        .HasMaxLength(600)
+                        .HasColumnType("character varying(600)");
+
                     b.Property<DateTimeOffset>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ImageKey")
+                        .HasMaxLength(121)
+                        .HasColumnType("character varying(121)");
 
                     b.Property<DateTimeOffset>("LastConfirmedAt")
                         .HasColumnType("timestamp with time zone");
@@ -544,6 +660,10 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
 
                     b.HasKey("Id");
 
@@ -750,6 +870,14 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
                 {
                     b.HasOne("EleosHope.Domain.Cases.Aggregates.CareCase", null)
                         .WithMany("Needs")
+                        .HasForeignKey("CareCaseId")
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
+            modelBuilder.Entity("EleosHope.Domain.Cases.Entities.IncidentVariable", b =>
+                {
+                    b.HasOne("EleosHope.Domain.Cases.Aggregates.CareCase", null)
+                        .WithMany("Variables")
                         .HasForeignKey("CareCaseId")
                         .OnDelete(DeleteBehavior.Cascade);
                 });
@@ -971,6 +1099,8 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
                     b.Navigation("Observations");
 
                     b.Navigation("ResourcesAtScene");
+
+                    b.Navigation("Variables");
                 });
 
             modelBuilder.Entity("EleosHope.Domain.Coordination.Aggregates.Commitment", b =>

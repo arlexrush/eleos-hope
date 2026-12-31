@@ -20,6 +20,7 @@ public sealed class CareCaseRepository(EleosHopeDbContext db) : ICareCaseReposit
             .Include(c => c.Observations)
             .Include(c => c.Needs)
             .Include(c => c.ResourcesAtScene)
+            .Include(c => c.Variables)
             .AsSplitQuery()
             .FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
 
@@ -28,6 +29,7 @@ public sealed class CareCaseRepository(EleosHopeDbContext db) : ICareCaseReposit
         await db.CareCases
             .Include(c => c.Needs)
             .Include(c => c.ResourcesAtScene)
+            .Include(c => c.Variables)
             .AsSplitQuery()
             .Where(c => c.Status != CaseStatus.Closed)
             .ToListAsync(cancellationToken);
@@ -37,6 +39,7 @@ public sealed class CareCaseRepository(EleosHopeDbContext db) : ICareCaseReposit
         await db.CareCases
             .Include(c => c.Needs)
             .Include(c => c.ResourcesAtScene)
+            .Include(c => c.Variables)
             .AsSplitQuery()
             .ToListAsync(cancellationToken);
 
@@ -268,4 +271,36 @@ public sealed class EfConfirmationAuditLog(EleosHopeDbContext db) : IConfirmatio
             .Where(e => e.CaseId == caseId)
             .OrderBy(e => e.OccurredAt)
             .ToListAsync(cancellationToken);
+}
+
+/// <summary>
+/// One-time console embed passes. Redemption is a conditional
+/// update (unused and unexpired), so exactly one frame wins even if
+/// the same pass is presented twice at once; the row stays as the
+/// audit trail of issuance and redemption.
+/// </summary>
+public sealed class ConsoleEmbedPassRepository(EleosHopeDbContext db)
+    : IConsoleEmbedPassRepository
+{
+    public async Task AddAsync(
+        ConsoleEmbedPass pass, CancellationToken cancellationToken = default) =>
+        await db.ConsoleEmbedPasses.AddAsync(pass, cancellationToken);
+
+    public async Task<ConsoleEmbedPass?> TryRedeemByHashAsync(
+        string tokenHash, DateTimeOffset now,
+        CancellationToken cancellationToken = default)
+    {
+        var won = await db.ConsoleEmbedPasses
+            .Where(p => p.TokenHash == tokenHash
+                        && p.RedeemedAt == null
+                        && p.ExpiresAt > now)
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(p => p.RedeemedAt, now),
+                cancellationToken);
+        if (won != 1)
+            return null;
+        return await db.ConsoleEmbedPasses
+            .AsNoTracking()
+            .FirstOrDefaultAsync(p => p.TokenHash == tokenHash, cancellationToken);
+    }
 }

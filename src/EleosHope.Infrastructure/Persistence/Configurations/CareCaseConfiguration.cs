@@ -22,6 +22,18 @@ public sealed class CareCaseConfiguration : IEntityTypeConfiguration<CareCase>
         builder.Property(c => c.Outcome).HasMaxLength(2000);
         builder.Property(c => c.ClosureReason).HasMaxLength(2000);
 
+        // Ontology classification (Slice 1, 2026-12-31). Defaults keep
+        // pre-ontology rows valid: layer Individual, type FoodWater
+        // (the handler infers the real type from needs on new
+        // reports), language of the Valencia pilot.
+        builder.Property(c => c.Layer).HasConversion<string>().HasMaxLength(32)
+            .IsRequired().HasDefaultValue(EleosHope.Domain.Cases.Enums.IncidentLayer.Individual);
+        builder.Property(c => c.EventType).HasConversion<string>().HasMaxLength(64)
+            .IsRequired().HasDefaultValue(EleosHope.Domain.Cases.Enums.IncidentEventType.FoodWater);
+        builder.Property(c => c.Language).HasMaxLength(16).IsRequired()
+            .HasDefaultValue("es");
+        builder.HasIndex(c => new { c.Layer, c.EventType });
+
         // Sensitive: exact location, geography point, never in public views.
         builder.Property(c => c.ExactLocation)
             .HasConversion(GeoPointConversion.Converter)
@@ -62,6 +74,10 @@ public sealed class CareCaseConfiguration : IEntityTypeConfiguration<CareCase>
         builder.HasMany(c => c.ResourcesAtScene).WithOne()
             .HasForeignKey("CareCaseId").OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(c => c.ResourcesAtScene).UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        builder.HasMany(c => c.Variables).WithOne()
+            .HasForeignKey("CareCaseId").OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(c => c.Variables).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }
 
@@ -97,5 +113,22 @@ public sealed class ResourceAtSceneConfiguration : IEntityTypeConfiguration<Reso
         builder.Property(r => r.Id).ValueGeneratedNever();
         builder.Property(r => r.Type).HasConversion<string>().HasMaxLength(32).IsRequired();
         builder.Property(r => r.Note).HasMaxLength(1000);
+    }
+}
+
+public sealed class IncidentVariableConfiguration
+    : IEntityTypeConfiguration<EleosHope.Domain.Cases.Entities.IncidentVariable>
+{
+    public void Configure(
+        EntityTypeBuilder<EleosHope.Domain.Cases.Entities.IncidentVariable> builder)
+    {
+        builder.ToTable("case_incident_variables");
+        builder.HasKey(v => v.Id);
+        builder.Property(v => v.Id).ValueGeneratedNever();
+        builder.Property(v => v.Key).HasMaxLength(64).IsRequired();
+        builder.Property(v => v.Kind).HasConversion<string>().HasMaxLength(16).IsRequired();
+        builder.Property(v => v.TextValue).HasMaxLength(1000);
+        builder.HasIndex("CareCaseId", nameof(
+            EleosHope.Domain.Cases.Entities.IncidentVariable.Key)).IsUnique();
     }
 }
