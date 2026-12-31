@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using EleosHope.Application.Features.Coordination;
+using EleosHope.Domain.Providers.Enums;
 using ModelContextProtocol.Server;
 
 namespace EleosHope.McpTools.Tools;
@@ -57,12 +58,23 @@ public sealed class CoordinationTools(
         "and, only now that your person accepted, deliveryPoint: the exact meeting " +
         "point of the reporting monitor (latitude/longitude) where the resource must " +
         "be brought. It does not identify the person affected. Share it only with " +
-        "whoever carries the resource, never publish it.")]
+        "whoever carries the resource, never publish it. Before accepting, ask " +
+        "your person for the precise pickup address of the resources and the " +
+        "vehicle that will carry them, and pass both: the map route is drawn " +
+        "by vehicle for monitor and provider, never public.")]
     public async Task<string> AcceptCommitment(
         [Description("Commitment id.")] Guid commitmentId,
+        [Description("Precise pickup address of the resources, declared by the provider on accepting.")] string? pickupAddress = null,
+        [Description("Pickup latitude, if known.")] double? pickupLatitude = null,
+        [Description("Pickup longitude, if known.")] double? pickupLongitude = null,
+        [Description("Vehicle: OnFoot, Bicycle, Scooter, Motorcycle, Car or Van (bicycle/scooter ride cycleways, motorcycle/car/van the carriageway).")] string? vehicle = null,
         CancellationToken cancellationToken = default) =>
         ToolSupport.Ok(await acceptCommitment.HandleAsync(
-            new AcceptCommitmentCommand(commitmentId), cancellationToken));
+            new AcceptCommitmentCommand(commitmentId, pickupAddress,
+                pickupLatitude, pickupLongitude,
+                vehicle is null ? null
+                    : ToolSupport.ParseEnum<TransportMode>(vehicle, "vehicle")),
+            cancellationToken));
 
     [McpServerTool(Name = "confirm_resource_departure"), Description(
         "Provider only: confirm through your agent that the resource of an accepted " +

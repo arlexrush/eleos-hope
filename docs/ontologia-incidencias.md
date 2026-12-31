@@ -1,0 +1,279 @@
+# Ontología universal de incidencias de Eleos Hope — v0.2
+
+Documento maestro del Slice 0, aprobado en su orden por Arlex el
+2026-12-31; v0.2 incorpora sus seis decisiones de ese día. Define qué puede reportar un monitor, cómo lo clasifica el
+agente y qué recursos atienden cada tipo. Las capas se incorporan por
+slices; este documento las prevé todas desde el inicio para que el
+modelo no haya que rehacerlo.
+
+## Principios
+
+1. **Alcance mundial.** Eleos nació en Valencia, pero no está
+   circunscrito a una ciudad ni a un país. Territorio, idioma,
+   servicios oficiales locales y números de emergencia son **datos**,
+   no código: se configuran por territorio y el mismo sistema sirve
+   en cualquier parte del mundo.
+2. **Sin dinero ni donaciones.** Eleos no mueve dinero, no recauda y
+   no gestiona donaciones económicas. Atiende con personas, recursos
+   materiales, presencia y derivación a servicios. (Decisión de
+   Arlex, 2026-12-31.)
+3. **La persona no se expone.** Ningún tipo de incidencia publica
+   fotos, nombres ni ubicación exacta de la persona afectada. El
+   punto exacto solo lo ve el proveedor que acepta, tras aceptar.
+4. **El agente clasifica y pregunta.** El monitor cuenta en lenguaje
+   humano; su agente identifica capa y tipo, recoge solo las
+   variables de ese tipo y reporta estructurado. Sin taxonomía no hay
+   preguntas correctas.
+5. **Eleos no sustituye a los servicios oficiales.** Ante riesgo
+   vital o sanitario, la primera derivación es al servicio oficial
+   del territorio (en España, 112; en cada territorio, su número).
+   Eleos acompaña y coordina voluntarios; nunca diagnostica, nunca
+   niega ayuda, nunca sustituye a profesionales.
+6. **Ayuda sin condiciones.** Ningún tipo de incidencia condiciona la
+   ayuda a culto, oración, ideología ni contraprestación.
+7. **Monitores libres.** Eleos no norma, normaliza ni estandariza el
+   comportamiento de los monitores: actúan con libertad y lo único
+   que se les pide es colaborar capturando la necesidad. Si un
+   monitor decide mediar, concertar o negociar, es su decisión
+   libre, no una regla del sistema. (Decisión 2, Arlex, 2026-12-31.)
+8. **Las capas determinan a quién se reporta.** No todo proveedor
+   cercano recibe una incidencia: cada tipo declara qué capas de
+   actores lo atienden —gente próxima con recursos mínimos, familia,
+   servicios oficiales— y Eleos busca solo en esas capas. Una
+   incidencia puede activar capa 1, o capa 1 más capa 2, etc.
+   (Arlex, 2026-12-31.)
+9. **Actores oficiales dentro de la red.** La sectorización por
+   posición geográfica —código postal, municipio, región— sirve
+   para identificar qué actores tienen competencia en esa zona
+   —bomberos, ambulancias, servicios sociales— y que esos actores
+   sean miembros de Eleos, con su cuenta, recibiendo la incidencia
+   dentro de la red. Eleos no da números de teléfono ni llama por
+   fuera: todo dentro de la red, incorporando a las organizaciones
+   paulatinamente por fases. (Decisión 3, Arlex, 2026-12-31.)
+10. **Multilingüe desde el diseño.** La información se maneja en el
+    idioma donde nace la incidencia, para que el flujo avance sin
+    retrasos ni interpretaciones erróneas por mala traducción. Sin
+    lenguas regionales donde el idioma común basta —en España,
+    español—. (Decisión 5, Arlex, 2026-12-31.)
+
+## Capas
+
+| Capa | Objeto | Ejemplos | Slice |
+|---|---|---|---|
+| 1. Individuo | Una persona vulnerable | Soledad, compañía, comida, manta, vivienda | Ya en código (parcial) |
+| 2. Familia / hogar | Un hogar | Sin comida, emergencia en el hogar, convivencia, conflicto con tercero | Slice 3 |
+| 3. Emergencia y atención sanitaria | Un evento urgente | Persona herida, crisis sanitaria, servicios sociales locales, riesgo inmediato | Slice 4 |
+| 4. Catástrofe | Un territorio | Ciclón, huracán, terremoto, tsunami, inundación, guerra, conflicto militar o de violencia | Slice 5 |
+
+## Variables comunes a todo reporte
+
+El agente recoge siempre, con consentimiento:
+
+- **Territorio y zona pública** (barrio/localidad; nunca dirección
+  exacta en público).
+- **Punto de encuentro** del monitor (coordenadas solo con
+  consentimiento, visibles tras aceptación).
+- **Urgencia**: inmediata (riesgo ahora), hoy, esta semana,
+  seguimiento. La urgencia ordena oleadas y derivación.
+- **Personas afectadas**: número aproximado, si hay menores o
+  personas dependientes (sin nombres).
+- **Qué ya hay en el sitio** y qué falta.
+- **Idioma** de la persona afectada, si difiere del monitor.
+- **Ventana temporal**: hasta cuándo vale el reporte.
+
+## Capa 1 — Individuo
+
+Dimensiones: psicológica, emocional, soledad y compañía; materiales
+básicas; vivienda y hábitat.
+
+### Tipos y variables
+
+| Tipo | Variables que recoge el agente | Recursos que atienden |
+|---|---|---|
+| Soledad / compañía | Frecuencia deseada, idioma, movilidad, si acepta visita o llamada | Acompañamiento, presencia, pareja de voluntarios |
+| Malestar emocional / psicológico | Señal o evidencia observada por el monitor, sin diagnóstico ni evaluación —no es psicólogo ni psiquiatra—; si hay riesgo para sí o terceros (si lo hay: derivación oficial inmediata), si tiene apoyo profesional, qué pide la persona | Presencia, acompañamiento; derivación a salud mental oficial. Eleos no hace terapia |
+| Comida / agua | Cantidad, restricciones alimentarias conocidas, hora | Comida, agua, transporte |
+| Abrigo / ropa / higiene | Tallas aproximadas, ducha, kit | Manta, ropa, kit de higiene, ducha |
+| Dormir / refugio | Noches, si acepta recurso institucional, mascotas | Cama, plaza de refugio, espacio cubierto |
+| Vivienda / hábitat | Situación (calle, infravivienda, desahucio), plazo | Derivación a servicios sociales y entidades de vivienda; Eleos no alquila ni paga |
+| Electricidad / carga | Para qué (móvil, dispositivo médico: si es médico, urgencia alta) | Electricidad, espacio cubierto |
+| Transporte | Origen, destino, movilidad, vehículo necesario | Transporte |
+| Acompañamiento a gestión | Qué gestión, fecha, idioma | Acompañamiento, pareja de voluntarios |
+
+### Mapeo del código actual a esta capa
+
+Las necesidades y recursos ya implementados quedan como capa
+individuo, sin romper nada:
+
+| Código (`NeedType` / `ResourceType`) | Tipo de incidencia |
+|---|---|
+| `Food`, `Water` | Comida / agua |
+| `Blanket`, `Clothing`, `Hygiene`/`HygieneKit`, `Shower` | Abrigo / ropa / higiene |
+| `Bed`, `Shelter`/`ShelterPlace`, `CoveredSpace` | Dormir / refugio |
+| `Transport` | Transporte |
+| `Accompaniment`, `VolunteerPair`, `Presence` | Soledad / compañía, acompañamiento |
+| `Healthcare` | Atención sanitaria (pasa a capa 3 cuando hay urgencia; ver abajo) |
+| `Electricity` | Electricidad / carga |
+
+Pendiente en esta capa: malestar emocional como tipo propio,
+vivienda/hábitat como tipo con derivación, y las variables por tipo
+(hoy el reporte lleva necesidad, cantidad y nota).
+
+## Capa 2 — Familia / hogar
+
+El objeto ya no es una persona suelta, sino un hogar: su integridad y
+su dignidad. Cualquier persona es monitor y proveedor a la vez, y la
+familia puede autorreportarse: lo lógico es que reporte un solo
+miembro. Si varios miembros reportan el mismo evento con necesidades
+distintas —uno comida, otro transporte, otro acompañamiento—, cada
+agente reporta lo que su usuario dice y **el servidor** busca
+relaciones entre los reportes, unifica todas las necesidades en un
+solo reporte y no genera duplicados ni pierde ninguna necesidad, sin
+fusionar por error hogares distintos. (Decisión 1, Arlex,
+2026-12-31.)
+
+### Tipos y variables
+
+| Tipo | Variables que recoge el agente | Recursos / derivación |
+|---|---|---|
+| Hogar sin comida | Personas en el hogar, menores, días de margen, restricciones | Comida, agua, transporte; derivación a banco de alimentos y servicios sociales |
+| Emergencia en el hogar | Qué pasó (corte de suministro, avería grave, desahucio inminente), plazo, menores/dependientes | Presencia, acompañamiento, recursos materiales; derivación oficial según territorio. Eleos no paga facturas ni alquileres |
+| Dificultades de convivencia | Qué pide la familia, si hay riesgo para menores o dependientes (si lo hay: derivación oficial), si aceptan mediación | Acompañamiento; mediación solo si un monitor decide libremente ejercerla —Eleos no la norma ni la exige—; derivación a servicios sociales |
+| Conflicto con tercero | Naturaleza (vecinal, arrendador, administrativo), plazo, si hay procedimiento abierto | Acompañamiento a gestión; mediación libre del monitor si la ejerce; derivación a asesoría legal gratuita. Eleos no ejerce de abogado |
+| Cuidado de dependiente desbordado | Quién cuida, horas, respiro necesario | Pareja de voluntarios, acompañamiento, relevo temporal; derivación a dependencia oficial |
+
+Regla de la capa: la familia decide qué se comparte; ningún dato del
+hogar se publica; el punto exacto solo tras aceptación, como siempre.
+
+## Capa 3 — Emergencia y atención sanitaria
+
+Eventos urgentes donde el tiempo y la derivación oficial mandan.
+Incluye los **servicios sociales de cada localidad** como actores de
+esta capa, miembros de la red por su competencia geográfica.
+(Arlex, 2026-12-31.)
+
+### Tipos y variables
+
+| Tipo | Variables que recoge el agente | Recursos / derivación |
+|---|---|---|
+| Persona herida o inconsciente | ¿Respira? ¿Sangra? ¿Está consciente? —solo para transmitir al 112/local— | **Derivación inmediata al número de emergencias del territorio.** Eleos solo acompaña hasta que llega el servicio |
+| Crisis sanitaria no vital | Síntomas descritos por la persona (sin diagnóstico), medicación interrumpida, movilidad | Atención sanitaria voluntaria cualificada si existe; derivación a centro de salud; transporte |
+| Crisis de salud mental con riesgo | Riesgo inmediato sí/no, si está sola | Derivación inmediata a emergencias y línea de crisis del territorio; presencia sin intervenir clínicamente |
+| Persona en riesgo por frío/calor extremo | Tiempo expuesta, estado visible, abrigo/agua disponibles | Manta, agua, espacio cubierto, transporte a refugio; derivación si hay síntomas |
+| Necesidad social urgente local | Situación, plazo, personas afectadas, si ya está atendida por algún servicio | Servicios sociales de la localidad dentro de la red; presencia y recursos de capa 1 mientras tanto |
+| Menor o dependiente en riesgo | Edad aproximada, si hay adulto responsable | Derivación inmediata a servicios de protección del territorio; presencia hasta su llegada |
+
+Regla de la capa: el agente nunca diagnostica ni decide gravedad
+clínica; ante la duda, deriva. La urgencia «inmediata» salta las
+oleadas normales y pone la derivación oficial en primer lugar.
+
+## Capa 4 — Catástrofe
+
+Eventos que golpean un territorio: ciclón, huracán, terremoto,
+tsunami, inundación, incendio forestal, ola de calor extrema, y
+también **guerras, conflictos militares y conflictos de violencia**
+(Arlex, 2026-12-31). Dejan
+consecuencias materiales y en las personas. Aquí Eleos no coordina
+solo voluntarios: conecta con los grandes servicios de emergencia de
+cada región, país y localidad.
+
+### Tipos y variables
+
+| Tipo | Variables que recoge el agente | Recursos / derivación |
+|---|---|---|
+| Alerta / prevención | Fenómeno, territorio, ventana, fuente oficial | Difusión a la red del territorio, preparación de recursos; información solo de fuentes oficiales |
+| Conflicto armado / violencia colectiva | Zona, personas afectadas estimadas, necesidades dominantes, vías seguras conocidas; nunca posiciones de actores armados | Coordinación con servicios oficiales y humanitarios dentro de la red; voluntarios solo donde sea seguro y permitido |
+| Impacto en curso | Zona, personas afectadas estimadas, necesidades dominantes, vías cortadas conocidas | Coordinación con servicios oficiales; voluntarios solo donde la autoridad lo permite |
+| Post-impacto: necesidades básicas | Agua, comida, refugio, electricidad, comunicaciones por zona | Recursos de capas 1 y 2 a escala, ordenados por zona |
+| Post-impacto: personas desaparecidas / reunificación | Solo derivación: Eleos no publica listas de personas | Derivación a Cruz Roja / servicio oficial de reunificación del territorio |
+| Reconstrucción / hábitat | Viviendas afectadas, plazo, materiales | Voluntarios y entidades; sin dinero ni donaciones gestionadas por Eleos |
+
+### Conexiones futuras de esta capa
+
+- **Predicción y prevención**: servicios sismológicos y
+  climatológicos, pronóstico y mapas de riesgo, para anticipar y no
+  solo responder. La información de siniestralidad y riesgo se suma
+  a los reportes de campo de los monitores.
+- **Servicios oficiales por territorio**: directorio de datos por
+  país/región/localidad (número de emergencias, protección civil,
+  salud, servicios sociales), mantenido como datos verificados, no
+  como código.
+
+En el Slice 5 esta capa entra primero como modelo y registro; las
+conexiones de predicción llegan con el territorio piloto: **Valencia
+primero, con iglesias como primeros actores** por la naturaleza de
+su misión. (Decisión 4, Arlex, 2026-12-31.)
+
+## Urgencia y derivación oficial
+
+| Urgencia | Significado | Comportamiento |
+|---|---|---|
+| Inmediata | Riesgo vital o sanitario ahora | Derivación oficial primero; Eleos acompaña |
+| Hoy | Necesidad de hoy | Oleadas normales, ventana corta |
+| Esta semana | Necesidad próxima | Oleadas con ventana amplia |
+| Seguimiento | Acompañamiento continuado | Sin oleada; agenda de visitas/llamadas |
+
+## Orden de incorporación (aprobado por Arlex, 2026-12-31)
+
+- **Slice 0**: este documento.
+- **Slice 1**: modelo en el servidor —capa, tipo de evento y
+  variables tipadas— sin romper lo actual.
+- **Slice 2**: reporte guiado por el agente que clasifica y pregunta
+  por tipo; la consola muestra tipo y flujo.
+- **Slice 3**: capa familia completa, de punta a punta.
+- **Slice 4**: emergencia y sanitaria con derivación oficial por
+  territorio.
+- **Slice 5**: catástrofe, primero modelo y registro; predicción
+  después.
+
+## Decisiones de Arlex (2026-12-31, cerradas)
+
+1. **Autorreporte familiar: sí.** Cualquier persona es monitor y
+   proveedor; en una incidencia familiar reporta un solo miembro, y
+   si varios reportan el mismo evento el servidor unifica las
+   necesidades en un solo reporte, sin duplicar ni perder ninguna.
+2. **Monitores libres.** Eleos no norma su comportamiento; solo
+   capturan la necesidad. Mediación, concertación o negociación,
+   decisión libre del monitor.
+3. **Sectorización para integrar actores.** La posición identifica
+   actores con competencia geográfica, que serán miembros de la red
+   recibiendo la incidencia dentro de Eleos, no números de teléfono.
+   Las capas determinan a quién se reporta, no la cercanía.
+4. **Piloto en Valencia, con iglesias** como primeros actores.
+5. **Multilingüe desde el diseño**, en el idioma donde nace la
+   incidencia; sin lenguas regionales donde el común basta.
+6. **Señal emocional sin diagnóstico**: el monitor informa si hay
+   evidencia o señal de problema emocional; nunca diagnostica ni
+   evalúa.
+
+Ajustes del mismo día: la capa 3 incluye los servicios sociales de
+cada localidad; la capa 4 incluye guerras, conflictos militares y
+conflictos de violencia.
+
+## Slice 1 implementado (2026-12-31)
+
+Modelo en el servidor, sin romper lo existente:
+
+- `CareCase` lleva capa, tipo de evento e idioma de la incidencia;
+  el catálogo completo de las cuatro capas vive como datos en
+  `IncidentCatalog` (tipo → capa, capas de actores que lo atienden,
+  variables tipadas, necesidades sugeridas).
+- Un reporte sin clasificación sigue funcionando igual: capa
+  individuo, tipo inferido de sus necesidades, idioma `es`.
+- Soledad/compañía y señal de malestar emocional son tipos propios;
+  la señal exige evidencia observada y bandera de riesgo, nunca
+  diagnóstico —una variable `diagnosis` se rechaza por no pertenecer
+  al catálogo—. Con riesgo, la capa emergencia se suma a las capas
+  que atienden.
+- Variables tipadas validadas contra el catálogo: clave desconocida,
+  duplicada, tipo erróneo, elección fuera de lista o requerida
+  ausente se rechazan, nunca se guardan en silencio.
+- `create_case` acepta `layer`, `eventType`, `language` y
+  `variables` opcionales; la consola muestra capa y tipo con las
+  etiquetas del servidor (spec v3.4, contrato C-19).
+- Migración `20261231193317_IncidentOntologySlice1`: columnas con
+  defecto y backfill del tipo desde una necesidad registrada; tabla
+  `case_incident_variables`.
+- La coordinación por capas de actores llega en los slices 3–5; en
+  este slice las capas que atienden se declaran y se exponen, y la
+  movilización sigue siendo por necesidades.

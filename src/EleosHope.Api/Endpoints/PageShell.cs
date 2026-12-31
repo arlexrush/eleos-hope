@@ -321,7 +321,7 @@ public static class PageShell
         "<div class=\"who\"><h1>Eleos Hope <span class=\"badge\">Red Valencia</span></h1>" +
         "<p>Misericordia que se mueve · Privacidad y dignidad primero</p></div>" +
         "<nav aria-label=\"Navegación\"><a class=\"btn ghost\" " +
-        "href=\"/unirse#agentes\">Mi consola</a></nav>" +
+        "href=\"/consola\">Mi consola</a></nav>" +
         HeaderActions(session) +
         "</div></header>" +
         "<main id=\"contenido\">" + bodyHtml + "</main>" +

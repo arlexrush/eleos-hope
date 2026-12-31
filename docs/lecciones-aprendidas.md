@@ -790,3 +790,54 @@ de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.
   que nadie hubiera aceptado, porque `remaining` descuenta lo
   pendiente. `covered` exige aceptado o en el sitio; pendiente que
   cubre es `waiting_wave`.
+- Consola por especificaciones (2026-12-31): ni la spec cerrada
+  v1.36–v2.1 logró que cada agente construyera la misma consola:
+  Claude trabajó por chat sin consola y la de Muse se repintaba
+  entera e interrumpía la lectura. Decisión de Arlex: «este tipo
+  de consola por especificaciones no funciona». La consola pasa a
+  servirla Eleos (`/consola`, spec v3.0), una sola e idéntica,
+  junto a `/unirse`; el agente la presenta embebida o como enlace
+  y queda para el chat. La identidad web es la sesión confirmada
+  al unirse/autorizar, enriquecida con actor y mandato activo
+  (`ActorClaimsTransformation`): sin login manual ni contraseña, y
+  suspendido = sin scopes. La actualización silenciosa se
+  garantiza en el código servido (nodos con clave, solo cambia el
+  dato que cambió), no en una norma que cada agente interpreta.
+  Límite honesto: la cookie SameSite=Lax puede no viajar a un
+  marco de otro sitio; la consola lo dice y ofrece abrirla arriba
+  del todo, donde la sesión vive 30 días.
+
+- 2026-12-31: la consola servida crece a app con páginas (Arlex
+  03:04/03:06/03:08): navegación inferior Consola | Recursos |
+  Reportes | Página; Recursos es catálogo paginado tipo ecommerce
+  con ficha e imagen del recurso en SeaweedFS, llenada con el agente
+  por chat, ordenado por distancia y sin dirección precisa;
+  Reportes lista los emitidos por distancia sin punto exacto ni
+  personas. Al aceptar, el proveedor declara dirección precisa y
+  vehículo y la ruta del mapa se dibuja según vehículo, sin calles
+  ni ETA inventados. Dos puertas, una consola, misma identidad:
+  landing → consola previa autenticación, o agente → consola
+  autenticando el agente. Spec v3.1.
+
+- Mapa esquemático insuficiente (2026-12-31): la consola servida
+  dibujaba pines y una línea «Ruta orientativa» sin calles; Arlex
+  preguntó si los mapas no eran reales y ordenó implementarlo
+  porque el flujo lo requiere. Ahora teselas de OpenStreetMap
+  proxied+cached por la Api y ruta real OSRM según vehículo
+  —bicicleta/patinete por ciclovías, moto/coche/furgoneta por
+  calzada, a pie peatonal—, configurable por .env (Map__*) con
+  servicios públicos gratuitos en desarrollo y propios en
+  producción. Degradación honesta a línea orientativa si el
+  servicio no responde; punto exacto solo tras aceptar y ruta
+  solo tras confirmar salida, solo monitor/proveedor. Spec v3.2,
+  docs/mapa-real-osm.md.
+
+- Sesión embebida (2026-12-31 03:34): la cookie Lax no viaja al
+  marco cross-site del agente; solución aprobada por Arlex: pase
+  temporal de un solo uso ligado al mandato del dueño
+  (`get_console_embed_link`, 5 min, hash en BD, canje atómico único
+  con auditoría en la fila), canjeado dentro del marco por cookie
+  particionada SameSite=None+Partitioned ligada al mandato
+  —revocarlo mata la sesión embebida— y enlace arriba del todo si
+  la plataforma no permite embeber. URL solo con el pase, sin
+  identidad. Spec v3.3.

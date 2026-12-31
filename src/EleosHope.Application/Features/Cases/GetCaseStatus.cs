@@ -3,6 +3,7 @@ using EleosHope.Application.Common;
 using EleosHope.Application.Features.Coordination;
 using Microsoft.Extensions.Options;
 using EleosHope.Domain.Cases.Aggregates;
+using EleosHope.Domain.Cases.Entities;
 using EleosHope.Domain.Cases.Enums;
 using EleosHope.Domain.Coordination.Enums;
 using EleosHope.Domain.SharedKernel.Results;
@@ -32,7 +33,10 @@ public sealed record CaseStatusResponse(
     // viable provider at X estimated minutes, or nobody viable yet.
     CoverageState Coverage,
     IReadOnlyList<NeedCoverageState> NeedCoverage,
-    DeliveryPoint? DeliveryPoint = null);
+    DeliveryPoint? DeliveryPoint = null,
+    // Typed ontology variables as captured (Slice 1); classification
+    // itself travels in PublicView.
+    IReadOnlyList<IncidentVariableInput>? Variables = null);
 
 public sealed class GetCaseStatusHandler(
     ICareCaseRepository cases,
@@ -102,6 +106,10 @@ public sealed class GetCaseStatusHandler(
             remaining, careCase.Observations.Count, careCase.Outcome, logistics,
             CoverageAssessment.Overall(needCoverage.Select(n => n.Coverage).ToList()),
             needCoverage,
-            iReported || iAccepted ? DeliveryPoint.For(careCase) : null));
+            iReported || iAccepted ? DeliveryPoint.For(careCase) : null,
+            careCase.Variables
+                .Select(v => new IncidentVariableInput(
+                    v.Key, v.TextValue, v.NumberValue, v.BoolValue))
+                .ToList()));
     }
 }

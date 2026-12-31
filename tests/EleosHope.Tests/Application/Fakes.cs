@@ -231,3 +231,19 @@ internal sealed class FakeAccountEmailLookup : IAccountEmailLookup
         string subjectId, CancellationToken cancellationToken = default) =>
         Task.FromResult(Store.GetValueOrDefault(subjectId));
 }
+
+internal sealed class FakeConsoleEmbedPassRepository : IConsoleEmbedPassRepository
+{
+    public List<ConsoleEmbedPass> Store { get; } = [];
+    public Task AddAsync(ConsoleEmbedPass pass, CancellationToken cancellationToken = default)
+    {
+        Store.Add(pass);
+        return Task.CompletedTask;
+    }
+    public Task<ConsoleEmbedPass?> TryRedeemByHashAsync(
+        string tokenHash, DateTimeOffset now, CancellationToken cancellationToken = default)
+    {
+        var pass = Store.FirstOrDefault(p => p.TokenHash == tokenHash);
+        return Task.FromResult(pass is not null && pass.TryRedeem(now) ? pass : null);
+    }
+}

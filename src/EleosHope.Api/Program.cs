@@ -37,6 +37,17 @@ builder.Services.Configure<CoverageOptions>(builder.Configuration.GetSection("Co
 // /unirse/videos/ so the bucket and S3 port stay internal (.env Media__*).
 builder.Services.Configure<MediaSettings>(builder.Configuration.GetSection("Media"));
 builder.Services.AddHttpClient("media");
+// Real console map (Arlex, 2026-12-31): OSM tiles + OSRM routes by
+// vehicle, configurable (.env Map__*), cached in memory so public
+// OpenStreetMap infrastructure sees light traffic. The identifying
+// User-Agent is required by the OSM tile/routing usage policies.
+builder.Services.Configure<MapSettings>(builder.Configuration.GetSection("Map"));
+builder.Services.AddMemoryCache();
+builder.Services.AddHttpClient("map", client =>
+{
+    client.DefaultRequestHeaders.UserAgent.ParseAdd(
+        "EleosHope/1.0 (+https://eleoshope.org; consola de ayuda vecinal)");
+});
 
 var connectionString = builder.Configuration.GetConnectionString("EleosHope")
     ?? throw new InvalidOperationException(
@@ -82,6 +93,11 @@ builder.Services.AddInfrastructure(connectionString);
 builder.Services.AddEleosMcpTools();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentActor, ClaimsCurrentActor>();
+// Eleos-served console (2026-12-31): the web session confirmed at
+// join/authorise carries actor + active-mandate scopes, like the
+// agent token; no manual volunteer login is introduced.
+builder.Services.AddScoped<Microsoft.AspNetCore.Authentication.IClaimsTransformation,
+    ActorClaimsTransformation>();
 // Persist DataProtection keys outside the container (volume via
 // DATA_PROTECTION_KEYS_PATH in .env): without this, every api recreate
 // invalidates antiforgery and auth cookies issued before it, which
@@ -307,6 +323,11 @@ app.UseRateLimiter();
 // re-registers instead of looping on reauthorization.
 app.UseMiddleware<UnknownClientRecovery>();
 app.UseAuthentication();
+// Embed session (Arlex, 2026-12-31): inside the agent's cross-site
+// frame the Lax session cookie does not travel, so /consola also
+// accepts the partitioned embed cookie redeemed from a one-time
+// pass tied to the owner's mandate. Console paths only.
+app.UseConsoleEmbedSession();
 app.UseAuthorization();
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "EleosHope.Api" }));
@@ -343,6 +364,7 @@ app.MapGet("/", async (HttpContext context, IAntiforgery antiforgery,
         "text/html; charset=utf-8");
 });
 app.MapAccountEndpoints();
+app.MapConsoleEndpoints();
 app.MapOnboardingEndpoints();
 app.MapAuthorizationEndpoints();
 app.MapClientRegistrationEndpoints();

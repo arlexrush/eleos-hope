@@ -144,6 +144,17 @@ services:
       Media__S3Endpoint: ${MEDIA_S3_ENDPOINT_CONTAINER:-http://seaweedfs:8333}
       Media__Bucket: ${MEDIA_BUCKET:-eleos-media}
       Media__FlowVideosPrefix: ${MEDIA_FLOW_VIDEOS_PREFIX:-flow-videos}
+      Media__OfferImagesPrefix: ${MEDIA_OFFER_IMAGES_PREFIX:-offer-images}
+      Media__AccessKey: ${SEAWEEDFS_ACCESS_KEY:-eleos-admin}
+      Media__SecretKey: ${SEAWEEDFS_SECRET_KEY:-change-me}
+      # Real console map (2026-12-31): OSM tiles + OSRM routes by
+      # vehicle, proxied and cached by the Api. Defaults are the
+      # free public OpenStreetMap services; point these at own
+      # tile/routing servers in production (docs/mapa-real-osm.md).
+      Map__TileUrlTemplate: ${MAP_TILE_URL_TEMPLATE:-https://tile.openstreetmap.org/{z}/{x}/{y}.png}
+      Map__RoutingFootBaseUrl: ${MAP_ROUTING_FOOT_BASE_URL:-https://routing.openstreetmap.de/routed-foot}
+      Map__RoutingBikeBaseUrl: ${MAP_ROUTING_BIKE_BASE_URL:-https://routing.openstreetmap.de/routed-bike}
+      Map__RoutingCarBaseUrl: ${MAP_ROUTING_CAR_BASE_URL:-https://routing.openstreetmap.de/routed-car}
     # No published port: only the Gateway reaches the Api.
     volumes:
       - api-data-protection-keys:/home/app/.aspnet/DataProtection-Keys

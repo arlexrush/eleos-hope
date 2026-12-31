@@ -88,3 +88,20 @@ public interface IConfirmationAuditLog
     Task<IReadOnlyList<ConfirmationAuditEntry>> ListByCaseIdAsync(
         Guid caseId, CancellationToken cancellationToken = default);
 }
+
+/// <summary>
+/// One-time console embed passes (Arlex, 2026-12-31). The row is the
+/// audit trail: issued for one actor under one mandate, short expiry,
+/// redeemed at most once. Redemption is an atomic conditional update
+/// so two frames racing with the same pass cannot both win.
+/// </summary>
+public interface IConsoleEmbedPassRepository
+{
+    Task AddAsync(ConsoleEmbedPass pass, CancellationToken cancellationToken = default);
+    /// <summary>Atomically redeems the pass with this hash if it is
+    /// unused and unexpired at <paramref name="now"/>. Returns the
+    /// redeemed pass for the single winner; null for everyone else
+    /// (unknown, expired or already used — indistinguishable).</summary>
+    Task<ConsoleEmbedPass?> TryRedeemByHashAsync(
+        string tokenHash, DateTimeOffset now, CancellationToken cancellationToken = default);
+}

@@ -16,4 +16,11 @@ public sealed class MediaSettings
     public string Bucket { get; set; } = "eleos-media";
     /// <summary>Key prefix inside the bucket.</summary>
     public string FlowVideosPrefix { get; set; } = "flow-videos";
+    /// <summary>Key prefix for resource catalogue images (fichas).</summary>
+    public string OfferImagesPrefix { get; set; } = "offer-images";
+    /// <summary>SeaweedFS S3 credentials, only for uploading offer
+    /// images from the console; empty = upload honestly unavailable.
+    /// Values come from .env, never from chat or code.</summary>
+    public string AccessKey { get; set; } = "";
+    public string SecretKey { get; set; } = "";
 }

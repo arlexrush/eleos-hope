@@ -10,7 +10,18 @@ using EleosHope.Domain.SharedKernel.Results;
 
 namespace EleosHope.Application.Features.Coordination;
 
-public sealed record AcceptCommitmentCommand(Guid CommitmentId);
+public sealed record AcceptCommitmentCommand(
+    Guid CommitmentId,
+    // On accepting, the provider declares the precise pickup
+    // address/coords of the resources and the vehicle that will
+    // carry them (Arlex, 2026-12-31). The console requires both;
+    // the agent asks by chat before accept_commitment. Telegram's
+    // one-tap accept may omit them: nothing is invented then, the
+    // map falls back to the offer node and says vehicle unknown.
+    string? PickupAddress = null,
+    double? PickupLatitude = null,
+    double? PickupLongitude = null,
+    TransportMode? Vehicle = null);
 
 public sealed record DeclineInvitationCommand(Guid CommitmentId);
 
@@ -81,7 +92,8 @@ public sealed class AcceptCommitmentHandler(
 
         var commitment = loaded.Value;
         var now = clock.UtcNow;
-        var accepted = commitment.Accept(now);
+        var accepted = commitment.Accept(now, command.PickupAddress,
+            command.PickupLatitude, command.PickupLongitude, command.Vehicle);
         if (commitment.Status == CommitmentStatus.Expired)
             await CommitmentCapacity.ReleaseReservedAsync(commitment, providers, cancellationToken);
         // Outbox: publish before saving so the event row shares the transaction.

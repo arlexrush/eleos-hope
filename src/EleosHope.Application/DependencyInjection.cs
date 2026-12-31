@@ -23,6 +23,8 @@ public static class DependencyInjection
         services.AddScoped<PublishCapacityHandler>();
         services.AddScoped<PublishTransportHandler>();
         services.AddScoped<FindResourcesHandler>();
+        services.AddScoped<ResourceCatalogHandler>();
+        services.AddScoped<ReportsCatalogHandler>();
         services.AddScoped<ReserveResourceHandler>();
         services.AddScoped<AcceptCommitmentHandler>();
         services.AddScoped<DeclineInvitationHandler>();
@@ -31,6 +33,7 @@ public static class DependencyInjection
         services.AddScoped<ExpireCommitmentsHandler>();
         services.AddScoped<CoordinateCaseHandler>();
         services.AddScoped<GetMyIdentityHandler>();
+        services.AddScoped<IssueConsoleEmbedPassHandler>();
         services.AddScoped<ListMyNotificationsHandler>();
         services.AddScoped<EnsureProposalNoticesHandler>();
         services.AddScoped<MarkNotificationsReadHandler>();

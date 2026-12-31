@@ -49,6 +49,7 @@ public static class DependencyInjection
         services.AddScoped<IAccountEmailLookup, EfAccountEmailLookup>();
         services.AddScoped<INotificationInbox, EfNotificationInbox>();
         services.AddScoped<IConfirmationAuditLog, EfConfirmationAuditLog>();
+        services.AddScoped<IConsoleEmbedPassRepository, ConsoleEmbedPassRepository>();
         services.AddSingleton<OAuthMailSession>();
         services.AddScoped<INotificationEmailSender, SmtpNotificationEmailSender>();
         // Telegram channel: typed HttpClient for the Bot API; hosts bind
