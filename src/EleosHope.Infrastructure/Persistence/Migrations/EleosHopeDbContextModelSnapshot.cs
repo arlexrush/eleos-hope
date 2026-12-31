@@ -243,6 +243,16 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("OfferId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("PickupAddress")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<double?>("PickupLatitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("PickupLongitude")
+                        .HasColumnType("double precision");
+
                     b.Property<Guid>("ProviderId")
                         .HasColumnType("uuid");
 
@@ -251,6 +261,10 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Status")
                         .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Vehicle")
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
 
@@ -528,8 +542,16 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Description")
+                        .HasMaxLength(600)
+                        .HasColumnType("character varying(600)");
+
                     b.Property<DateTimeOffset>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ImageKey")
+                        .HasMaxLength(121)
+                        .HasColumnType("character varying(121)");
 
                     b.Property<DateTimeOffset>("LastConfirmedAt")
                         .HasColumnType("timestamp with time zone");
@@ -544,6 +566,10 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
 
                     b.HasKey("Id");
 

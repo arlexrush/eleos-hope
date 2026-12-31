@@ -50,9 +50,11 @@ public sealed class Provider : AggregateRoot<Guid>
 
     public CapacityOffer PublishCapacity(
         Guid? nodeId, ResourceType resource, Capacity capacity,
-        Schedule schedule, DateTimeOffset now, DateTimeOffset expiresAt)
+        Schedule schedule, DateTimeOffset now, DateTimeOffset expiresAt,
+        string? title = null, string? description = null, string? imageKey = null)
     {
-        var offer = new CapacityOffer(Guid.NewGuid(), nodeId, resource, capacity, schedule, now, expiresAt);
+        var offer = new CapacityOffer(Guid.NewGuid(), nodeId, resource, capacity, schedule, now, expiresAt,
+            title, description, imageKey);
         _capacityOffers.Add(offer);
         Raise(new CapacityPublished(Id, offer.Id, resource, capacity.Available));
         return offer;

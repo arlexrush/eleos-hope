@@ -28,7 +28,14 @@ public sealed record PublishCapacityCommand(
     string? Address = null,
     double? Latitude = null,
     double? Longitude = null,
-    double RadiusKm = 10);
+    double RadiusKm = 10,
+    // Catalogue card (ficha) the agent fills with the provider by
+    // chat (Arlex, 2026-12-31): human title/description and the
+    // resource image key in SeaweedFS. Image of the resource only:
+    // never people, faces, plates or exact location in the card.
+    string? Title = null,
+    string? Description = null,
+    string? ImageKey = null);
 
 public sealed record PublishCapacityResponse(Guid ProviderId, Guid OfferId, int Available, DateTimeOffset ExpiresAt);
 
@@ -93,9 +100,18 @@ public sealed class PublishCapacityHandler(
             nodeId = provider.AddNode(address ?? provider.DisplayName, area.Value, address).Id;
         }
 
+        var title = Clean(command.Title, 120);
+        var description = Clean(command.Description, 600);
+        var imageKey = string.IsNullOrWhiteSpace(command.ImageKey)
+            ? null : command.ImageKey.Trim();
+        if (imageKey is not null && !System.Text.RegularExpressions.Regex.IsMatch(
+                imageKey, "^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$"))
+            return Result.Failure<PublishCapacityResponse>(
+                ApplicationErrors.Validation("Image key is not a valid media key."));
         var offer = provider.PublishCapacity(
             nodeId, command.Resource, capacity.Value,
-            new Schedule(window.Value), now, command.ExpiresAt);
+            new Schedule(window.Value), now, command.ExpiresAt,
+            title, description, imageKey);
 
         // Outbox: publish before saving so the event row shares the transaction.
         await events.PublishAsync(new CapacityPublished(
@@ -105,4 +121,8 @@ public sealed class PublishCapacityHandler(
 
         return Result.Success(new PublishCapacityResponse(provider.Id, offer.Id, offer.Capacity.Available, offer.ExpiresAt));
     }
+
+    private static string? Clean(string? value, int max) =>
+        string.IsNullOrWhiteSpace(value) ? null
+        : value.Trim()[..Math.Min(value.Trim().Length, max)];
 }

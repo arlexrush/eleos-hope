@@ -37,6 +37,10 @@ public sealed class CommitmentConfiguration : IEntityTypeConfiguration<Commitmen
         builder.Property(c => c.NearbyAlertSentAt);
         builder.Property(c => c.DepartureConfirmedAt);
         builder.Property(c => c.ArrivalConfirmedAt);
+        builder.Property(c => c.PickupAddress).HasMaxLength(300);
+        builder.Property(c => c.PickupLatitude);
+        builder.Property(c => c.PickupLongitude);
+        builder.Property(c => c.Vehicle).HasConversion<string>().HasMaxLength(32);
         builder.Ignore(c => c.IsActive);
         builder.Ignore(c => c.IsCovering);
 

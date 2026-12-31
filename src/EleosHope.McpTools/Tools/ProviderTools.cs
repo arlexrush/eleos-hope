@@ -26,7 +26,11 @@ public sealed class ProviderTools(
         "on the map to be manageable and trackable: always ask your person for the " +
         "address and coordinates where the resource or service can be disposed of. " +
         "Stale capacity is deprioritised, " +
-        "so republish or confirm regularly.")]
+        "so republish or confirm regularly. Fill the catalogue card (ficha) " +
+        "with your person by chat: title, description and a photo of the " +
+        "resource only (never people, faces or plates); the card appears " +
+        "paginated in the console Recursos page, ordered by distance, " +
+        "without the precise address.")]
     public async Task<string> PublishCapacity(
         [Description("Resource: Food, Water, Blanket, Clothing, HygieneKit, Shower, Bed, ShelterPlace, Transport, VolunteerPair, Accompaniment, Healthcare, CoveredSpace, Electricity or Presence.")]
         string resource,
@@ -40,13 +44,16 @@ public sealed class ProviderTools(
         [Description("Longitude of the offer's place.")] double? longitude = null,
         [Description("Service radius in km around the offer (default 10).")] double radiusKm = 10,
         [Description("Optional, ignored for volunteers (own profile is derived from the session); only Eleos_Coordinador/Administrator may name a provider.")] Guid? providerId = null,
+        [Description("Catalogue card title you filled with your person by chat, e.g. '5 raciones de comida caliente'.")] string? title = null,
+        [Description("Catalogue card description: what it is, conditions, schedule. Never people or exact location.")] string? description = null,
+        [Description("Image key of the resource photo already stored in Eleos media, if any. Photo of the resource only: no people, faces or plates.")] string? imageKey = null,
         CancellationToken cancellationToken = default)
     {
         var command = new PublishCapacityCommand(
             providerId, nodeId,
             ToolSupport.ParseEnum<ResourceType>(resource, "resource"),
             totalCapacity, availableFrom, availableUntil, expiresAt,
-            address, latitude, longitude, radiusKm);
+            address, latitude, longitude, radiusKm, title, description, imageKey);
         return ToolSupport.Ok(await publishCapacity.HandleAsync(command, cancellationToken));
     }
 

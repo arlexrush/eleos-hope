@@ -67,6 +67,9 @@ public sealed class CapacityOfferConfiguration : IEntityTypeConfiguration<Capaci
         builder.HasIndex(o => o.Resource);
         builder.Property(o => o.LastConfirmedAt).IsRequired();
         builder.Property(o => o.ExpiresAt).IsRequired();
+        builder.Property(o => o.Title).HasMaxLength(120);
+        builder.Property(o => o.Description).HasMaxLength(600);
+        builder.Property(o => o.ImageKey).HasMaxLength(121);
         builder.HasIndex(o => o.ExpiresAt);
 
         builder.OwnsOne(o => o.Capacity, capacity =>

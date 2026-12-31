@@ -38,7 +38,11 @@ public sealed record ConsoleResourceState(
     // proposals are this person's to accept/decline (never another
     // provider's on their own case) and when a proposal expires.
     bool IsMine = false,
-    DateTimeOffset? ExpiresAt = null);
+    DateTimeOffset? ExpiresAt = null,
+    // Vehicle declared on acceptance (2026-12-31): the map draws
+    // the orientative route by vehicle; null until accepted or
+    // when the provider accepted without declaring one.
+    TransportMode? Vehicle = null);
 
 /// <summary>
 /// One incident card for the console. Section is "activa" while help
@@ -152,12 +156,18 @@ public sealed class ListMyIncidentsHandler(
                             or CommitmentStatus.DepartureConfirmed),
                     Resource: offer?.Resource,
                     OriginName: node?.Name,
-                    OriginAddress: node?.Address,
-                    OriginLatitude: node?.Area.Center.Latitude,
-                    OriginLongitude: node?.Area.Center.Longitude,
+                    // Precise pickup declared on acceptance wins over
+                    // the offer node; both only once covering.
+                    OriginAddress: c.IsCovering
+                        ? c.PickupAddress ?? node?.Address : null,
+                    OriginLatitude: c.IsCovering
+                        ? c.PickupLatitude ?? node?.Area.Center.Latitude : null,
+                    OriginLongitude: c.IsCovering
+                        ? c.PickupLongitude ?? node?.Area.Center.Longitude : null,
                     IsMine: myProviderIds.Contains(c.ProviderId),
                     ExpiresAt: c.Status == CommitmentStatus.Proposed
-                        ? c.ExpiresAt : null);
+                        ? c.ExpiresAt : null,
+                    Vehicle: c.IsCovering ? c.Vehicle : null);
             }).ToList();
 
             // Differentiated sections: "por_confirmar" groups every

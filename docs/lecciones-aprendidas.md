@@ -806,3 +806,15 @@ de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.
   Límite honesto: la cookie SameSite=Lax puede no viajar a un
   marco de otro sitio; la consola lo dice y ofrece abrirla arriba
   del todo, donde la sesión vive 30 días.
+
+- 2026-12-31: la consola servida crece a app con páginas (Arlex
+  03:04/03:06/03:08): navegación inferior Consola | Recursos |
+  Reportes | Página; Recursos es catálogo paginado tipo ecommerce
+  con ficha e imagen del recurso en SeaweedFS, llenada con el agente
+  por chat, ordenado por distancia y sin dirección precisa;
+  Reportes lista los emitidos por distancia sin punto exacto ni
+  personas. Al aceptar, el proveedor declara dirección precisa y
+  vehículo y la ruta del mapa se dibuja según vehículo, sin calles
+  ni ETA inventados. Dos puertas, una consola, misma identidad:
+  landing → consola previa autenticación, o agente → consola
+  autenticando el agente. Spec v3.1.

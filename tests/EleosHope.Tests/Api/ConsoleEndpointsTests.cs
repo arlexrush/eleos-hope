@@ -35,6 +35,16 @@ public sealed class ConsoleEndpointsTests
         Assert.Contains("id=\"flujos\"", page);
         Assert.Contains("href=\"/unirse\"", page);
         Assert.Contains("Conectar a mi gente", page);
+        // Footer pages (2026-12-31): Consola | Recursos | Reportes | Página.
+        Assert.Contains("data-view=\"recursos\"", page);
+        Assert.Contains("data-view=\"reportes\"", page);
+        Assert.Contains("Recursos disponibles", page);
+        Assert.Contains("Reportes emitidos", page);
+        Assert.Contains("/consola/recursos", page);
+        Assert.Contains("/consola/reportes", page);
+        Assert.Contains("Tu ficha de oferta", page);
+        Assert.Contains("Dirección precisa de los recursos", page);
+        Assert.Contains("Confirmar aceptación", page);
         // No credential fields, ever.
         Assert.DoesNotContain("type=\"password\"", page);
         Assert.DoesNotContain("type=\"email\"", page);
@@ -47,6 +57,7 @@ public sealed class ConsoleEndpointsTests
 
         Assert.Contains("Sin sesión", page);
         Assert.Contains("Autoriza a tu agente", page);
+        Assert.Contains("Dos puertas, una consola", page);
         Assert.Contains("href=\"/unirse\"", page);
         Assert.Contains("href=\"/consola\" target=\"_top\"", page);
         Assert.DoesNotContain("type=\"password\"", page);

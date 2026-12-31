@@ -1,5 +1,6 @@
 using EleosHope.Domain.Coordination.Entities;
 using EleosHope.Domain.Coordination.Enums;
+using EleosHope.Domain.Providers.Enums;
 using EleosHope.Domain.Coordination.Events;
 using EleosHope.Domain.SharedKernel.Base;
 using EleosHope.Domain.SharedKernel.Results;
@@ -41,6 +42,14 @@ public sealed class Commitment : AggregateRoot<Guid>
     public DateTimeOffset? DepartureConfirmedAt { get; private set; }
     /// <summary>When the reporting monitor confirmed, through their agent, that the resource arrived.</summary>
     public DateTimeOffset? ArrivalConfirmedAt { get; private set; }
+    /// <summary>Precise pickup address/coords and vehicle declared by
+    /// the provider on accepting (Arlex, 2026-12-31), so monitor and
+    /// provider see where the resource leaves from and how it travels.
+    /// Only ever set on acceptance; never public, never pre-acceptance.</summary>
+    public string? PickupAddress { get; private set; }
+    public double? PickupLatitude { get; private set; }
+    public double? PickupLongitude { get; private set; }
+    public TransportMode? Vehicle { get; private set; }
     /// <summary>Still travelling or awaiting a confirmation: proposed, accepted or departure confirmed.</summary>
     public bool IsActive => Status is CommitmentStatus.Proposed
         or CommitmentStatus.Accepted or CommitmentStatus.DepartureConfirmed;
@@ -74,8 +83,16 @@ public sealed class Commitment : AggregateRoot<Guid>
     }
 
     /// <summary>Invariant: an expired commitment can never be accepted.</summary>
-    public Result Accept(DateTimeOffset now)
+    public Result Accept(DateTimeOffset now, string? pickupAddress = null,
+        double? pickupLatitude = null, double? pickupLongitude = null,
+        TransportMode? vehicle = null)
     {
+        if ((pickupLatitude is null) != (pickupLongitude is null)
+            || pickupLatitude is < -90 or > 90 || pickupLongitude is < -180 or > 180)
+            return Result.Failure(new Error("commitment.pickup",
+                "Pickup coordinates must come as a valid latitude/longitude pair."));
+        if (vehicle is { } mode && !Enum.IsDefined(mode))
+            return Result.Failure(new Error("commitment.vehicle", "Unknown vehicle type."));
         if (Status != CommitmentStatus.Proposed)
             return Result.Failure(new Error("commitment.state", "Only a proposed commitment can be accepted."));
         if (now > ExpiresAt)
@@ -85,6 +102,10 @@ public sealed class Commitment : AggregateRoot<Guid>
             return Result.Failure(new Error("commitment.expired", "Commitment has expired."));
         }
         Status = CommitmentStatus.Accepted;
+        PickupAddress = string.IsNullOrWhiteSpace(pickupAddress) ? null : pickupAddress.Trim();
+        PickupLatitude = pickupLatitude;
+        PickupLongitude = pickupLongitude;
+        Vehicle = vehicle;
         Raise(new CommitmentAccepted(Id, CaseId, ProviderId));
         return Result.Success();
     }

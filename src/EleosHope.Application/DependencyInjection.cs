@@ -23,6 +23,8 @@ public static class DependencyInjection
         services.AddScoped<PublishCapacityHandler>();
         services.AddScoped<PublishTransportHandler>();
         services.AddScoped<FindResourcesHandler>();
+        services.AddScoped<ResourceCatalogHandler>();
+        services.AddScoped<ReportsCatalogHandler>();
         services.AddScoped<ReserveResourceHandler>();
         services.AddScoped<AcceptCommitmentHandler>();
         services.AddScoped<DeclineInvitationHandler>();

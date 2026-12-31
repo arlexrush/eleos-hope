@@ -58,7 +58,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "3.0";
+    public const string ConsoleSpecVersion = "3.1";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -151,12 +151,38 @@ public static class OnboardingEndpoints
             correo vigilado o Telegram y confirmar. Si su entorno
             no puede embeberla, lo dice y da el enlace; nunca
             reconstruye una copia ni simula la consola en el chat.
-            La consola servida es una app mínima de una sola
-            vista: encabezado fijo y, debajo, o la entrada, o el
-            estado sin ayuda, o el flujo en curso, con un único
-            enlace visible a la página de unión. Nada más.
+            La consola servida es una app mínima: encabezado fijo,
+            la vista de flujo y navegación inferior con cuatro
+            páginas —Consola, Recursos, Reportes y Página—.
+            La v3.1 (Arlex, 2026-12-31 03:04 y 03:06) añade
+            Recursos, catálogo paginado de recursos disponibles
+            tipo ecommerce con imágenes y ficha del proveedor, y
+            Reportes, reportes emitidos ordenados también por
+            distancia.
             **Si algo no está en la especificación, no se
             inventa, se pregunta.**
+
+            ## Dos puertas, una consola, misma identidad
+            La experiencia de producción también en develop
+            (Arlex, 2026-12-31 03:08): dos puertas, una consola,
+            misma identidad amarrada al dueño del agente.
+            - **Puerta landing**: la persona llega a la página
+              {{baseUrl}}/unirse, navega a «Mi consola»
+              ({{baseUrl}}/consola) y entra previa autenticación:
+              si ya tiene sesión de cuando confirmó unirse o
+              autorizó a su agente, entra directo; si no, la
+              consola lo dice con honestidad y la lleva a
+              autorizar a su agente, nunca a un login manual con
+              contraseña de voluntario.
+            - **Puerta agente**: desde su agente, directo a la
+              consola autenticando el agente —OAuth con mandato
+              del dueño—; el agente presenta {{baseUrl}}/consola
+              embebida o como enlace «Mi consola» y la persona
+              ve su consola con su identidad, sin registrarse
+              otra vez ni como otra cuenta.
+            Ambas puertas llegan a la misma consola servida por
+            Eleos y a la misma cuenta: ni consola por puerta ni
+            identidad por puerta.
 
             ## La vista completa, sin nada más
 
@@ -213,7 +239,9 @@ public static class OnboardingEndpoints
 
             No existen en esta consola: tarjetas de estado, avisos,
             ubicación, correo, Telegram, sala situacional, dignidad,
-            sesión, formularios, buscadores ni ajustes. Conectar el
+            sesión, buscadores ni ajustes. Las únicas páginas son
+            Consola, Recursos, Reportes y Página, en la navegación
+            inferior. Conectar el
             correo, vigilarlo y vincular Telegram se asegura por
             chat durante el alta, nunca con controles aquí. La única
             navegación es el enlace «Conectar a mi gente». Esas
@@ -338,6 +366,41 @@ public static class OnboardingEndpoints
               fase, no hay mapa falso ni pin aproximado inventado:
               se muestra la zona y la línea «Eleos aún no tiene
               coordenadas para dibujar la ruta.»
+
+            ## Recursos y Reportes (navegación inferior)
+            Navegación inferior fija, literal: «Consola»,
+            «Recursos», «Reportes» y «Página» (a {{baseUrl}}/unirse).
+            - **Recursos**: catálogo paginado de recursos
+              disponibles, como un ecommerce: ficha con imagen
+              del recurso, título, descripción, cantidad,
+              proveedor y distancia, ordenado por distancia al
+              monitor cuando hay punto conocido con su
+              consentimiento; sin punto, del más reciente al más
+              antiguo, y se dice. Paginación «Anterior» /
+              «Siguiente» con «Página X de Y». La ficha la llena
+              el proveedor con asistencia de su agente por chat:
+              el agente recoge título, descripción, cantidad,
+              dirección y foto del recurso —solo el recurso,
+              nunca personas, caras ni matrículas— y publica con
+              `publish_capacity`; la consola muestra la ficha y
+              permite subir la foto a SeaweedFS. La dirección
+              precisa nunca aparece en el catálogo.
+            - **Reportes**: reportes emitidos abiertos con
+              necesidades sin cubrir, paginados y ordenados
+              también por distancia: zona pública, necesidades,
+              distancia y hora de emisión. Nunca el punto exacto,
+              nunca quién reportó y nunca las personas afectadas;
+              el punto exacto solo llega tras aceptar.
+            - Al aceptar una solicitud, el proveedor da la
+              dirección precisa de los recursos y el tipo de
+              vehículo que los llevará —a pie, bicicleta, moto,
+              coche o furgoneta— en la consola o diciéndoselo a
+              su agente, que lo pasa en `accept_commitment`. Con
+              eso, el mapa de ubicación del recurso muestra la
+              ruta origen→destino según el vehículo («Ruta
+              orientativa · en moto»), como en Uber Eats, sin
+              inventar calles, giros, tráfico ni ETA: distancia
+              y tiempos solo si el servidor los da.
 
             ## Actualización silenciosa, sin interrumpir
             - El encabezado y la identidad no entran en ningún
@@ -644,6 +707,10 @@ public static class OnboardingEndpoints
             | «Confirmar salida» | Flujo del proveedor, ayuda aceptada | POST {{baseUrl}}/consola/compromisos/{id}/salida, o al agente → MCP `confirm_resource_departure` |
             | «Confirmar llegada» | Flujo del monitor, ayuda aceptada o en camino | POST {{baseUrl}}/consola/compromisos/{id}/llegada, o al agente → MCP `confirm_resource_arrival` |
             | «Conectar a mi gente» | Debajo del contenido principal, estados A, B y C | GET {{baseUrl}}/unirse (enlace simple, sin tokens ni identidad en la URL; no cierra sesión ni cambia de cuenta) |
+            | «Consola» / «Recursos» / «Reportes» | Navegación inferior | Cambia de página en la consola servida; Recursos = GET {{baseUrl}}/consola/recursos paginado por distancia, Reportes = GET {{baseUrl}}/consola/reportes paginado por distancia |
+            | «Página» | Navegación inferior | GET {{baseUrl}}/unirse |
+            | «Confirmar aceptación» | Panel al aceptar | POST {{baseUrl}}/consola/compromisos/{id}/aceptar con dirección precisa y vehículo, o al agente → MCP `accept_commitment` con pickupAddress y vehicle |
+            | «Subir foto del recurso» | Tu ficha en Recursos | POST {{baseUrl}}/consola/recursos/{id}/imagen a SeaweedFS; foto del recurso, sin personas |
             Internas del agente, nunca botones: `get_my_identity`
             (una vez al conectar/abrir), `list_my_notifications`,
             `mark_notifications_read`, `list_my_incidents`,
@@ -692,6 +759,13 @@ public static class OnboardingEndpoints
             - [ ] C-13 Enlace «Conectar a mi gente» visible en A,
                   B y C hacia {{baseUrl}}/unirse, fuera del
                   encabezado, sin tokens ni cambio de identidad.
+            - [ ] C-15 Navegación inferior Consola, Recursos,
+                  Reportes y Página; catálogo y reportes paginados
+                  por distancia, ficha con imagen sin personas y
+                  sin dirección precisa antes de aceptar.
+            - [ ] C-16 Al aceptar, dirección precisa y vehículo
+                  declarados; ruta del mapa según vehículo, sin
+                  calles ni ETA inventados.
             - [ ] C-14 Canal proactivo asegurado por chat en el
                   alta, sin interfaz: correo conectado y vigilado
                   solo para avisos de Eleos con consentimiento
@@ -718,6 +792,8 @@ public static class OnboardingEndpoints
             | Obtener/renovar token | POST {{baseUrl}}/connect/token |
             | Mi consola (servida por Eleos) | GET {{baseUrl}}/consola |
             | Datos de mi consola | GET {{baseUrl}}/consola/datos (sesión propia) |
+            | Recursos disponibles | GET {{baseUrl}}/consola/recursos (paginado, por distancia; sin dirección precisa) |
+            | Reportes emitidos | GET {{baseUrl}}/consola/reportes (paginado, por distancia; sin punto exacto) |
             | Especificación de esta consola | GET {{baseUrl}}/unirse/consola |
             | Reportar caso | MCP POST {{resource}} · herramienta `create_case` |
             | Añadir observación | MCP POST {{resource}} · herramienta `add_observation` |
