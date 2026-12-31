@@ -1,6 +1,7 @@
 using EleosHope.Application.Abstractions;
 using EleosHope.Application.Common;
 using EleosHope.Domain.Cases.Enums;
+using EleosHope.Domain.Cases.Ontology;
 using EleosHope.Domain.Coordination.Enums;
 using EleosHope.Domain.Identity.Enums;
 using EleosHope.Domain.Providers.Enums;
@@ -33,7 +34,16 @@ public sealed record ConsoleResourceState(
     string? OriginName = null,
     string? OriginAddress = null,
     double? OriginLatitude = null,
-    double? OriginLongitude = null);
+    double? OriginLongitude = null,
+    // Eleos-served console (2026-12-31): the page must know which
+    // proposals are this person's to accept/decline (never another
+    // provider's on their own case) and when a proposal expires.
+    bool IsMine = false,
+    DateTimeOffset? ExpiresAt = null,
+    // Vehicle declared on acceptance (2026-12-31): the map draws
+    // the orientative route by vehicle; null until accepted or
+    // when the provider accepted without declaring one.
+    TransportMode? Vehicle = null);
 
 /// <summary>
 /// One incident card for the console. Section is "activa" while help
@@ -53,7 +63,14 @@ public sealed record ConsoleIncident(
     // Exact meeting point, only for the reporting monitor and for a
     // provider whose commitment was accepted (2026-12-31); a merely
     // proposed provider sees the public area alone.
-    DeliveryPoint? DeliveryPoint = null);
+    DeliveryPoint? DeliveryPoint = null,
+    // Ontology classification (Slice 1, 2026-12-31): the console
+    // shows layer and event type with server labels, never invented.
+    IncidentLayer Layer = IncidentLayer.Individual,
+    IncidentEventType EventType = IncidentEventType.FoodWater,
+    string LayerLabel = "Individuo",
+    string EventTypeLabel = "Comida / agua",
+    string Language = "es");
 
 public sealed record ListMyIncidentsResponse(
     DateTimeOffset ListedAt,
@@ -147,9 +164,18 @@ public sealed class ListMyIncidentsHandler(
                             or CommitmentStatus.DepartureConfirmed),
                     Resource: offer?.Resource,
                     OriginName: node?.Name,
-                    OriginAddress: node?.Address,
-                    OriginLatitude: node?.Area.Center.Latitude,
-                    OriginLongitude: node?.Area.Center.Longitude);
+                    // Precise pickup declared on acceptance wins over
+                    // the offer node; both only once covering.
+                    OriginAddress: c.IsCovering
+                        ? c.PickupAddress ?? node?.Address : null,
+                    OriginLatitude: c.IsCovering
+                        ? c.PickupLatitude ?? node?.Area.Center.Latitude : null,
+                    OriginLongitude: c.IsCovering
+                        ? c.PickupLongitude ?? node?.Area.Center.Longitude : null,
+                    IsMine: myProviderIds.Contains(c.ProviderId),
+                    ExpiresAt: c.Status == CommitmentStatus.Proposed
+                        ? c.ExpiresAt : null,
+                    Vehicle: c.IsCovering ? c.Vehicle : null);
             }).ToList();
 
             // Differentiated sections: "por_confirmar" groups every
@@ -166,7 +192,11 @@ public sealed class ListMyIncidentsHandler(
                 section, iReported && iProvide ? "monitor_y_proveedor"
                     : iReported ? "monitor" : "proveedor",
                 careCase.ReportedAt, travelling ? null : visibleUntil, resources,
-                iReported || iAccepted ? DeliveryPoint.For(careCase) : null);
+                iReported || iAccepted ? DeliveryPoint.For(careCase) : null,
+                careCase.Layer, careCase.EventType,
+                IncidentCatalog.LayerLabel(careCase.Layer),
+                IncidentCatalog.Of(careCase.EventType).Label,
+                careCase.Language);
             (section == "activa" ? active : awaiting).Add(incident);
         }
 
