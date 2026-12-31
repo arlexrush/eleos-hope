@@ -82,6 +82,11 @@ builder.Services.AddInfrastructure(connectionString);
 builder.Services.AddEleosMcpTools();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentActor, ClaimsCurrentActor>();
+// Eleos-served console (2026-12-31): the web session confirmed at
+// join/authorise carries actor + active-mandate scopes, like the
+// agent token; no manual volunteer login is introduced.
+builder.Services.AddScoped<Microsoft.AspNetCore.Authentication.IClaimsTransformation,
+    ActorClaimsTransformation>();
 // Persist DataProtection keys outside the container (volume via
 // DATA_PROTECTION_KEYS_PATH in .env): without this, every api recreate
 // invalidates antiforgery and auth cookies issued before it, which
@@ -343,6 +348,7 @@ app.MapGet("/", async (HttpContext context, IAntiforgery antiforgery,
         "text/html; charset=utf-8");
 });
 app.MapAccountEndpoints();
+app.MapConsoleEndpoints();
 app.MapOnboardingEndpoints();
 app.MapAuthorizationEndpoints();
 app.MapClientRegistrationEndpoints();

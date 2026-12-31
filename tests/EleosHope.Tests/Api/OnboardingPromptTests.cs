@@ -24,51 +24,38 @@ public sealed class OnboardingPromptTests
         Assert.Contains(Resource, prompt);
         Assert.Contains("https://auth.eleoshope.org", prompt);
         Assert.Contains("/unirse", prompt);
-        Assert.Contains("artefacto", prompt);
-        Assert.Contains("sin exponer", prompt);
+        // Eleos serves the console (Arlex, 2026-12-31): the agent
+        // presents it, never builds interface or a copy.
+        Assert.Contains("Mi consola la sirve Eleos", prompt);
+        Assert.Contains("/consola", prompt);
+        Assert.Contains("no construyas interfaz ni una copia", prompt);
+        Assert.Contains("embebida", prompt);
         Assert.Contains("/unirse/consola", prompt);
         Assert.Contains("REGLA DURA", prompt);
         Assert.Contains("no inventes", prompt);
-        Assert.Contains("tú te encargas de construir", prompt);
-        Assert.Contains("embebida en tu espacio de trabajo", prompt);
-        Assert.Contains("no una página externa ni código suelto", prompt);
-        Assert.Contains("reutilizarla en sesiones futuras", prompt);
         Assert.Contains("sin esperar aprobación", prompt);
-        Assert.Contains("asociada a su endpoint real", prompt);
-        Assert.Contains("Nunca me muestres botones ni", prompt);
         Assert.Contains("endpoints de máquina", prompt);
         Assert.Contains("JSON crudo", prompt);
         Assert.Contains("estados humanos", prompt);
-        Assert.Contains("botones decorativos ni acciones simuladas", prompt);
         Assert.DoesNotContain("solicitante", prompt);
         // Conversational UX model (Arlex, 2026-12-17): MCP is for agents.
         Assert.Contains("El MCP es para ti, mi agente, no para mí", prompt);
-        Assert.Contains("sin formularios en la consola", prompt);
-        Assert.Contains("app mínima", prompt);
-        Assert.Contains("sin refrescar la autenticación", prompt);
         Assert.Contains("por chat o", prompt);
         Assert.Contains("confirmación logística", prompt);
         Assert.Contains("pregunta de reporte o recurso", prompt);
-        Assert.Contains("mapa desde el reporte", prompt);
-        // Silence while building (Arlex, 2026-12-17): no process narration.
-        Assert.Contains("constrúyela en silencio", prompt);
-        Assert.Contains("ningún texto mientras la generas", prompt);
-        Assert.Contains("sin narrar lo que haces", prompt);
-        Assert.Contains("tu primer mensaje", prompt);
+        Assert.Contains("Tu primer mensaje es mi estado", prompt);
         Assert.Contains("revisa mis avisos", prompt);
         // Proactive channel assured by chat, no interface
         // (Arlex, 2026-12-31): watched email or Telegram.
         Assert.Contains("Asegura por chat, sin interfaz, mi correo vigilado", prompt);
         Assert.Contains("solo para avisos de Eleos, o Telegram sin correo", prompt);
         Assert.Contains("vigilado; revisa mis avisos", prompt);
-        Assert.Contains("sistema de diseño cerrado", prompt);
-        Assert.Contains("checklist visual", prompt);
         Assert.Contains("solo te autenticas como tu dueño", prompt);
         // Closed contract, no margin (Arlex, 2026-12-29): Claude
         // built an erratic interface; the spec is literal and
         // anything not in it is asked, never invented.
         Assert.Contains("literal", prompt);
-        Assert.Contains("sin margen: si algo no está en la especificación", prompt);
+        Assert.Contains("si algo no está en la especificación", prompt);
         Assert.Contains("no lo inventes, pregúntame", prompt);
     }
 
@@ -111,13 +98,14 @@ public sealed class OnboardingPromptTests
         Assert.Contains("nadie puede unirse como otra persona", html);
         Assert.Contains("112", html);
         // Bidirectional navigation (Arlex, 2026-12-31): page ->
-        // console access is visible and honest (console lives in
-        // the agent); console -> page is in the canonical spec.
-        Assert.Contains("¿Ya tienes tu consola? Ábrela en tu agente", html);
-        Assert.Contains("Tu consola vive dentro de tu agente", html);
+        // console access is visible and honest (Eleos serves the
+        // console); console -> page is in the canonical spec.
+        Assert.Contains("¿Ya tienes tu consola? Ábrela aquí", html);
+        Assert.Contains("Tu consola la sirve Eleos", html);
+        Assert.Contains("href=\"/consola\"", html);
         var shell = PageShell.Wrap("Únete", html);
         Assert.Contains("Mi consola", shell);
-        Assert.Contains("href=\"/unirse#agentes\"", shell);
+        Assert.Contains("href=\"/consola\"", shell);
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
         Assert.Contains("«Conectar a mi gente»", spec);
         Assert.Contains("navegación bidireccional página ↔ consola", spec);
@@ -206,7 +194,7 @@ public sealed class OnboardingPromptTests
         Assert.Contains("Todavía no puedo conectarme a Eleos", spec);
         Assert.Contains("ajustes de su agente", spec);
         Assert.DoesNotContain("| Conectar mi agente (descubrimiento)", spec);
-        Assert.Contains("Ningún botón sin", spec);
+        Assert.Contains("botón sin endpoint real existe", spec);
         Assert.Contains("POST https://auth.eleoshope.org/connect/register", spec);
         // Identity bound to the agent owner (Arlex, 2026-12-29):
         // registration/login live on the secure Eleos page on the
@@ -242,16 +230,15 @@ public sealed class OnboardingPromptTests
         Assert.Contains("refresh token rotativo", spec);
         Assert.Contains("sin pedir login de nuevo", spec);
         Assert.Contains("pregunta de si tiene un reporte o un", spec);
-        // Silence while building (Arlex, 2026-12-17).
-        Assert.Contains("Silencio mientras construyes", spec);
-        Assert.Contains("ningún texto mientras", spec);
+        // No building at all (Arlex, 2026-12-31): Eleos serves it.
+        Assert.Contains("Sin construir nada", spec);
+        Assert.Contains("no generas interfaz", spec);
         Assert.Contains("primer mensaje", spec);
         Assert.Contains("errores reales sí se comunican", spec);
         // Silent updates + never-dead buttons survive the redesign.
         Assert.Contains("Actualización silenciosa, sin interrumpir", spec);
         Assert.Contains("Posición de lectura, foco y texto a medias se", spec);
         Assert.Contains("animaciones de entrada repetidas", spec);
-        Assert.Contains("nunca muertos", spec);
         Assert.Contains("«Reintentar» solo dentro del flujo que", spec);
         Assert.Contains("Checklist de conformidad (en silencio)", spec);
         // App-minimal redesign (Arlex, 2026-12-31): header only
@@ -308,7 +295,7 @@ public sealed class OnboardingPromptTests
         Assert.Contains("Prohibido repintar la tarjeta entera", spec);
         Assert.Contains("Sin botones de actualizar", spec);
         Assert.Contains("la actualización no es silenciosa y no se", spec);
-        Assert.Contains("Mapa completo y cerrado: botón → herramienta o URL", spec);
+        Assert.Contains("Mapa completo y cerrado: botón → endpoint real", spec);
         Assert.Contains("«Confirmar salida»", spec);
         Assert.Contains("«Confirmar llegada»", spec);
         Assert.Contains("C-01", spec);
@@ -338,7 +325,7 @@ public sealed class OnboardingPromptTests
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
 
-        Assert.Equal("2.1", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("3.0", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("app mínima", spec);
         Assert.Contains("Encabezado petróleo con", spec);
         Assert.Contains("logo y usuario", spec);
@@ -422,7 +409,7 @@ public sealed class OnboardingPromptTests
 
         Assert.Contains("Escaneas el QR", guide);
         Assert.Contains("Eliges tu agente", guide);
-        Assert.Contains("Tu agente crea tu consola", guide);
+        Assert.Contains("Eleos te da tu consola", guide);
         Assert.Contains("Te registras", guide);
         Assert.Contains("Cuidas", guide);
         Assert.Contains("aria-current=\"step\"", guide);

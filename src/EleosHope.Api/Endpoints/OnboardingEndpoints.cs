@@ -58,7 +58,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "2.1";
+    public const string ConsoleSpecVersion = "3.0";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -72,48 +72,34 @@ public static class OnboardingEndpoints
     {
         var baseUrl = issuer.TrimEnd('/');
         return
-            "Eres mi agente: tú te encargas de construir mi consola, " +
-            "embebida en tu espacio de trabajo, " +
-            "artefacto, no una página externa ni código " +
-            "suelto, y " +
-            "reutilizarla en sesiones futuras, sin exponer. Lee " + baseUrl +
-            "/unirse/consola y constrúyela en silencio: ningún " +
-            "texto mientras la generas, sin narrar lo que haces; " +
-            "tu primer mensaje es mi " +
-            "estado y tu pregunta de reporte o recurso. " +
-            "Una app mínima: sin refrescar la " +
-            "autenticación, flujo por pasos y mapa desde el " +
-            "reporte; nada más. Conéctame " +
-            "al MCP " +
-            "en " + resource + " (OAuth) y regístrame " +
-            "(activo al instante, sin esperar aprobación; " +
-            "monitor y proveedor): solo te " +
-            "autenticas como tu dueño, sin usuario ni " +
-            "contraseña. El MCP es para ti, mi agente, " +
-            "no para mí: sin " +
-            "formularios en la consola. Pregúntame por chat o " +
-            "voz, envíalo y dame la confirmación logística. " +
+            "Eres mi agente. Mi consola la sirve Eleos en " + baseUrl +
+            "/consola: preséntamela dentro de tu entorno, embebida " +
+            "si puedes mostrar una URL o como enlace «Mi consola»; " +
+            "no construyas interfaz ni una copia. Lee " + baseUrl +
+            "/unirse/consola y síguela literal: si algo no está en " +
+            "la especificación, no lo inventes, pregúntame. Tu " +
+            "primer mensaje es mi estado, mi consola y tu pregunta " +
+            "de reporte o recurso. Conéctame al MCP en " + resource +
+            " (OAuth) y regístrame (activo al instante, sin esperar " +
+            "aprobación; monitor y proveedor): solo te autenticas " +
+            "como tu dueño, sin usuario ni contraseña. El MCP es " +
+            "para ti, mi agente, no para mí. Tú quedas para el " +
+            "chat: pregúntame por chat o voz qué reportar u " +
+            "ofrecer, envíalo y dame la confirmación logística. " +
             "Asegura por chat, sin interfaz, mi correo vigilado " +
             "solo para avisos de Eleos, o Telegram sin correo " +
-            "vigilado; revisa mis avisos. " +
-            "Nunca me muestres botones ni " +
-            "endpoints de máquina ni JSON crudo: " +
-            "solo estados humanos. Sigue su " +
-            "sistema de diseño cerrado y su checklist visual, literal " +
-            "y sin margen: si algo no está en la especificación, " +
-            "no lo inventes, pregúntame. " +
-            "Acción asociada a su endpoint real; nada de " +
-            "botones decorativos ni acciones simuladas. REGLA DURA: nunca " +
-            "marques conexión, registro ni reporte completados " +
-            "sin respuesta real de Eleos; si no responde, dilo, " +
-            "borrador local y no inventes client_id, " +
-            "tokens ni avisos. " +
-            baseUrl + "/unirse";
+            "vigilado; revisa mis avisos y avísame sin que pregunte. " +
+            "Nunca me muestres endpoints de máquina ni JSON crudo: " +
+            "solo estados humanos. REGLA DURA: nunca marques " +
+            "conexión, registro ni reporte completados sin " +
+            "respuesta real de Eleos; si no responde, dilo, " +
+            "borrador local y no inventes client_id, tokens ni " +
+            "avisos. " + baseUrl + "/unirse";
     }
 
     /// <summary>
-    /// Canonical, versioned specification of the console artifact each
-    /// personal agent builds once and reuses. Served as markdown so any
+    /// Canonical, versioned specification of the console Eleos
+    /// serves itself and of what the personal agent does around it. Served as markdown so any
     /// agent can read it; bump <see cref="ConsoleSpecVersion"/> when it
     /// changes so consoles know to update.
     /// </summary>
@@ -151,23 +137,35 @@ public static class OnboardingEndpoints
             agente asegura por chat durante el alta —correo
             conectado y vigilado, o Telegram obligatorio sin él—,
             sin interfaz nueva en consola ni página.
-            La consola es una app mínima de una sola vista: encabezado
-            fijo y, debajo, o la entrada, o las dos acciones, o el
-            flujo en curso, con un único enlace visible a la página
-            de unión. Nada más. Todo agente construye
-            prácticamente el mismo artefacto: mismos textos literales
-            entre «», mismos botones, mismos estados y mismas
-            conexiones. **Si algo no está en la especificación, no se
-            inventa, se pregunta.** Ninguna sección, tarjeta, botón,
-            campo ni enlace que no esté enumerado aquí.
+            La v3.0 cambia quién sirve la interfaz. Decisión de
+            Arlex (2026-12-31): «este tipo de consola por
+            especificaciones no funciona». La consola la sirve
+            Eleos desde su propio servidor, en {{baseUrl}}/consola,
+            una sola e idéntica para todos, junto a la página
+            {{baseUrl}}/unirse. El agente ya no construye interfaz:
+            ni artefacto, ni HTML, ni tarjetas, ni consola propia.
+            Presenta la consola de Eleos dentro de su entorno
+            —embebida si su plataforma permite mostrar una URL, o
+            como enlace claro «Mi consola» a {{baseUrl}}/consola—
+            y queda para el chat: reportar, ofrecer, avisar por
+            correo vigilado o Telegram y confirmar. Si su entorno
+            no puede embeberla, lo dice y da el enlace; nunca
+            reconstruye una copia ni simula la consola en el chat.
+            La consola servida es una app mínima de una sola
+            vista: encabezado fijo y, debajo, o la entrada, o el
+            estado sin ayuda, o el flujo en curso, con un único
+            enlace visible a la página de unión. Nada más.
+            **Si algo no está en la especificación, no se
+            inventa, se pregunta.**
 
             ## La vista completa, sin nada más
 
             ### 1. Encabezado (siempre, fijo, nunca se actualiza)
-            Solo dos cosas: a la izquierda el logo —corazón SVG y
+            Solo dos cosas: a la izquierda el logo —corazón y
             «Eleos Hope»— y a la derecha el usuario autenticado
-            (nombre y, debajo en pequeño, correo de
-            `get_my_identity`), o «Sin sesión» si no hay mandato.
+            (nombre y, debajo en pequeño, su correo), o
+            «Sin sesión» si no hay sesión en Eleos. Lo pinta el
+            servidor al servir la consola; el agente no lo toca.
             Sin lema, sin insignia de estado, sin «Cerrar sesión»,
             sin «Cambiar de cuenta» y sin ningún otro control.
             **Usuario autenticado visible siempre**, pero estático:
@@ -197,12 +195,14 @@ public static class OnboardingEndpoints
             URL del recurso; nada de pegar tokens, client_id,
             contraseñas ni JSON. En cuanto hay mandato, el vídeo
             desaparece y no vuelve mientras el mandato viva.
-            **B. Con mandato y sin flujo en curso**: una línea,
-            «Sin ayuda en curso.», dos botones, en este orden:
-            «Reportar una situación» y «Ofrecer un recurso», y
-            debajo el enlace «Conectar a mi gente» a
-            {{baseUrl}}/unirse. Nada más: ni avisos, ni ubicación,
-            ni correo, ni Telegram, ni QR, ni pie.
+            **B. Con sesión y sin flujo en curso**: una línea,
+            «Sin ayuda en curso.» y el recordatorio de que
+            reportar u ofrecer se hace hablando con su agente,
+            por chat o por voz; debajo, el enlace «Conectar a
+            mi gente» a {{baseUrl}}/unirse. Sin botones de
+            reporte ni de recurso en la consola: eso es chat,
+            no interfaz. Nada más: ni avisos, ni ubicación, ni
+            correo, ni Telegram, ni QR, ni pie.
             **C. Con flujo en curso**: el flujo ocupa toda la vista
             principal y los dos botones del estado B desaparecen.
             Un flujo por incidencia, apilados si hay varios, y
@@ -407,8 +407,8 @@ public static class OnboardingEndpoints
               gente» que lleva allí, sin QR ocupando la vista.
             - Navegación bidireccional página ↔ consola (Arlex,
               2026-12-31): de la página {{baseUrl}}/unirse se llega
-              a la consola eligiendo agente, que la construye y
-              conecta el mandato; de la consola se vuelve a la
+              a la consola con el enlace «Mi consola» a
+              {{baseUrl}}/consola; de la consola se vuelve a la
               página con el enlace visible «Conectar a mi gente»,
               presente en los tres estados A, B y C, debajo del
               contenido principal y nunca en el encabezado. Es un
@@ -425,8 +425,7 @@ public static class OnboardingEndpoints
 
             ## Vídeos del flujo de unión
             Vídeo por fase encima del flujo de unión, solo en el
-            estado A: 1 escanea el QR, 2 elige tu agente, 3 tu
-            agente crea tu consola, 4 te registras (monitor y
+            estado A: 1 escanea el QR, 2 elige tu agente, 3 Eleos te da tu consola, 4 te registras (monitor y
             proveedor, sin esperas), 5 cuidas. Avanza solo a la
             siguiente fase al terminar cada vídeo y de la 5 vuelve
             a la 1 en bucle continuo, sin parar; tocar un nodo
@@ -480,9 +479,10 @@ public static class OnboardingEndpoints
               condiciona a culto u oración. Emergencia: 112;
               riesgo suicida: 024. La consola no diagnostica ni
               sustituye a los servicios sociales.
-            - Silencio mientras construyes: ningún texto mientras
-              generas el artefacto; tu primer mensaje es su estado
-              humano y la pregunta de si tiene un reporte o un
+            - Sin construir nada: no generas interfaz ni narras
+              una construcción que no existe. Tu primer mensaje
+              es su estado humano, el enlace a su consola de
+              Eleos y la pregunta de si tiene un reporte o un
               recurso. Los errores reales sí se comunican, en
               lenguaje humano.
 
@@ -591,19 +591,26 @@ public static class OnboardingEndpoints
               recoger avisos e incidencias, asegurar por chat el
               canal proactivo —correo conectado y vigilado con
               consentimiento, o Telegram obligatorio sin él— y
-              construir la consola.
+              presentar su consola de Eleos, {{baseUrl}}/consola,
+              embebida o como enlace. Nunca construirla.
               Una vez dentro, no debería loguearse otra vez:
               refresh token rotativo de larga duración, reutilizado
               entre sesiones sin pedir login de nuevo; solo se
               reautoriza
               ante revocación, suspensión o expiración real.
-            - Política CORS definida: la consola no guarda cookie
-              ni hace peticiones web a Eleos; todo entra y sale por
-              las herramientas MCP a través del agente. No hay CORS
-              con credenciales para la consola, no se configuran
-              orígenes y nunca se abre CORS a cualquier origen. El
-              único CORS del servidor es MCP Inspector en
-              Development, sin credenciales; en production, ninguno.
+            - Política CORS definida: la consola la sirve Eleos
+              en su propio origen y habla solo con Eleos; el
+              agente no hace peticiones web en su nombre ni
+              guarda su cookie. No hay CORS con credenciales para
+              agentes, no se configuran orígenes y nunca se abre
+              CORS a cualquier origen. El único CORS del servidor
+              es MCP Inspector en Development, sin credenciales;
+              en production, ninguno. La consola puede embeberse
+              donde el entorno del agente permita mostrar una
+              URL; su cookie de sesión es SameSite=Lax, así que
+              un marco de otro sitio puede llegar sin sesión: la
+              consola lo dice con honestidad y ofrece abrirla
+              arriba del todo, donde la sesión vive 30 días.
 
             ## Diseño mínimo
             Diseño (norma obligatoria), gráfico antes que texto,
@@ -620,19 +627,22 @@ public static class OnboardingEndpoints
             el paso actual en sol. Sin arrastre y sin 3D. Sin
             colores ni fuentes nuevas, sin modo oscuro improvisado.
 
-            ## Mapa completo y cerrado: botón → herramienta o URL
-            Estos son todos los botones. Un botón que no esté aquí
-            está prohibido y Ningún botón sin endpoint real existe.
+            ## Mapa completo y cerrado: botón → endpoint real
+            Estos son todos los botones de la consola servida por
+            Eleos. Un botón que no esté aquí no existe, y Ningún
+            botón sin endpoint real existe. El agente no añade
+            botones: reportar y ofrecer es conversación con el
+            agente → MCP `create_case` (con la pregunta de
+            geolocalización previa) y `publish_capacity` o
+            `publish_transport`, sin providerId.
             | Botón literal | Dónde | Acción real |
             |---|---|---|
-            | «Autoriza a tu agente» | Estado A | GET {{baseUrl}}/connect/authorize (página segura; confirmación de unión y consentimiento allí) |
-            | «Reportar una situación» | Estado B | Conversación con el agente → MCP `create_case` (con la pregunta de geolocalización previa) |
-            | «Ofrecer un recurso» | Estado B | Conversación con el agente → MCP `publish_capacity` o `publish_transport`, sin providerId |
-            | «Aceptar» | Flujo del proveedor, solicitud recibida | MCP `accept_commitment`, solo tras el sí explícito |
-            | «No puedo» | Flujo del proveedor, solicitud recibida | MCP `decline_invitation`, solo tras el no explícito |
-            | «Confirmar salida» | Flujo del proveedor, ayuda aceptada | MCP `confirm_resource_departure` |
-            | «Confirmar llegada» | Flujo del monitor, ayuda aceptada o en camino | MCP `confirm_resource_arrival` |
-            | «Reintentar» | Flujo con error caducado | Repetir la misma herramienta MCP de ese flujo, una vez por toque |
+            | «Autoriza a tu agente» | Estado A | GET {{baseUrl}}/unirse (elegir agente; confirmación de unión y consentimiento en la página segura de Eleos) |
+            | «Abrir mi consola» | Estado A | GET {{baseUrl}}/consola arriba del todo, donde vive la sesión |
+            | «Aceptar» | Flujo del proveedor, solicitud recibida | POST {{baseUrl}}/consola/compromisos/{id}/aceptar, o decirle sí al agente → MCP `accept_commitment` |
+            | «No puedo» | Flujo del proveedor, solicitud recibida | POST {{baseUrl}}/consola/compromisos/{id}/rechazar, o decirle no al agente → MCP `decline_invitation` |
+            | «Confirmar salida» | Flujo del proveedor, ayuda aceptada | POST {{baseUrl}}/consola/compromisos/{id}/salida, o al agente → MCP `confirm_resource_departure` |
+            | «Confirmar llegada» | Flujo del monitor, ayuda aceptada o en camino | POST {{baseUrl}}/consola/compromisos/{id}/llegada, o al agente → MCP `confirm_resource_arrival` |
             | «Conectar a mi gente» | Debajo del contenido principal, estados A, B y C | GET {{baseUrl}}/unirse (enlace simple, sin tokens ni identidad en la URL; no cierra sesión ni cambia de cuenta) |
             Internas del agente, nunca botones: `get_my_identity`
             (una vez al conectar/abrir), `list_my_notifications`,
@@ -667,14 +677,16 @@ public static class OnboardingEndpoints
                   origen ni ruta inventados; origen al aceptar,
                   «Ruta orientativa» al confirmar la salida y
                   posición viva solo si el servidor la da.
-            - [ ] C-08 Botones solo los del mapa cerrado, cada uno
-                  con su herramienta MCP o URL real, nunca muertos.
+            - [ ] C-08 El agente no construyó interfaz: presentó
+                  la consola de Eleos embebida o como enlace, y
+                  los botones son solo los del mapa cerrado.
             - [ ] C-09 Actualización silenciosa dato a dato, sin
                   saltos, parpadeo ni botones de actualizar.
             - [ ] C-10 Sin registro manual ajeno, sin campos de
                   credenciales y sin cambiar de cuenta.
-            - [ ] C-11 Conexión solo con las URLs resueltas, sin
-                  cookie ni CORS con credenciales en la consola.
+            - [ ] C-11 Conexión solo con las URLs resueltas; la
+                  consola vive en el origen de Eleos, sin CORS con
+                  credenciales para el agente.
             - [ ] C-12 Lo no especificado no se inventó: se
                   preguntó o quedó fuera.
             - [ ] C-13 Enlace «Conectar a mi gente» visible en A,
@@ -704,6 +716,8 @@ public static class OnboardingEndpoints
             | Descubrimiento OAuth/MCP | GET {{resourceBase}}/.well-known/oauth-protected-resource |
             | Registro dinámico de cliente | POST {{baseUrl}}/connect/register |
             | Obtener/renovar token | POST {{baseUrl}}/connect/token |
+            | Mi consola (servida por Eleos) | GET {{baseUrl}}/consola |
+            | Datos de mi consola | GET {{baseUrl}}/consola/datos (sesión propia) |
             | Especificación de esta consola | GET {{baseUrl}}/unirse/consola |
             | Reportar caso | MCP POST {{resource}} · herramienta `create_case` |
             | Añadir observación | MCP POST {{resource}} · herramienta `add_observation` |
@@ -882,7 +896,7 @@ public static class OnboardingEndpoints
             <span class="phase-name">Eliges tu agente</span></li>
           <li class="phase">
             <span class="phase-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M10.5 18.5h3M9.5 7h5M9.5 10.5h5"/></svg></span>
-            <span class="phase-name">Tu agente crea tu consola</span></li>
+            <span class="phase-name">Eleos te da tu consola</span></li>
           <li class="phase">
             <span class="phase-icon sun"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5"/><path d="M18.5 5v6M15.5 8h6"/></svg></span>
             <span class="phase-name">Te registras</span></li>
@@ -1019,17 +1033,17 @@ public static class OnboardingEndpoints
               </ul>
             </section>
 
-            <a class="console-access" href="#agentes">
-              <span><strong>¿Ya tienes tu consola? Ábrela en tu agente</strong>
-              <small>Tu consola vive dentro de tu agente, no en una web:
-              elige tu agente y pídele «abre mi consola de Eleos».</small></span>
+            <a class="console-access" href="/consola">
+              <span><strong>¿Ya tienes tu consola? Ábrela aquí</strong>
+              <small>Tu consola la sirve Eleos, una sola para todos:
+              tu agente te la presenta y tú hablas con él por chat.</small></span>
               <span class="chev" aria-hidden="true">&#8250;</span></a>
 
             <section class="card" id="agentes" aria-label="Elige tu agente">
               <div class="section-head">
                 <h2>Elige tu agente</h2>
-                <p>El que ya usas. Él construirá tu consola de Eleos, una
-                sola vez, y te guiará para confirmar tu registro.</p>
+                <p>El que ya usas. Él te presentará tu consola de
+                Eleos y te guiará para confirmar tu registro.</p>
               </div>
               <div class="agents">
                 <button type="button" class="agent" onclick="joinAgent('https://muse.ai')">
@@ -1109,7 +1123,7 @@ public static class OnboardingEndpoints
               var steps = [
                 ["1. Escaneas el QR", "Llegas aquí, a la página de Eleos."],
                 ["2. Eliges tu agente", "Muse, Gemini, ChatGPT o Claude: el tuyo."],
-                ["3. Tu agente construye tu consola", "Embebida en su espacio, una sola vez."],
+                ["3. Eleos te da tu consola", "La misma para todos, servida por Eleos."],
                 ["4. Te registras", "Sin esperas: monitor y proveedor a la vez."],
                 ["5. Cuidas", "Reportas, Eleos coordina y el recurso sale y llega, con confirmaciones."]
               ];

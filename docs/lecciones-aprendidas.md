@@ -790,3 +790,19 @@ de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.
   que nadie hubiera aceptado, porque `remaining` descuenta lo
   pendiente. `covered` exige aceptado o en el sitio; pendiente que
   cubre es `waiting_wave`.
+- Consola por especificaciones (2026-12-31): ni la spec cerrada
+  v1.36–v2.1 logró que cada agente construyera la misma consola:
+  Claude trabajó por chat sin consola y la de Muse se repintaba
+  entera e interrumpía la lectura. Decisión de Arlex: «este tipo
+  de consola por especificaciones no funciona». La consola pasa a
+  servirla Eleos (`/consola`, spec v3.0), una sola e idéntica,
+  junto a `/unirse`; el agente la presenta embebida o como enlace
+  y queda para el chat. La identidad web es la sesión confirmada
+  al unirse/autorizar, enriquecida con actor y mandato activo
+  (`ActorClaimsTransformation`): sin login manual ni contraseña, y
+  suspendido = sin scopes. La actualización silenciosa se
+  garantiza en el código servido (nodos con clave, solo cambia el
+  dato que cambió), no en una norma que cada agente interpreta.
+  Límite honesto: la cookie SameSite=Lax puede no viajar a un
+  marco de otro sitio; la consola lo dice y ofrece abrirla arriba
+  del todo, donde la sesión vive 30 días.

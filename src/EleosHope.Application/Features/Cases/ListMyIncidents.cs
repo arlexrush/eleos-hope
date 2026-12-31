@@ -33,7 +33,12 @@ public sealed record ConsoleResourceState(
     string? OriginName = null,
     string? OriginAddress = null,
     double? OriginLatitude = null,
-    double? OriginLongitude = null);
+    double? OriginLongitude = null,
+    // Eleos-served console (2026-12-31): the page must know which
+    // proposals are this person's to accept/decline (never another
+    // provider's on their own case) and when a proposal expires.
+    bool IsMine = false,
+    DateTimeOffset? ExpiresAt = null);
 
 /// <summary>
 /// One incident card for the console. Section is "activa" while help
@@ -149,7 +154,10 @@ public sealed class ListMyIncidentsHandler(
                     OriginName: node?.Name,
                     OriginAddress: node?.Address,
                     OriginLatitude: node?.Area.Center.Latitude,
-                    OriginLongitude: node?.Area.Center.Longitude);
+                    OriginLongitude: node?.Area.Center.Longitude,
+                    IsMine: myProviderIds.Contains(c.ProviderId),
+                    ExpiresAt: c.Status == CommitmentStatus.Proposed
+                        ? c.ExpiresAt : null);
             }).ToList();
 
             // Differentiated sections: "por_confirmar" groups every

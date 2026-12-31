@@ -46,10 +46,12 @@ public static class HomePage
                   "incidencia y cada oferta. Solo administración.</p>" +
                   "<div class=\"actions\"><a class=\"btn\" href=\"/sala\">Abrir la sala</a></div></section>"
                 : "") +
-            "<section class=\"card\"><h2>Tu agente y tu consola</h2>" +
-            "<p class=\"muted\">Elige tu agente, conecta Eleos y él " +
-            "construye tu consola para reportar y ofrecer.</p>" +
-            "<div class=\"actions\"><a class=\"btn\" href=\"/unirse\">Conectar mi agente</a></div></section>" +
+            "<section class=\"card\"><h2>Tu consola</h2>" +
+            "<p class=\"muted\">La sirve Eleos, una sola para todos: " +
+            "tu ayuda en curso, el flujo y el mapa. Reportar y " +
+            "ofrecer se hace hablando con tu agente.</p>" +
+            "<div class=\"actions\"><a class=\"btn\" href=\"/consola\">Abrir mi consola</a>" +
+            "<a class=\"btn ghost\" href=\"/unirse\">Conectar mi agente</a></div></section>" +
             "<section class=\"card\"><h2>Estado del servicio</h2>" +
             "<p class=\"muted\">Si Eleos responde y todo está en marcha.</p>" +
             "<div class=\"actions\"><a class=\"btn secondary\" href=\"/estado\">Ver el estado</a></div></section>" +
