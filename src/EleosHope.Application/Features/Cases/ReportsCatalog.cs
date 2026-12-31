@@ -1,6 +1,7 @@
 using EleosHope.Application.Abstractions;
 using EleosHope.Application.Common;
 using EleosHope.Domain.Cases.Enums;
+using EleosHope.Domain.Cases.Ontology;
 using EleosHope.Domain.Identity.Enums;
 using EleosHope.Domain.SharedKernel.Results;
 using EleosHope.Domain.SharedKernel.ValueObjects;
@@ -25,7 +26,13 @@ public sealed record ReportCatalogItem(
     IReadOnlyList<string> Needs,
     double? DistanceKm,
     DateTimeOffset ReportedAt,
-    bool IsMine);
+    bool IsMine,
+    // Ontology classification (Slice 1): layer/type labels and the
+    // language the incident was born in; still no exact point, no
+    // reporter, no affected people.
+    string LayerLabel = "Individuo",
+    string EventTypeLabel = "Comida / agua",
+    string Language = "es");
 
 public sealed record ReportsCatalogResponse(
     int Page,
@@ -90,7 +97,10 @@ public sealed class ReportsCatalogHandler(
                 point is null ? null : Math.Round(
                     GeoDistance.KilometresBetween(careCase.ExactLocation, point), 1),
                 careCase.ReportedAt,
-                careCase.ReportedByActorId == current.ActorId));
+                careCase.ReportedByActorId == current.ActorId,
+                IncidentCatalog.LayerLabel(careCase.Layer),
+                IncidentCatalog.Of(careCase.EventType).Label,
+                careCase.Language));
         }
 
         var ordered = items

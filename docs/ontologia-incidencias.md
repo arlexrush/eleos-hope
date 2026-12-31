@@ -249,3 +249,31 @@ su misión. (Decisión 4, Arlex, 2026-12-31.)
 Ajustes del mismo día: la capa 3 incluye los servicios sociales de
 cada localidad; la capa 4 incluye guerras, conflictos militares y
 conflictos de violencia.
+
+## Slice 1 implementado (2026-12-31)
+
+Modelo en el servidor, sin romper lo existente:
+
+- `CareCase` lleva capa, tipo de evento e idioma de la incidencia;
+  el catálogo completo de las cuatro capas vive como datos en
+  `IncidentCatalog` (tipo → capa, capas de actores que lo atienden,
+  variables tipadas, necesidades sugeridas).
+- Un reporte sin clasificación sigue funcionando igual: capa
+  individuo, tipo inferido de sus necesidades, idioma `es`.
+- Soledad/compañía y señal de malestar emocional son tipos propios;
+  la señal exige evidencia observada y bandera de riesgo, nunca
+  diagnóstico —una variable `diagnosis` se rechaza por no pertenecer
+  al catálogo—. Con riesgo, la capa emergencia se suma a las capas
+  que atienden.
+- Variables tipadas validadas contra el catálogo: clave desconocida,
+  duplicada, tipo erróneo, elección fuera de lista o requerida
+  ausente se rechazan, nunca se guardan en silencio.
+- `create_case` acepta `layer`, `eventType`, `language` y
+  `variables` opcionales; la consola muestra capa y tipo con las
+  etiquetas del servidor (spec v3.4, contrato C-19).
+- Migración `20261231193317_IncidentOntologySlice1`: columnas con
+  defecto y backfill del tipo desde una necesidad registrada; tabla
+  `case_incident_variables`.
+- La coordinación por capas de actores llega en los slices 3–5; en
+  este slice las capas que atienden se declaran y se exponen, y la
+  movilización sigue siendo por necesidades.

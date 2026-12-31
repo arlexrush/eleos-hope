@@ -1090,7 +1090,9 @@ public static class ConsoleEndpoints
           var card=cardFor(inc);
           setText(card.title,inc.myRole==="proveedor"
             ?"Solicitud de ayuda":"Tu reporte");
-          setText(card.zone,inc.publicArea);
+          setText(card.zone,inc.publicArea+
+            (inc.eventTypeLabel?" · "+inc.eventTypeLabel:"")+
+            (inc.layerLabel?" · Capa "+inc.layerLabel.toLowerCase():""));
           drawMap(card.map,inc,card);
           var st=stepsFor(inc);
           var sig=st.labels.join("|")+"#"+st.now;
@@ -1267,6 +1269,10 @@ public static class ConsoleEndpoints
                   return parts[0]+" × "+(NEED[parts[1]]||parts[1]);}).join(" · ")));
               card.appendChild(el("p","",it.distanceKm!=null
                 ?"A unos "+it.distanceKm+" km":"Distancia no conocida"));
+              card.appendChild(el("p","zone",
+                (it.eventTypeLabel||"")+
+                (it.layerLabel?" · Capa "+it.layerLabel.toLowerCase():"")+
+                (it.language?" · "+it.language:"")));
               card.appendChild(el("p","zone","Emitido el "+
                 new Date(it.reportedAt).toLocaleString()));
               list.appendChild(card);});})
