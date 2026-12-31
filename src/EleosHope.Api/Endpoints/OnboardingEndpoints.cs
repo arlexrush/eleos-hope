@@ -58,7 +58,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "3.3";
+    public const string ConsoleSpecVersion = "3.4";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -168,6 +168,16 @@ public static class OnboardingEndpoints
             un solo uso ligado al mandato del dueño, que la
             consola canjea dentro del marco; si la plataforma no
             permite embeber, enlace arriba del todo.
+            La v3.4 (Arlex, 2026-12-31 20:29, slice 1 de la
+            ontología universal de incidencias) clasifica cada
+            incidencia por capa —individuo, familia, emergencia
+            y sanitaria, catástrofe— y tipo de evento, con
+            variables tipadas por tipo y el idioma donde nace la
+            incidencia; la consola muestra capa y tipo con las
+            etiquetas del servidor y el agente clasifica al
+            reportar con `create_case`, sin diagnóstico nunca:
+            del malestar emocional se captura la señal y el
+            riesgo, no una evaluación.
             **Si algo no está en la especificación, no se
             inventa, se pregunta.**
 
@@ -818,6 +828,10 @@ public static class OnboardingEndpoints
                   con `get_console_embed_link` y nunca reutilizado;
                   sin embebido posible, enlace «Mi consola» arriba
                   del todo.
+            - [ ] C-19 Incidencia clasificada por capa y tipo de
+                  la ontología, con variables tipadas e idioma;
+                  consola muestra capa y tipo del servidor, sin
+                  diagnóstico ni etiquetas inventadas.
             - [ ] C-14 Canal proactivo asegurado por chat en el
                   alta, sin interfaz: correo conectado y vigilado
                   solo para avisos de Eleos con consentimiento

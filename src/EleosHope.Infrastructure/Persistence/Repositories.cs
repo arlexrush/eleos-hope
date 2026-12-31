@@ -20,6 +20,7 @@ public sealed class CareCaseRepository(EleosHopeDbContext db) : ICareCaseReposit
             .Include(c => c.Observations)
             .Include(c => c.Needs)
             .Include(c => c.ResourcesAtScene)
+            .Include(c => c.Variables)
             .AsSplitQuery()
             .FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
 
@@ -28,6 +29,7 @@ public sealed class CareCaseRepository(EleosHopeDbContext db) : ICareCaseReposit
         await db.CareCases
             .Include(c => c.Needs)
             .Include(c => c.ResourcesAtScene)
+            .Include(c => c.Variables)
             .AsSplitQuery()
             .Where(c => c.Status != CaseStatus.Closed)
             .ToListAsync(cancellationToken);
@@ -37,6 +39,7 @@ public sealed class CareCaseRepository(EleosHopeDbContext db) : ICareCaseReposit
         await db.CareCases
             .Include(c => c.Needs)
             .Include(c => c.ResourcesAtScene)
+            .Include(c => c.Variables)
             .AsSplitQuery()
             .ToListAsync(cancellationToken);
 

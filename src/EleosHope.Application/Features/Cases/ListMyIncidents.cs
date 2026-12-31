@@ -1,6 +1,7 @@
 using EleosHope.Application.Abstractions;
 using EleosHope.Application.Common;
 using EleosHope.Domain.Cases.Enums;
+using EleosHope.Domain.Cases.Ontology;
 using EleosHope.Domain.Coordination.Enums;
 using EleosHope.Domain.Identity.Enums;
 using EleosHope.Domain.Providers.Enums;
@@ -62,7 +63,14 @@ public sealed record ConsoleIncident(
     // Exact meeting point, only for the reporting monitor and for a
     // provider whose commitment was accepted (2026-12-31); a merely
     // proposed provider sees the public area alone.
-    DeliveryPoint? DeliveryPoint = null);
+    DeliveryPoint? DeliveryPoint = null,
+    // Ontology classification (Slice 1, 2026-12-31): the console
+    // shows layer and event type with server labels, never invented.
+    IncidentLayer Layer = IncidentLayer.Individual,
+    IncidentEventType EventType = IncidentEventType.FoodWater,
+    string LayerLabel = "Individuo",
+    string EventTypeLabel = "Comida / agua",
+    string Language = "es");
 
 public sealed record ListMyIncidentsResponse(
     DateTimeOffset ListedAt,
@@ -184,7 +192,11 @@ public sealed class ListMyIncidentsHandler(
                 section, iReported && iProvide ? "monitor_y_proveedor"
                     : iReported ? "monitor" : "proveedor",
                 careCase.ReportedAt, travelling ? null : visibleUntil, resources,
-                iReported || iAccepted ? DeliveryPoint.For(careCase) : null);
+                iReported || iAccepted ? DeliveryPoint.For(careCase) : null,
+                careCase.Layer, careCase.EventType,
+                IncidentCatalog.LayerLabel(careCase.Layer),
+                IncidentCatalog.Of(careCase.EventType).Label,
+                careCase.Language);
             (section == "activa" ? active : awaiting).Add(incident);
         }
 

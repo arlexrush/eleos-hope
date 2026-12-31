@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using EleosHope.Application.Features.Cases;
+using EleosHope.Domain.Cases.Entities;
 using EleosHope.Domain.Cases.Enums;
 using ModelContextProtocol.Server;
 
@@ -26,6 +27,18 @@ public sealed class CaseTools(
         "the public area is a neighbourhood-level name. Include resources already at the " +
         "scene (your presence, water, food, phone...) so Eleos only mobilises what is missing. " +
         "Never include photos, names or identifying data of the person affected. " +
+        "Classify the incident in the Eleos ontology when you can: layer " +
+        "(Individual, Family, Emergency, Catastrophe) and eventType (e.g. " +
+        "LonelinessCompany, EmotionalDistressSignal, FoodWater, SleepShelter, " +
+        "HouseholdWithoutFood, InjuredOrUnconscious, DisasterImpactOngoing), " +
+        "the language the incident was born in, and the typed variables of " +
+        "that type. For EmotionalDistressSignal report the observed signal " +
+        "and riskToSelfOrOthers only: never a diagnosis or evaluation. If " +
+        "you omit the classification, Eleos records layer Individual and " +
+        "infers the type from the needs. The layers declare which actor " +
+        "layers attend the incident; official services attend inside the " +
+        "network, and with immediate risk the territory emergency number " +
+        "comes first. " +
         "The response carries a logistics confirmation (state, summary, next steps): " +
         "relay it to your person; commitments appear later via get_case_status.")]
     public async Task<string> CreateCase(
@@ -43,6 +56,14 @@ public sealed class CaseTools(
         string? description = null,
         [Description("Optional reason for the urgency level.")] string? urgencyReason = null,
         [Description("Optional note about consent.")] string? consentNote = null,
+        [Description("Optional ontology layer: Individual, Family, Emergency or Catastrophe. Must match the event type's layer.")]
+        string? layer = null,
+        [Description("Optional ontology event type, e.g. LonelinessCompany, EmotionalDistressSignal, FoodWater, HouseholdWithoutFood.")]
+        string? eventType = null,
+        [Description("Optional language the incident was born in, tag like 'es' or 'pt-BR'. Defaults to 'es'.")]
+        string? language = null,
+        [Description("Optional typed variables of the event type, validated against the ontology catalog.")]
+        IncidentVariableDto[]? variables = null,
         CancellationToken cancellationToken = default)
     {
         var command = new CreateCaseCommand(
@@ -53,7 +74,14 @@ public sealed class CaseTools(
                 ToolSupport.ParseEnum<NeedType>(n.Type, "need type"), n.Quantity, n.Note)).ToList(),
             resourcesAtScene.Select(r => new ResourceAtSceneInput(
                 ToolSupport.ParseEnum<NeedType>(r.Type, "resource type"), r.Quantity, r.Note)).ToList(),
-            description, urgencyReason, consentNote);
+            description, urgencyReason, consentNote,
+            layer is null ? null : ToolSupport.ParseEnum<IncidentLayer>(layer, "layer"),
+            eventType is null
+                ? null
+                : ToolSupport.ParseEnum<IncidentEventType>(eventType, "event type"),
+            language,
+            variables?.Select(v => new IncidentVariableInput(
+                v.Key, v.TextValue, v.NumberValue, v.BoolValue)).ToList());
         return ToolSupport.Ok(await createCase.HandleAsync(command, cancellationToken));
     }
 

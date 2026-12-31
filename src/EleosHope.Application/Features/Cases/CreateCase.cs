@@ -2,7 +2,9 @@ using EleosHope.Application.Abstractions;
 using EleosHope.Application.Common;
 using EleosHope.Application.IntegrationEvents;
 using EleosHope.Domain.Cases.Aggregates;
+using EleosHope.Domain.Cases.Entities;
 using EleosHope.Domain.Cases.Enums;
+using EleosHope.Domain.Cases.Ontology;
 using EleosHope.Domain.Cases.ValueObjects;
 using EleosHope.Domain.Identity.Enums;
 using EleosHope.Domain.SharedKernel.Results;
@@ -25,7 +27,16 @@ public sealed record CreateCaseCommand(
     IReadOnlyList<ResourceAtSceneInput> ResourcesAtScene,
     string? Description = null,
     string? UrgencyReason = null,
-    string? ConsentNote = null);
+    string? ConsentNote = null,
+    // Ontology classification (Slice 1, 2026-12-31), all optional so
+    // existing agents keep working: without them the incident is
+    // layer Individual, typed by inference from its needs, in
+    // Spanish. With them, the server validates layer against type
+    // and every typed variable against the catalog.
+    IncidentLayer? Layer = null,
+    IncidentEventType? EventType = null,
+    string? Language = null,
+    IReadOnlyList<IncidentVariableInput>? Variables = null);
 
 /// <summary>
 /// Case id, public view and the logistics confirmation the agent relays
@@ -35,7 +46,10 @@ public sealed record CreateCaseResponse(
     Guid CaseId,
     PublicCaseView PublicView,
     IReadOnlyList<NeedInput> RemainingNeeds,
-    LogisticsConfirmation Logistics);
+    LogisticsConfirmation Logistics,
+    // Typed variables as stored, so the agent can confirm to its
+    // person exactly what Eleos captured (anti-simulation).
+    IReadOnlyList<IncidentVariableInput> Variables);
 
 public sealed class CreateCaseHandler(
     ICareCaseRepository cases,
@@ -68,9 +82,12 @@ public sealed class CreateCaseHandler(
         };
 
         var now = clock.UtcNow;
+        var eventType = command.EventType
+            ?? IncidentCatalog.InferFromNeeds(command.Needs.Select(n => n.Type));
         var reported = CareCase.Report(
             current.ActorId, exactLocation.Value, publicLocation.Value, command.PeopleCount,
-            Urgency.Of(command.Urgency, command.UrgencyReason), consent, now);
+            Urgency.Of(command.Urgency, command.UrgencyReason), consent, now,
+            eventType, command.Layer, command.Language, command.Variables);
         if (reported.IsFailure)
             return Result.Failure<CreateCaseResponse>(reported.Error);
 
@@ -104,16 +121,35 @@ public sealed class CreateCaseHandler(
         var remaining = careCase.RemainingNeeds()
             .Select(n => new NeedInput(n.Type, n.Quantity, n.Note))
             .ToList();
+        var attending = careCase.AttendingLayers();
+        var officialFirst = careCase.Layer is IncidentLayer.Emergency
+                or IncidentLayer.Catastrophe
+            || (careCase.EventType == IncidentEventType.EmotionalDistressSignal
+                && attending.Contains(IncidentLayer.Emergency));
+        var nextSteps = new List<string>
+        {
+            "Tell the person the report arrived and help is being arranged.",
+            "Stay with the person if it is safe and they consent.",
+            "Check get_case_status for commitments, who brings what and by when."
+        };
+        if (officialFirst)
+            nextSteps.Insert(0,
+                "This incident is attended by official services of the " +
+                "territory: if there is immediate risk, contact the " +
+                "territory emergency number first; Eleos accompanies and " +
+                "never replaces them.");
         var logistics = new LogisticsConfirmation(
             "received",
             "Report received by Eleos. Resources already at the scene are " +
             "counted; coordination mobilises only the remaining needs. No " +
             "commitment is confirmed yet.",
-            ["Tell the person the report arrived and help is being arranged.",
-             "Stay with the person if it is safe and they consent.",
-             "Check get_case_status for commitments, who brings what and by when."],
+            nextSteps,
             []);
         return Result.Success(new CreateCaseResponse(
-            careCase.Id, careCase.ToPublicView(), remaining, logistics));
+            careCase.Id, careCase.ToPublicView(), remaining, logistics,
+            careCase.Variables
+                .Select(v => new IncidentVariableInput(
+                    v.Key, v.TextValue, v.NumberValue, v.BoolValue))
+                .ToList()));
     }
 }
