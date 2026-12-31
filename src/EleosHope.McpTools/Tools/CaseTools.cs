@@ -98,7 +98,11 @@ public sealed class CaseTools(
         "travel and one day after the last arrival, then leaves the console. " +
         "deliveryPoint (exact meeting point) appears only on incidents your person " +
         "reported or where they accepted a commitment; a merely proposed incident " +
-        "shows the public area alone.")]
+        "shows the public area alone. Each resource names its type and reserved " +
+        "quantity; originName/originAddress/originLatitude/originLongitude appear " +
+        "only after acceptance, so monitor and provider both see what travels, " +
+        "from where and to which meeting point, and the console can draw the " +
+        "origin-to-destination route once departure is confirmed.")]
     public async Task<string> ListMyIncidents(
         CancellationToken cancellationToken = default) =>
         ToolSupport.Ok(await listMyIncidents.HandleAsync(

@@ -2,7 +2,9 @@
 #
 # Hace, en el orden que funciona, todo lo que antes era manual:
 #   1) git pull (solo avance rapido; si hay conflicto, para y lo dice)
-#   2) recrea api, worker y gateway con Docker Compose
+#   2) levanta SeaweedFS (videos del flujo) y recrea api, worker y
+#      gateway con Docker Compose; sube los videos que falten al
+#      bucket y verifica que la Api los sirve
 #   3) espera a que el Gateway responda en local (/health)
 #   4) cierra el host viejo del tunel (queda muerto al recrear Docker)
 #   5) relanza el tunel en una ventana nueva y verifica la URL publica
@@ -84,14 +86,23 @@ if (-not $SinPull) {
     }
 }
 
-# 2) Recrear servicios
+# 2) SeaweedFS primero: sin el, /unirse/videos/* responde 404 y la
+# pagina y la consola se quedan sin videos (2026-12-31). Es servicio
+# de datos (sin perfil app); up -d no lo recrea si ya corre.
+Write-Host '== docker compose up -d seaweedfs =='
+$seaweedArgs = @('compose', '--env-file', '.env.dev', '-f', 'docker-compose.dev.yml', 'up', '-d', 'seaweedfs')
+if ((Invoke-Native 'docker' $seaweedArgs) -ne 0) {
+    throw 'docker compose fallo levantando seaweedfs. Mira el error de arriba; el tunel no se toco.'
+}
+
+# 3) Recrear servicios
 Write-Host "== docker compose up -d --build $($Servicios -join ' ') =="
 $composeArgs = @('compose', '--env-file', '.env.dev', '-f', 'docker-compose.dev.yml', '--profile', 'app', 'up', '-d', '--build') + $Servicios
 if ((Invoke-Native 'docker' $composeArgs) -ne 0) {
     throw 'docker compose fallo. Mira el error de arriba; el tunel no se toco.'
 }
 
-# 3) Esperar al Gateway en local antes de tocar el tunel
+# 4) Esperar al Gateway en local antes de tocar el tunel
 Write-Host "== Esperando al Gateway en http://localhost:$port/health =="
 $deadline = (Get-Date).AddSeconds(180)
 $healthy = $false
@@ -108,7 +119,44 @@ if (-not $healthy) {
 }
 Write-Host 'Gateway en marcha.'
 
-# 4) Cerrar el host viejo de ESTE tunel (solo ese, ningun otro proceso)
+# 5) Videos del flujo en el bucket: sube solo los que falten. Si
+# faltan los archivos fuente o las claves en .env.dev, lo dice con el
+# paso exacto y sigue: la app ya esta actualizada, solo faltarian los
+# videos. Publicar videos nuevos: .\subir-videos-flujo.ps1 (sin
+# -SoloSiFaltan sobrescribe todas las claves).
+$missingVideos = @()
+foreach ($n in 1..5) {
+    foreach ($ext in 'mp4', 'jpg') {
+        if (-not (Test-Path "assets\flow-videos\fase-$n.$ext")) {
+            $missingVideos += "assets\flow-videos\fase-$n.$ext"
+        }
+    }
+}
+if (-not $envDev['SEAWEEDFS_ACCESS_KEY'] -or -not $envDev['SEAWEEDFS_SECRET_KEY']) {
+    Write-Host 'AVISO videos: faltan SEAWEEDFS_ACCESS_KEY / SEAWEEDFS_SECRET_KEY en .env.dev (copialas de .env.dev.example y cambia el secreto); no pude comprobar el bucket.'
+} elseif ($missingVideos.Count -gt 0) {
+    Write-Host "AVISO videos: faltan archivos fuente: $($missingVideos -join ', '). Colocalos ahi y corre .\subir-videos-flujo.ps1; si el bucket ya los tiene, se siguen viendo."
+} else {
+    Write-Host '== Videos del flujo: subir los que falten =='
+    try {
+        & (Join-Path $PSScriptRoot 'subir-videos-flujo.ps1') -SoloSiFaltan
+    } catch {
+        Write-Host "AVISO videos: no pude subirlos ($($_.Exception.Message)). Corre .\subir-videos-flujo.ps1 a mano."
+    }
+}
+# Verificacion real de lo servido (Range de 1 byte, como el movil).
+try {
+    $videoResp = Invoke-WebRequest -Uri "http://localhost:$port/unirse/videos/fase-1.mp4" -UseBasicParsing -TimeoutSec 10 -Headers @{ Range = 'bytes=0-0' }
+    if ($videoResp.StatusCode -in 200, 206) {
+        Write-Host 'Videos del flujo servidos por la Api (/unirse/videos/fase-1.mp4 OK).'
+    } else {
+        Write-Host "AVISO videos: /unirse/videos/fase-1.mp4 respondio $($videoResp.StatusCode). Corre .\subir-videos-flujo.ps1 y revisa seaweedfs."
+    }
+} catch {
+    Write-Host "AVISO videos: /unirse/videos/fase-1.mp4 no responde ($($_.Exception.Message)). Corre .\subir-videos-flujo.ps1 y revisa: docker compose --env-file .env.dev -f docker-compose.dev.yml logs seaweedfs"
+}
+
+# 6) Cerrar el host viejo de ESTE tunel (solo ese, ningun otro proceso)
 $oldHosts = Get-CimInstance Win32_Process -Filter "Name = 'devtunnel.exe'" -ErrorAction SilentlyContinue |
     Where-Object { $_.CommandLine -match 'host' -and $_.CommandLine -match [regex]::Escape($tunnelId) }
 foreach ($proc in $oldHosts) {
@@ -117,7 +165,7 @@ foreach ($proc in $oldHosts) {
 }
 if ($oldHosts) { Start-Sleep -Seconds 2 }
 
-# 5) Relanzar el tunel en ventana nueva y verificar la URL publica
+# 7) Relanzar el tunel en ventana nueva y verificar la URL publica
 Write-Host '== Relanzando el tunel =='
 Start-Process -FilePath 'powershell.exe' -ArgumentList @(
     '-NoExit', '-ExecutionPolicy', 'Bypass', '-File',

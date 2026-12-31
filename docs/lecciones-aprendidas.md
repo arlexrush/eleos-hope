@@ -752,3 +752,29 @@ de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.
   `accept_commitment`, `get_case_status` con acceso de seguimiento
   desde la aceptación, `list_my_incidents`); nunca antes, nunca a
   terceros, nunca por correo/Telegram/bandeja. Spec de consola v1.39.
+- Consola app mínima v2.0 y vídeos que no llegaban al actualizar
+  (2026-12-31): Arlex cerró el flujo completo y dictaminó que la
+  consola «deja mucho de desear, se actualiza repetidamente e
+  interrumpe la experiencia de usuario»: encabezado solo logo y
+  usuario autenticado, autenticación sin refrescos visibles, flujo
+  del reporte avanzando por pasos tipo Uber Eats, mapa
+  origen→destino tras confirmar la salida, direcciones y recursos
+  visibles para monitor y proveedor tras aceptar, y nada más. La
+  spec v2.0 sustituye el layout de tarjetas 0–10: identidad leída
+  una vez y encabezado fuera de todo ciclo de actualización, una
+  sola vista (vídeo de unión sin mandato / dos acciones / flujo en
+  curso), pasos literales por rol solo con estado real del servidor,
+  mapa esquemático «Ruta orientativa» solo tras la salida y
+  actualización silenciosa dato a dato solo del flujo. Huecos de
+  datos corregidos en servidor: `list_my_incidents` no nombraba el
+  recurso ni el origen, así que ningún agente podía mostrar qué va
+  en camino ni dibujar la ruta; ahora cada recurso trae
+  `resource`/`reservedQuantity` desde la propuesta y
+  `originName`/`originAddress`/`originLatitude`/`originLongitude`
+  solo tras aceptar, junto al `deliveryPoint` de destino. Y
+  SeaweedFS estaba en el compose y la Api servía los vídeos, pero
+  `actualizar-eleos.ps1` ni levantaba SeaweedFS ni subía nada y la
+  Api no dependía de él: actualizar podía dejar
+  `/unirse/videos/*` en 404. Ahora el script levanta SeaweedFS,
+  sube solo los vídeos que falten (`-SoloSiFaltan`) y verifica el
+  vídeo servido; la Api depende de `seaweedfs` en el compose.

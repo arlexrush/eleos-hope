@@ -43,11 +43,13 @@ public sealed class OnboardingPromptTests
         Assert.DoesNotContain("solicitante", prompt);
         // Conversational UX model (Arlex, 2026-12-17): MCP is for agents.
         Assert.Contains("El MCP es para ti, mi agente, no para mí", prompt);
-        Assert.Contains("formularios de reporte y recursos son opcionales", prompt);
+        Assert.Contains("sin formularios en la consola", prompt);
+        Assert.Contains("app mínima", prompt);
+        Assert.Contains("sin refrescar la autenticación", prompt);
         Assert.Contains("por chat o", prompt);
         Assert.Contains("confirmación logística", prompt);
         Assert.Contains("pregunta de reporte o recurso", prompt);
-        Assert.Contains("formulario o asistencia por texto o voz", prompt);
+        Assert.Contains("mapa tras la salida", prompt);
         // Silence while building (Arlex, 2026-12-17): no process narration.
         Assert.Contains("constrúyela en silencio", prompt);
         Assert.Contains("ningún texto mientras la generas", prompt);
@@ -79,6 +81,43 @@ public sealed class OnboardingPromptTests
         Assert.DoesNotContain(" ", chatGpt);
         Assert.DoesNotContain(" ", claude);
     }
+    [Fact]
+    public void JoinPage_OnePrimaryAction_FourEqualAgents()
+    {
+        // Expert rebuild (Arlex, 2026-12-31): value and trust first,
+        // one primary action, four agents visually equal, flow with
+        // videos after the action, connector help collapsed, invite
+        // QR in its own card, no manual-login prominence.
+        var html = OnboardingEndpoints.BuildJoinBody(Resource, Issuer);
+
+        Assert.Contains("Elegir mi agente", html);
+        Assert.Contains("Sin usuario ni contraseña", html);
+        Assert.Equal(4, html.Split("class=\"agent\"").Length - 1);
+        foreach (var name in new[] { "Muse", "Gemini", "ChatGPT", "Claude" })
+            Assert.Contains("Unirme con " + name, html);
+        Assert.DoesNotContain("class=\"secondary\" onclick=\"joinAgent", html);
+        Assert.True(html.IndexOf("id=\"agentes\"", StringComparison.Ordinal)
+            < html.IndexOf("id=\"juego\"", StringComparison.Ordinal));
+        Assert.Contains("/unirse/videos/fase-1.mp4", html);
+        Assert.Contains("Escaneas el QR", html);
+        Assert.Equal(2, html.Split("details class=\"agent-help\"").Length - 1);
+        Assert.Contains("id=\"invitar\"", html);
+        Assert.Contains("/unirse/qr.svg", html);
+        Assert.Contains("nadie puede unirse como otra persona", html);
+        Assert.Contains("112", html);
+        // Bidirectional navigation (Arlex, 2026-12-31): page ->
+        // console access is visible and honest (console lives in
+        // the agent); console -> page is in the canonical spec.
+        Assert.Contains("¿Ya tienes tu consola? Ábrela en tu agente", html);
+        Assert.Contains("Tu consola vive dentro de tu agente", html);
+        var shell = PageShell.Wrap("Únete", html);
+        Assert.Contains("Mi consola", shell);
+        Assert.Contains("href=\"/unirse#agentes\"", shell);
+        var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
+        Assert.Contains("«Conectar a mi gente»", spec);
+        Assert.Contains("navegación bidireccional página ↔ consola", spec);
+    }
+
     [Fact]
     public void ConnectorInstructions_CoverClaudeAndChatGpt()
     {
@@ -139,102 +178,97 @@ public sealed class OnboardingPromptTests
         Assert.Contains("herramienta `publish_capacity`", spec);
         Assert.Contains("No expuestos al voluntario", spec);
         Assert.Contains("próximamente", spec);
-        // Conversational UX model is the norm (Arlex, 2026-12-17).
+        // Conversational UX model is the norm (Arlex, 2026-12-17),
+        // now without forms in the console (2026-12-31).
         Assert.Contains("Modelo de experiencia", spec);
         Assert.Contains("El MCP es para los agentes, no para los humanos", spec);
         Assert.Contains("Interfaz obligatoria mínima", spec);
-        Assert.Contains("conexión,", spec);
-        Assert.Contains("sin", spec);
-        Assert.Contains("formularios de contraseña en la consola", spec);
-        Assert.Contains("Formularios opcionales", spec);
-        Assert.Contains("solo se muestran si la persona lo", spec);
-        Assert.Contains("Flujo principal conversacional", spec);
+        Assert.Contains("sin formularios de contraseña en la", spec);
+        Assert.Contains("sin formularios de reporte ni de recursos", spec);
         Assert.Contains("por chat o por voz", spec);
-        Assert.Contains("Confirmación logística", spec);
-        Assert.Contains("logistics", spec);
-        Assert.Contains("Ya estás dentro", spec);
-        // Initial flow + persistent session (Arlex, 2026-12-17).
-        Assert.Contains("Flujo inicial y sesión persistente", spec);
-        Assert.Contains("El QR lleva a la página /unirse", spec);
+        Assert.Contains("confirmación logística", spec);
+        // Persistent session: log in once, token refresh invisible.
         Assert.Contains("no debería loguearse otra vez", spec);
         Assert.Contains("refresh token rotativo", spec);
         Assert.Contains("sin pedir login de nuevo", spec);
-        Assert.Contains("si tiene algún reporte", spec);
-        Assert.Contains("poner algún recurso a disposición", spec);
-        Assert.Contains("asistas por texto o voz", spec);
+        Assert.Contains("pregunta de si tiene un reporte o un", spec);
         // Silence while building (Arlex, 2026-12-17).
         Assert.Contains("Silencio mientras construyes", spec);
-        Assert.Contains("no generes ningún texto", spec);
-        Assert.Contains("voy a leer la especificación", spec);
+        Assert.Contains("ningún texto mientras", spec);
         Assert.Contains("primer mensaje", spec);
-        Assert.Contains("una sola frase breve", spec);
         Assert.Contains("errores reales sí se comunican", spec);
-        // Cross-agent parity is normative (Arlex, 2026-12-20): same
-        // functionality, UX and UI in Muse, ChatGPT, Claude, Gemini.
-        Assert.Contains("Paridad entre agentes (norma verificable", spec);
-        Assert.Contains("mismas", spec);
-        Assert.Contains("funcionalidades, mismas características de experiencia de", spec);
-        Assert.Contains("Actualización silenciosa del estado (norma)", spec);
-        Assert.Contains("nunca reinicia la página ni", spec);
-        Assert.Contains("posición de lectura se conserva siempre", spec);
-        Assert.Contains("tarjeta", spec);
-        Assert.Contains("formularios abiertos y texto a medias", spec);
-        Assert.Contains("Sin animaciones de entrada repetidas", spec);
-        Assert.Contains("Botones nunca muertos", spec);
-        Assert.Contains("Ya estoy consultando a Eleos por esta incidencia", spec);
-        Assert.Contains("confirmando» eterno", spec);
-        Assert.Contains("caduca con motivo y reintento", spec);
-        Assert.Contains("Tarjetas tocables y panel de seguimiento (norma)", spec);
-        Assert.Contains("sin pines inventados", spec);
-        Assert.Contains("Estoy en el sitio · poner el", spec);
-        Assert.Contains("No quedó compartida", spec);
-        Assert.Contains("Checklist de paridad entre agentes", spec);
-        Assert.Contains("criterio de aceptación", spec);
-        // Closed contract (Arlex, 2026-12-29): exact card layout,
-        // literal texts, exact states, closed button map, exact
-        // connections per environment, defined CORS policy, no
-        // manual registration of another user, conformance
-        // checklist, and ask instead of inventing.
-        Assert.Contains("Contrato cerrado: sin margen de desviación", spec);
-        Assert.Contains("en todos los", spec);
-        Assert.Contains("agentes debe aparecer prácticamente el mismo artefacto", spec);
-        Assert.Contains("Si algo no está en la especificación, no se inventa,", spec);
-        Assert.Contains("Layout exacto, tarjeta por tarjeta, en orden fijo", spec);
-        Assert.Contains("«Conectar mi gente»** (siempre, primera tarjeta)", spec);
-        Assert.Contains("«No tienes incidencias activas.»", spec);
-        Assert.Contains("Estados exactos: qué se muestra en cada uno", spec);
-        Assert.Contains("Conexiones exactas por entorno, sin pasos manuales", spec);
-        Assert.Contains("Develop (túnel)", spec);
-        Assert.Contains("https://auth.eleoshope.org", spec);
-        Assert.Contains("https://mcp.eleoshope.org/mcp", spec);
-        Assert.Contains("Política CORS definida", spec);
-        Assert.Contains("No hay CORS con credenciales", spec);
-        Assert.Contains("nunca se abre CORS a cualquier origen", spec);
-        Assert.Contains("prohibido el registro manual ajeno", spec);
-        Assert.Contains("No", spec);
-        Assert.Contains("debe haber registro manual con otro usuario que no sea", spec);
-        Assert.Contains("Mapa completo y cerrado: botón → herramienta o URL", spec);
-        Assert.Contains("«Publicar mi oferta»", spec);
-        Assert.Contains("list_on_duty_locations", spec);
-        Assert.Contains("Checklist de conformidad (verificar punto por punto", spec);
-        Assert.Contains("C-01", spec);
-        Assert.Contains("C-15", spec);
-        Assert.Contains("Componentes independientes y reutilizables", spec);
-        Assert.Contains("Estado general único que coordina", spec);
-        Assert.Contains("Fuente y cadencia por componente", spec);
-        Assert.Contains("Sin botones de actualizar en ningún", spec);
-        Assert.Contains("Fallo aislado", spec);
-        Assert.Contains("los demás siguen actualizándose", spec);
+        // Silent updates + never-dead buttons survive the redesign.
+        Assert.Contains("Actualización silenciosa, sin interrumpir", spec);
+        Assert.Contains("Posición de lectura, foco y texto a medias se", spec);
+        Assert.Contains("animaciones de entrada repetidas", spec);
+        Assert.Contains("nunca muertos", spec);
+        Assert.Contains("«Reintentar» solo dentro del flujo que", spec);
+        Assert.Contains("Checklist de conformidad (en silencio)", spec);
+        // App-minimal redesign (Arlex, 2026-12-31): header only
+        // logo + authenticated user, identity read once and never
+        // polled, one main view (join video / two actions / flow),
+        // Uber-Eats-like advancing flow, addresses after acceptance
+        // and origin->destination map only after departure. The
+        // v1.x card layout is gone.
+        Assert.Contains("app mínima", spec);
+        Assert.Contains("sustituye el layout de tarjetas 0–10", spec);
+        Assert.Contains("Encabezado (siempre, fijo, nunca se actualiza)", spec);
+        Assert.Contains("Solo dos cosas", spec);
+        Assert.Contains("Sin lema, sin insignia de estado, sin «Cerrar sesión»", spec);
+        Assert.Contains("se lee una sola vez al conectar", spec);
+        Assert.Contains("Prohibido", spec);
+        Assert.Contains("sondear `get_my_identity` periódicamente", spec);
+        Assert.Contains("la autenticación no se", spec);
+        Assert.Contains("actualiza en pantalla", spec);
+        Assert.Contains("«Sin ayuda en curso.»", spec);
+        Assert.Contains("«Reportar una situación» y «Ofrecer un recurso»", spec);
+        Assert.Contains("No existen en esta consola", spec);
+        Assert.Contains("«Reporte recibido»", spec);
+        Assert.Contains("«Eleos está buscando ayuda»", spec);
+        Assert.Contains("«Proveedor propuesto»", spec);
+        Assert.Contains("«Solicitud recibida»", spec);
+        Assert.Contains("«Ayuda aceptada»", spec);
+        Assert.Contains("«Salida confirmada · en camino»", spec);
+        Assert.Contains("«Llegada confirmada»", spec);
+        Assert.Contains("nunca simula progreso, porcentaje ni tiempos", spec);
+        Assert.Contains("`resource` + `reservedQuantity`", spec);
+        Assert.Contains("«Desde»", spec);
+        Assert.Contains("originAddress", spec);
+        Assert.Contains("«Hasta»", spec);
+        Assert.Contains("deliveryPoint", spec);
+        Assert.Contains("Mapa tras confirmar la salida", spec);
+        Assert.Contains("«Ruta orientativa»", spec);
+        Assert.Contains("no una ruta de calles", spec);
+        Assert.Contains("Eleos aún no tiene", spec);
+        Assert.Contains("coordenadas para dibujar la ruta", spec);
+        Assert.Contains("El encabezado y la identidad no entran en ningún", spec);
         Assert.Contains("Actualización silenciosa real, dato a dato", spec);
-        Assert.Contains("Solo cambia el", spec);
-        Assert.Contains("dato que cambió, dentro de su componente", spec);
         Assert.Contains("Prohibido repintar la tarjeta entera", spec);
-        Assert.Contains("Sin saltos ni parpadeo", spec);
-        Assert.Contains("salto de scroll", spec);
-        Assert.Contains("Datos nuevos sin desplazar", spec);
-        Assert.Contains("Contexto intocable durante la actualización", spec);
-        Assert.Contains("Aceptación observable", spec);
+        Assert.Contains("Sin botones de actualizar", spec);
         Assert.Contains("la actualización no es silenciosa y no se", spec);
+        Assert.Contains("Mapa completo y cerrado: botón → herramienta o URL", spec);
+        Assert.Contains("«Confirmar salida»", spec);
+        Assert.Contains("«Confirmar llegada»", spec);
+        Assert.Contains("C-01", spec);
+        Assert.Contains("C-12", spec);
+        // Bidirectional page <-> console navigation (2026-12-31):
+        // one visible link, outside the header, plain GET, and it
+        // never logs out, switches account or re-authenticates.
+        Assert.Contains("«Conectar a mi gente»", spec);
+        Assert.Contains("Navegación bidireccional página ↔ consola", spec);
+        Assert.Contains("presente en los tres estados A, B y C", spec);
+        Assert.Contains("nunca en el encabezado", spec);
+        Assert.Contains("sin tokens,", spec);
+        Assert.Contains("sin parámetros de identidad", spec);
+        Assert.Contains("no cierra sesión, no cambia de", spec);
+        Assert.Contains("cuenta, no reautentica a nadie", spec);
+        Assert.Contains("GET https://auth.eleoshope.org/unirse (enlace simple", spec);
+        Assert.Contains("C-13", spec);
+        Assert.DoesNotContain("«Conectar mi gente»** (siempre, primera tarjeta)", spec);
+        Assert.DoesNotContain("Tarjetas 0–10 en el orden fijo exacto", spec);
+        Assert.DoesNotContain("«Mi ubicación»** (solo con mandato)", spec);
+        Assert.DoesNotContain("«Avisos por Telegram»**", spec);
+        Assert.DoesNotContain("«Publicar mi oferta»", spec);
     }
 
     [Fact]
@@ -242,10 +276,10 @@ public sealed class OnboardingPromptTests
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
 
-        Assert.Equal("1.39", OnboardingEndpoints.ConsoleSpecVersion);
-        Assert.Contains("consola de referencia es la construida por Gemini", spec);
-        Assert.Contains("no", spec);
-        Assert.Contains("inventar otra", spec);
+        Assert.Equal("2.0", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Contains("app mínima", spec);
+        Assert.Contains("Encabezado petróleo con", spec);
+        Assert.Contains("logo y usuario", spec);
         Assert.Contains("Diseño (norma obligatoria)", spec);
         Assert.Contains("#0f3542", spec);
         Assert.Contains("#1f6f5c", spec);
@@ -262,40 +296,36 @@ public sealed class OnboardingPromptTests
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
 
         Assert.Contains("gráfico antes que texto", spec);
-        Assert.Contains("Una acción principal", spec);
+        Assert.Contains("Una acción principal por estado", spec);
         Assert.Contains("#f2b544", spec);
         Assert.Contains("#e8836b", spec);
-        Assert.Contains("Patrones por tarea", spec);
-        Assert.Contains("Estoy de servicio", spec);
-        Assert.Contains("Microcopy exacto", spec);
-        Assert.Contains("borrador local", spec);
-        Assert.Contains("Movimiento, animación y 3D didáctico", spec);
-        Assert.Contains("Flujo guiado automático en 5 fases", spec);
-        Assert.Contains("avanza solo a", spec);
+        Assert.Contains("sin formularios de reporte ni de recursos", spec);
+        Assert.Contains("Borrador local", spec);
+        Assert.Contains("Vídeo por fase encima del flujo de unión", spec);
+        Assert.Contains("solo en el", spec);
+        Assert.Contains("estado A", spec);
+        Assert.Contains("Avanza solo a la", spec);
         Assert.Contains("bucle continuo, sin parar", spec);
         Assert.Contains("Usuario autenticado visible siempre", spec);
-        Assert.Contains("nombre y correo de la cuenta Eleos", spec);
-        Assert.Contains("Sin botones Atrás ni", spec);
-        Assert.Contains("Empezar/Siguiente", spec);
+        Assert.Contains("Sin botones Atrás ni Empezar/Siguiente", spec);
         Assert.Contains("no hay autoplay, avance ni", spec);
         Assert.Contains("Sin arrastre y sin 3D", spec);
-        Assert.Contains("Vídeo por fase encima del flujo", spec);
         Assert.Contains("/unirse/videos/fase-1.mp4", spec);
-        Assert.Contains("nunca los", spec);
-        Assert.Contains("regenera el agente", spec);
+        Assert.Contains("nunca los regenera el", spec);
         Assert.Contains("SeaweedFS", spec);
-        Assert.Contains("Sin texto bajo el vídeo", spec);
+        Assert.Contains("sin texto bajo el vídeo", spec);
         Assert.Contains("prefers-reduced-motion", spec);
         Assert.Contains("nunca simula progreso", spec);
-        Assert.Contains("Responsabilidad y ubicación", spec);
-        Assert.Contains("te encargas de construir la", spec);
-        Assert.Contains("embebida en tu espacio de trabajo", spec);
-        Assert.Contains("persistente y reutilizable", spec);
-        Assert.Contains("No derives a la persona a webs externas", spec);
         Assert.Contains("activa al instante", spec);
-        Assert.Contains("nadie espera aprobación", spec);
-        Assert.Contains("monitor y proveedor, sin esperas", spec);
+        Assert.Contains("sin esperar", spec);
+        Assert.Contains("aprobación", spec);
+        Assert.Contains("monitor y", spec);
+        Assert.Contains("proveedor. No hay elección", spec);
         Assert.DoesNotContain("Pendiente de aprobación", spec);
+        // With a mandate the join video leaves the console: the
+        // public page keeps it, the app does not.
+        Assert.Contains("En cuanto hay mandato, el vídeo", spec);
+        Assert.Contains("desaparece y no vuelve mientras el mandato viva", spec);
     }
 
     [Fact]
@@ -361,6 +391,40 @@ public sealed class OnboardingPromptTests
         Assert.Contains("muted", guide);
         Assert.Contains("controls", guide);
         Assert.True(guide.IndexOf("flowVideo") < guide.IndexOf("flowPath"));
+    }
+
+    [Fact]
+    public void SeaweedFs_UpdatePathBringsVideosUp()
+    {
+        // 2026-12-31: compose had SeaweedFS and the Api served the
+        // videos, but actualizar-eleos.ps1 never started SeaweedFS
+        // nor uploaded anything, and the Api did not depend on it:
+        // an update could leave /unirse/videos/* at 404.
+        var compose = RepoFile("docker-compose.dev.yml");
+        Assert.Contains("seaweedfs:", compose);
+        Assert.Contains("chrislusf/seaweedfs", compose);
+        Assert.Contains("seaweedfs-data:/data", compose);
+        Assert.Contains("Media__S3Endpoint: ${MEDIA_S3_ENDPOINT_CONTAINER:-http://seaweedfs:8333}", compose);
+        var apiDepends = compose.IndexOf("seaweedfs:\n        condition: service_started", StringComparison.Ordinal);
+        Assert.True(apiDepends >= 0, "Api must depend on seaweedfs.");
+
+        var update = RepoFile("actualizar-eleos.ps1");
+        Assert.Contains("'up', '-d', 'seaweedfs'", update);
+        Assert.Contains("subir-videos-flujo.ps1') -SoloSiFaltan", update);
+        Assert.Contains("/unirse/videos/fase-1.mp4", update);
+
+        var upload = RepoFile("subir-videos-flujo.ps1");
+        Assert.Contains("param([switch]$SoloSiFaltan)", upload);
+        Assert.Contains("assets\\flow-videos\\fase-$n.$ext", upload);
+    }
+
+    private static string RepoFile(string relativePath)
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Dockerfile")))
+            dir = dir.Parent;
+        Assert.NotNull(dir);
+        return File.ReadAllText(Path.Combine(dir!.FullName, relativePath));
     }
 
     [Fact]

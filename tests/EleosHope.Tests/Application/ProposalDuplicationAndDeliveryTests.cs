@@ -60,7 +60,8 @@ public class ProposalDuplicationAndDeliveryTests
         _provider = Provider.Register(
             _providerActorId, ProviderKind.Person, "Hijo").Value;
         var node = _provider.AddNode("San Marcelino",
-            ServiceArea.Create(GeoPoint.Create(39.4550, -0.3880).Value, 10).Value);
+            ServiceArea.Create(GeoPoint.Create(39.4550, -0.3880).Value, 10).Value,
+            "Calle Ejemplo 1, San Marcelino");
         var offer = _provider.PublishCapacity(
             node.Id, ResourceType.Food, Capacity.Create(offerQuantity).Value,
             new Schedule(TimeWindow.Create(Now.AddHours(-1), Now.AddHours(12)).Value),
@@ -193,6 +194,15 @@ public class ProposalDuplicationAndDeliveryTests
             .HandleAsync(new ListMyIncidentsQuery());
         var cardBefore = Assert.Single(incidentsBefore.Value.Active);
         Assert.Null(cardBefore.DeliveryPoint);
+        // The resource is named from the proposal on, but its origin
+        // address/point stay hidden until acceptance (2026-12-31).
+        var resourceBefore = Assert.Single(cardBefore.Resources);
+        Assert.Equal(ResourceType.Food, resourceBefore.Resource);
+        Assert.Equal(1, resourceBefore.ReservedQuantity);
+        Assert.Null(resourceBefore.OriginName);
+        Assert.Null(resourceBefore.OriginAddress);
+        Assert.Null(resourceBefore.OriginLatitude);
+        Assert.Null(resourceBefore.OriginLongitude);
 
         Assert.True((await Acceptor().HandleAsync(
             new AcceptCommitmentCommand(commitmentId))).IsSuccess);
@@ -211,6 +221,26 @@ public class ProposalDuplicationAndDeliveryTests
             .HandleAsync(new ListMyIncidentsQuery());
         var cardAfter = Assert.Single(incidentsAfter.Value.AwaitingConfirmation);
         Assert.Equal(CaseLat, cardAfter.DeliveryPoint!.Latitude);
+        // After acceptance the provider sees what travels, from where
+        // (origin address + point) and to which meeting point, so the
+        // app-minimal console can draw origin -> destination.
+        var resourceAfter = Assert.Single(cardAfter.Resources);
+        Assert.Equal(ResourceType.Food, resourceAfter.Resource);
+        Assert.Equal("San Marcelino", resourceAfter.OriginName);
+        Assert.Equal("Calle Ejemplo 1, San Marcelino", resourceAfter.OriginAddress);
+        Assert.Equal(39.4550, resourceAfter.OriginLatitude);
+        Assert.Equal(-0.3880, resourceAfter.OriginLongitude);
+
+        // The reporting monitor sees the same origin/destination pair.
+        var monitorIncidents = await new ListMyIncidentsHandler(
+                _cases, _commitments, _providers, _clock,
+                new FakeCurrentActor(_monitorId, ActorRole.Monitor,
+                    Scopes.CasesReadOwn))
+            .HandleAsync(new ListMyIncidentsQuery());
+        var monitorCard = Assert.Single(monitorIncidents.Value.AwaitingConfirmation);
+        Assert.Equal(CaseLat, monitorCard.DeliveryPoint!.Latitude);
+        Assert.Equal("Calle Ejemplo 1, San Marcelino",
+            Assert.Single(monitorCard.Resources).OriginAddress);
 
         // A third party still gets nothing.
         var stranger = await StatusFor(Guid.NewGuid(), ActorRole.Provider)

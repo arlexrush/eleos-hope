@@ -3,6 +3,7 @@ using EleosHope.Application.Common;
 using EleosHope.Domain.Cases.Enums;
 using EleosHope.Domain.Coordination.Enums;
 using EleosHope.Domain.Identity.Enums;
+using EleosHope.Domain.Providers.Enums;
 using EleosHope.Domain.SharedKernel.Results;
 
 namespace EleosHope.Application.Features.Cases;
@@ -20,7 +21,19 @@ public sealed record ConsoleResourceState(
     DateTimeOffset? ArrivalConfirmedAt,
     /// <summary>True when this person is the one who must confirm next
     /// (provider: departure; reporting monitor: arrival).</summary>
-    bool AwaitingMyConfirmation);
+    bool AwaitingMyConfirmation,
+    // App-minimal console (Arlex, 2026-12-31): both sides must know
+    // what resource is travelling. Resource travels from proposal on;
+    // the origin name/address/point only after acceptance, together
+    // with the incident DeliveryPoint (destination), so the console
+    // can show addresses and draw origin -> destination once the
+    // departure is confirmed. Before acceptance all origin fields
+    // are null: a proposal still reveals only the public area.
+    ResourceType? Resource = null,
+    string? OriginName = null,
+    string? OriginAddress = null,
+    double? OriginLatitude = null,
+    double? OriginLongitude = null);
 
 /// <summary>
 /// One incident card for the console. Section is "activa" while help
@@ -113,15 +126,31 @@ public sealed class ListMyIncidentsHandler(
             if (!travelling && !hasArrival && relevant.Count > 0)
                 continue;
 
-            var resources = relevant.Select(c => new ConsoleResourceState(
-                c.Id, c.Status, HumanState(c.Status), c.ReservedQuantity,
-                providerById.GetValueOrDefault(c.ProviderId)?.DisplayName,
-                c.DepartureConfirmedAt, c.ArrivalConfirmedAt,
-                AwaitingMyConfirmation:
-                    (myProviderIds.Contains(c.ProviderId)
-                        && c.Status == CommitmentStatus.Accepted)
-                    || (iReported && c.Status is CommitmentStatus.Accepted
-                        or CommitmentStatus.DepartureConfirmed))).ToList();
+            var resources = relevant.Select(c =>
+            {
+                var provider = providerById.GetValueOrDefault(c.ProviderId);
+                var offer = provider?.CapacityOffers
+                    .FirstOrDefault(o => o.Id == c.OfferId);
+                // Origin details only once the commitment covers the
+                // need (accepted and beyond); never on a proposal.
+                var node = c.IsCovering && offer?.NodeId is { } nodeId
+                    ? provider?.Nodes.FirstOrDefault(n => n.Id == nodeId)
+                    : null;
+                return new ConsoleResourceState(
+                    c.Id, c.Status, HumanState(c.Status), c.ReservedQuantity,
+                    provider?.DisplayName,
+                    c.DepartureConfirmedAt, c.ArrivalConfirmedAt,
+                    AwaitingMyConfirmation:
+                        (myProviderIds.Contains(c.ProviderId)
+                            && c.Status == CommitmentStatus.Accepted)
+                        || (iReported && c.Status is CommitmentStatus.Accepted
+                            or CommitmentStatus.DepartureConfirmed),
+                    Resource: offer?.Resource,
+                    OriginName: node?.Name,
+                    OriginAddress: node?.Address,
+                    OriginLatitude: node?.Area.Center.Latitude,
+                    OriginLongitude: node?.Area.Center.Longitude);
+            }).ToList();
 
             // Differentiated sections: "por_confirmar" groups every
             // card where a resource awaits a departure/arrival
@@ -131,8 +160,7 @@ public sealed class ListMyIncidentsHandler(
                     or CommitmentStatus.DepartureConfirmed or CommitmentStatus.ArrivalConfirmed)
                 ? "por_confirmar" : "activa";
             var iAccepted = mine.Any(c => myProviderIds.Contains(c.ProviderId)
-                && c.Status is CommitmentStatus.Accepted
-                    or CommitmentStatus.DepartureConfirmed);
+                && c.IsCovering);
             var incident = new ConsoleIncident(
                 careCase.Id, careCase.PublicLocation.Area, careCase.Status,
                 section, iReported && iProvide ? "monitor_y_proveedor"
