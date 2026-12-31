@@ -22,6 +22,16 @@ public sealed class CommitmentConfiguration : IEntityTypeConfiguration<Commitmen
         builder.HasIndex(c => c.CaseId);
         builder.HasIndex(c => c.ProviderId);
         builder.HasIndex(c => c.OfferId);
+        // One live proposal per case and offer, enforced by the
+        // database (2026-12-31): concurrent coordination runs (event
+        // handlers racing the deadline-watcher sweep) both assessed
+        // "no pending proposal" and both proposed, because the
+        // capacity offer lives in its own table without a concurrency
+        // token. The loser now fails on save and its retry sees the
+        // pending proposal instead of duplicating it.
+        builder.HasIndex(c => new { c.CaseId, c.OfferId })
+            .IsUnique()
+            .HasFilter("\"Status\" = 'Proposed'");
         builder.Property(c => c.Status).HasConversion<string>().HasMaxLength(32).IsRequired();
         builder.Property(c => c.ExpiresAt).IsRequired();
         builder.Property(c => c.NearbyAlertSentAt);

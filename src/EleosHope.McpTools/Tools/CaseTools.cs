@@ -71,13 +71,17 @@ public sealed class CaseTools(
     }
 
     [McpServerTool(Name = "get_case_status"), Description(
-        "Read the status of a case you reported (or any case if you coordinate). " +
-        "Returns the public view, remaining needs and the logistics confirmation: " +
-        "commitments with provider name, reserved quantity and legs (who does what, " +
-        "by when) so you can tell your person what help arrives, plus the geographic " +
-        "coverage state (searching near, expanding search, nearest viable provider at " +
-        "X estimated minutes, or no viable provider yet): relay its message as-is. " +
-        "Never the exact location.")]
+        "Read the status of a case you reported, any case if you coordinate, or a " +
+        "case where your person accepted a commitment (tracking access begins at " +
+        "acceptance, never at proposal). Returns the public view, remaining needs " +
+        "and the logistics confirmation: commitments with provider name, reserved " +
+        "quantity and legs (who does what, by when) so you can tell your person " +
+        "what help arrives, plus the geographic coverage state (searching near, " +
+        "expanding search, nearest viable provider at X estimated minutes, or no " +
+        "viable provider yet): relay its message as-is. deliveryPoint (exact " +
+        "meeting point of the reporting monitor) is present only for the reporting " +
+        "monitor and the provider who accepted; it does not identify the person " +
+        "affected and must never be shared beyond whoever carries the resource.")]
     public async Task<string> GetCaseStatus(
         [Description("Case id.")] Guid caseId,
         CancellationToken cancellationToken = default) =>
@@ -91,7 +95,10 @@ public sealed class CaseTools(
         "your person must confirm next (provider confirms departure with " +
         "confirm_resource_departure; reporting monitor confirms arrival with " +
         "confirm_resource_arrival). An incident stays visible while resources " +
-        "travel and one day after the last arrival, then leaves the console.")]
+        "travel and one day after the last arrival, then leaves the console. " +
+        "deliveryPoint (exact meeting point) appears only on incidents your person " +
+        "reported or where they accepted a commitment; a merely proposed incident " +
+        "shows the public area alone.")]
     public async Task<string> ListMyIncidents(
         CancellationToken cancellationToken = default) =>
         ToolSupport.Ok(await listMyIncidents.HandleAsync(

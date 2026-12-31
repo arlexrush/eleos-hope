@@ -479,6 +479,15 @@ internal static class CoverageAssessment
                     || c.IsCovering));
             var threshold = CoveragePlanner.NextThreshold(options.WaveThresholds(), resolvedAttempts);
 
+            // One live proposal per provider and resource (real
+            // failure 2026-12-31): a provider who republished the
+            // same resource holds several offers, and proposing a
+            // second one while the first proposal is still pending
+            // shows the person two proposals for the same case.
+            var providersWithPending = mine
+                .Where(c => c.Status == CommitmentStatus.Proposed)
+                .Select(c => c.ProviderId).ToHashSet();
+
             var candidates = new List<CoverageCandidate>();
             var expiredRetryCandidates = new List<CoverageCandidate>();
             var reporterCandidates = new List<CoverageCandidate>();
@@ -491,7 +500,8 @@ internal static class CoverageAssessment
                     if (offer.Resource != resource
                         || offer.Capacity.Available < 1
                         || !offer.IsFresh(now)
-                        || !offer.Schedule.IsAvailableAt(now))
+                        || !offer.Schedule.IsAvailableAt(now)
+                        || providersWithPending.Contains(provider.Id))
                         continue;
                     var distance = DistanceOf(provider, offer, careCase.ExactLocation, dutyByActor);
                     // The provider's declared service area is its own

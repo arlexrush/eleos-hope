@@ -4,6 +4,7 @@ using EleosHope.Application.Features.Coordination;
 using Microsoft.Extensions.Options;
 using EleosHope.Domain.Cases.Aggregates;
 using EleosHope.Domain.Cases.Enums;
+using EleosHope.Domain.Coordination.Enums;
 using EleosHope.Domain.SharedKernel.Results;
 
 namespace EleosHope.Application.Features.Cases;
@@ -11,9 +12,12 @@ namespace EleosHope.Application.Features.Cases;
 public sealed record GetCaseStatusQuery(Guid CaseId);
 
 /// <summary>
-/// Status for the owner/coordinator, including the logistics
-/// confirmation (commitments and legs) the agent relays to its person.
-/// No exact location in this projection.
+/// Status for the reporting monitor, the coordinator, and — since
+/// 2026-12-31 — a provider whose commitment to this case was
+/// accepted, so they can follow the delivery they committed to.
+/// The exact meeting point travels only to the reporting monitor
+/// and that accepted provider; a merely proposed provider and any
+/// third party get neither access nor point.
 /// </summary>
 public sealed record CaseStatusResponse(
     Guid CaseId,
@@ -27,7 +31,8 @@ public sealed record CaseStatusResponse(
     // for the monitor — searching near, expanding the search, nearest
     // viable provider at X estimated minutes, or nobody viable yet.
     CoverageState Coverage,
-    IReadOnlyList<NeedCoverageState> NeedCoverage);
+    IReadOnlyList<NeedCoverageState> NeedCoverage,
+    DeliveryPoint? DeliveryPoint = null);
 
 public sealed class GetCaseStatusHandler(
     ICareCaseRepository cases,
@@ -52,16 +57,26 @@ public sealed class GetCaseStatusHandler(
         var careCase = await cases.GetByIdAsync(query.CaseId, cancellationToken);
         if (careCase is null)
             return Result.Failure<CaseStatusResponse>(ApplicationErrors.NotFound("Case"));
-        if (careCase.ReportedByActorId != current.ActorId && !Authorization.IsEleosCoordinadorOrAdmin(current))
+
+        var caseCommitments = await commitments.ListByCaseIdAsync(query.CaseId, cancellationToken);
+        var allProviders = await providers.ListAsync(cancellationToken);
+        var myProviderIds = allProviders
+            .Where(p => p.ActorId == current.ActorId).Select(p => p.Id).ToHashSet();
+        // Tracking access begins at acceptance, never at proposal:
+        // only a covering commitment (accepted and beyond) opens the
+        // case and its meeting point to its provider.
+        var iAccepted = caseCommitments.Any(c =>
+            myProviderIds.Contains(c.ProviderId) && c.IsCovering);
+        var iReported = careCase.ReportedByActorId == current.ActorId;
+        if (!iReported && !iAccepted && !Authorization.IsEleosCoordinadorOrAdmin(current))
             return Result.Failure<CaseStatusResponse>(
-                ApplicationErrors.Forbidden("Only the reporting monitor or a coordinator can read this case."));
+                ApplicationErrors.Forbidden(
+                    "Only the reporting monitor, a coordinator, or a provider " +
+                    "who accepted a commitment for this case can read it."));
 
         var remaining = careCase.RemainingNeeds()
             .Select(n => new NeedInput(n.Type, n.Quantity, n.Note))
             .ToList();
-
-        var caseCommitments = await commitments.ListByCaseIdAsync(query.CaseId, cancellationToken);
-        var allProviders = await providers.ListAsync(cancellationToken);
         var providerById = allProviders.ToDictionary(p => p.Id);
         var summaries = caseCommitments
             .Select(commitment => LogisticsConfirmation.Summarize(
@@ -86,6 +101,7 @@ public sealed class GetCaseStatusHandler(
             careCase.Id, careCase.Status, careCase.ToPublicView(),
             remaining, careCase.Observations.Count, careCase.Outcome, logistics,
             CoverageAssessment.Overall(needCoverage.Select(n => n.Coverage).ToList()),
-            needCoverage));
+            needCoverage,
+            iReported || iAccepted ? DeliveryPoint.For(careCase) : null));
     }
 }

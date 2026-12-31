@@ -58,7 +58,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "1.38";
+    public const string ConsoleSpecVersion = "1.39";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -715,6 +715,13 @@ public static class OnboardingEndpoints
             ## Protocolo de dignidad
             - Nunca fotos, nombres ni ubicación exacta de personas en
               situación vulnerable; se reporta la situación, no la identidad.
+            - Punto de encuentro: la propuesta solo da el barrio. Al
+              aceptar un compromiso, `accept_commitment` (y después
+              `get_case_status` y `list_my_incidents`) entrega
+              `deliveryPoint`, el punto exacto del monitor que reportó,
+              para llevarle el recurso; no identifica a la persona
+              afectada. Muéstralo solo a tu persona en su tarjeta de
+              incidencia aceptada, nunca en público ni antes de aceptar.
             - La ayuda nunca se condiciona a asistir a culto, orar o
               escuchar un mensaje religioso.
             - Emergencia: 112. Riesgo suicida: 024. La consola no diagnostica

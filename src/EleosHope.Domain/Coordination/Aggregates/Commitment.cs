@@ -101,6 +101,23 @@ public sealed class Commitment : AggregateRoot<Guid>
         return Result.Success();
     }
 
+    /// <summary>
+    /// Withdraws a still-proposed commitment because the need it was
+    /// proposed for is already covered (another provider accepted, or
+    /// it duplicated a proposal to the same provider). Terminal like
+    /// expiry, so it can never be accepted afterwards and its proposal
+    /// notice stops being actionable; no CommitmentExpired domain
+    /// event, because nothing timed out and coordination must not
+    /// treat the provider as silent.
+    /// </summary>
+    public Result WithdrawAsCovered()
+    {
+        if (Status != CommitmentStatus.Proposed)
+            return Result.Failure(new Error("commitment.state", "Only a proposed commitment can be withdrawn."));
+        Status = CommitmentStatus.Expired;
+        return Result.Success();
+    }
+
     public Result Decline()
     {
         if (Status != CommitmentStatus.Proposed)

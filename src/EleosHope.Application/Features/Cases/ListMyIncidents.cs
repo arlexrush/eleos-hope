@@ -36,7 +36,11 @@ public sealed record ConsoleIncident(
     string MyRole,
     DateTimeOffset ReportedAt,
     DateTimeOffset? VisibleUntil,
-    IReadOnlyList<ConsoleResourceState> Resources);
+    IReadOnlyList<ConsoleResourceState> Resources,
+    // Exact meeting point, only for the reporting monitor and for a
+    // provider whose commitment was accepted (2026-12-31); a merely
+    // proposed provider sees the public area alone.
+    DeliveryPoint? DeliveryPoint = null);
 
 public sealed record ListMyIncidentsResponse(
     DateTimeOffset ListedAt,
@@ -126,11 +130,15 @@ public sealed class ListMyIncidentsHandler(
             var section = resources.Any(r => r.Status is CommitmentStatus.Accepted
                     or CommitmentStatus.DepartureConfirmed or CommitmentStatus.ArrivalConfirmed)
                 ? "por_confirmar" : "activa";
+            var iAccepted = mine.Any(c => myProviderIds.Contains(c.ProviderId)
+                && c.Status is CommitmentStatus.Accepted
+                    or CommitmentStatus.DepartureConfirmed);
             var incident = new ConsoleIncident(
                 careCase.Id, careCase.PublicLocation.Area, careCase.Status,
                 section, iReported && iProvide ? "monitor_y_proveedor"
                     : iReported ? "monitor" : "proveedor",
-                careCase.ReportedAt, travelling ? null : visibleUntil, resources);
+                careCase.ReportedAt, travelling ? null : visibleUntil, resources,
+                iReported || iAccepted ? DeliveryPoint.For(careCase) : null);
             (section == "activa" ? active : awaiting).Add(incident);
         }
 

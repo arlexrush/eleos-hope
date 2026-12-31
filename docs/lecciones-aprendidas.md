@@ -727,3 +727,28 @@ de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.
   incidencia, también si expiró. Tests: re-propuesta tras expiración
   con ventana y aviso nuevos sin duplicar en barridos siguientes, y
   rechazo nunca re-propuesto con estado honesto.
+- Propuestas duplicadas y sin punto de entrega (2026-12-31): caso
+  Benimàmet Food x1, oferta del hijo Food x5; Claude mostró dos
+  propuestas (01:27 y 01:31), el hijo aceptó y la necesidad quedó
+  cubierta, pero ningún aviso daba la dirección exacta ni podía
+  consultar el caso. Causas en código: (1) el aviso de una propuesta
+  expirada/re-propuesta seguía en la bandeja como accionable junto a
+  la vigente, y aceptar una dejaba la otra viva; además la
+  coordinación concurrente (handlers de eventos contra el barrido del
+  DeadlineWatcher) podía proponer dos veces la misma oferta —la
+  oferta vive en su propia tabla sin token de concurrencia— y la
+  deduplicación de avisos era comprobar-y-luego-insertar sin índice
+  único (compromiso, tipo). (2) El punto exacto del caso no salía por
+  ninguna superficie: propuesta, aceptación, estado e incidencias
+  solo daban el barrio, y `get_case_status` rechazaba al proveedor
+  que había aceptado. Corrección: la bandeja oculta propuestas cuyo
+  compromiso ya no está vigente (historial con estado real), aceptar
+  retira duplicadas/sobrantes liberando capacidad, una sola propuesta
+  viva por proveedor y recurso aunque republice la oferta, índices
+  únicos parciales en BD (caso+oferta vigente; compromiso+tipo) con
+  limpieza previa en la migración, y `deliveryPoint` —punto de
+  encuentro del monitor, no identidad de la persona afectada— solo
+  tras aceptar y solo para el proveedor que aceptó (respuesta de
+  `accept_commitment`, `get_case_status` con acceso de seguimiento
+  desde la aceptación, `list_my_incidents`); nunca antes, nunca a
+  terceros, nunca por correo/Telegram/bandeja. Spec de consola v1.39.

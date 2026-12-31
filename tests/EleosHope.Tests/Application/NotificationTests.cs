@@ -1,5 +1,6 @@
 using EleosHope.Application.Abstractions;
 using EleosHope.Application.Features.Notifications;
+using EleosHope.Domain.Coordination.Aggregates;
 using EleosHope.Domain.Identity.Enums;
 using EleosHope.Domain.Notifications.Aggregates;
 using EleosHope.Domain.Notifications.Enums;
@@ -16,12 +17,17 @@ public class NotificationTests
     private FakeCurrentActor Provider() =>
         new(_providerActorId, ActorRole.Provider, Scopes.CommitmentsRespond);
 
+    private readonly FakeCommitmentRepository _commitments = new();
+
     private async Task<FakeNotificationInbox> SeedAsync()
     {
         var inbox = new FakeNotificationInbox();
+        var commitment = Commitment.Propose(
+            Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1, Now.AddHours(3));
+        _commitments.Store[commitment.Id] = commitment;
         await inbox.AddAsync(ActorNotification.Create(
             _providerActorId, NotificationKind.CommitmentProposed, Guid.NewGuid(),
-            Guid.NewGuid(), Guid.NewGuid(), "Campanar",
+            commitment.CaseId, commitment.Id, "Campanar",
             "Eleos te propone un compromiso en Campanar.",
             """[{"ownerActorId":"00000000-0000-0000-0000-000000000001","description":"Deliver food","dueAt":"2026-12-17T14:00:00+00:00"}]""",
             1, Now, Now.AddHours(3)));
@@ -37,7 +43,7 @@ public class NotificationTests
     public async Task ListMyNotifications_ReturnsOnlyOwn_WithLegs()
     {
         var inbox = await SeedAsync();
-        var handler = new ListMyNotificationsHandler(inbox, Provider());
+        var handler = new ListMyNotificationsHandler(inbox, _commitments, new FakeClock(Now), Provider());
 
         var result = await handler.HandleAsync(new ListMyNotificationsQuery());
 
@@ -52,7 +58,7 @@ public class NotificationTests
     public async Task MarkRead_ThenUnreadListIsEmpty()
     {
         var inbox = await SeedAsync();
-        var list = new ListMyNotificationsHandler(inbox, Provider());
+        var list = new ListMyNotificationsHandler(inbox, _commitments, new FakeClock(Now), Provider());
         var item = (await list.HandleAsync(new ListMyNotificationsQuery()))
             .Value.Notifications[0];
 
@@ -73,7 +79,7 @@ public class NotificationTests
     public async Task ListMyNotifications_WithoutScope_IsForbidden()
     {
         var handler = new ListMyNotificationsHandler(
-            new FakeNotificationInbox(),
+            new FakeNotificationInbox(), _commitments, new FakeClock(Now),
             new FakeCurrentActor(_providerActorId, ActorRole.Provider));
 
         var result = await handler.HandleAsync(new ListMyNotificationsQuery());

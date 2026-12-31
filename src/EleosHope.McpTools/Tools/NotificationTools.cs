@@ -22,8 +22,11 @@ public sealed class NotificationTools(
         "accept_commitment or decline_invitation before the deadline) and " +
         "logistics confirmations for monitors. Check on connect and " +
         "periodically during the session; relay each notice to your person " +
-        "in human language, then mark it read. Public area only, never an " +
-        "exact location.")]
+        "in human language, then mark it read. Proposal notices whose " +
+        "commitment already expired, was declined, accepted or withdrawn " +
+        "are not shown as actionable (includeRead shows them as history " +
+        "with commitmentStatus). Public area only, never an exact " +
+        "location: the exact meeting point arrives with accept_commitment.")]
     public async Task<string> ListMyNotifications(
         [Description("Include already-read notices too.")] bool includeRead = false,
         [Description("Maximum notices to return (1-50).")] int limit = 20,
