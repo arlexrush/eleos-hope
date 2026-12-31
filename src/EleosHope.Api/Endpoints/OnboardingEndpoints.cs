@@ -82,8 +82,8 @@ public static class OnboardingEndpoints
             "tu primer mensaje es mi " +
             "estado y tu pregunta de reporte o recurso. " +
             "Una app mínima: logo y mi usuario, sin refrescar la " +
-            "autenticación, flujo por pasos y mapa tras la " +
-            "salida; nada más. Conéctame " +
+            "autenticación, flujo por pasos y mapa desde el " +
+            "reporte; nada más. Conéctame " +
             "al MCP " +
             "en " + resource + " (OAuth), registrarme como " +
             "voluntario/a (activo al instante, sin esperar aprobación; " +
@@ -139,7 +139,10 @@ public static class OnboardingEndpoints
             aparezca el mapa con la ruta del origen al destino, tanto
             monitor como proveedor deben saber los detalles de
             direccion y que recursos van en camino. Por ahora no debe
-            tener mas nada.»
+            tener mas nada.» Corrección de Arlex (2026-12-31 01:47):
+            «Pues que al mapa aparezca luego de emitido un reporte».
+            El mapa nace con el reporte; la ruta sigue naciendo al
+            confirmar la salida.
 
             Esta v2.0 sustituye el layout de tarjetas 0–10 de v1.x.
             La consola es una app mínima de una sola vista: encabezado
@@ -273,9 +276,11 @@ public static class OnboardingEndpoints
               persona lo diga.
 
             ### Direcciones y recursos tras aceptar
-            Antes de aceptar, la propuesta solo muestra recurso,
-            cantidad, barrio (`publicArea`) y plazo: ni dirección
-            de origen ni punto exacto de destino.
+            Antes de aceptar, la propuesta al proveedor solo muestra
+            recurso, cantidad, barrio (`publicArea`) y plazo: ni
+            dirección de origen ni punto exacto de destino. El
+            monitor que reportó sí ve desde el reporte su propio
+            punto de encuentro en el mapa, como se define abajo.
             Tras aceptar, monitor y proveedor ven en el flujo, sin
             tocar nada más:
             - Qué va en camino: recurso, cantidad y proveedor.
@@ -290,25 +295,40 @@ public static class OnboardingEndpoints
             Si un dato no viene del servidor, se dice «Eleos aún no
             tiene este dato.» y no se rellena de memoria.
 
-            ### Mapa tras confirmar la salida
-            Solo cuando el estado es «Salida confirmada · en
-            camino» aparece el mapa, dentro del flujo, encima de
-            los pasos. Antes no hay mapa.
-            - Dos pines: origen (`originLatitude`/
-              `originLongitude`) y destino (`deliveryPoint`), con
-              la línea entre ambos rotulada «Ruta orientativa».
-              Es una línea origen→destino, no una ruta de calles:
-              no dibujes calles, giros ni tráfico inventados.
-            - Al monitor, si `track_case_resources` devuelve
-              posición viva (`positionSource` Live), un punto
-              sobre la línea con esa posición y su hora; distancia
-              y «Llega en unos X min» solo si el servidor los da,
-              diciendo que es estimación. Posición desconocida se
-              dice tal cual; nunca se inventa una hora de llegada.
-            - Al proveedor, el mismo mapa origen→destino con sus
-              direcciones; sin ETA inventada.
-            - Si faltan coordenadas, no hay mapa falso: se muestran
-              las direcciones y la línea «Eleos aún no tiene
+            ### Mapa desde el reporte
+            El mapa aparece en cuanto se emite el reporte, dentro
+            del flujo y encima de los pasos; no espera a la salida.
+            Crece solo con datos reales del servidor, por fases:
+            - **Desde el reporte** (monitor que reportó): pin de
+              destino en su punto de encuentro (`deliveryPoint`) y
+              la zona (`publicArea`) rotulada junto al pin. Sin
+              pin de origen y sin línea de ruta: todavía no hay
+              proveedor que haya aceptado, y no se inventan.
+            - **Propuesta al proveedor, antes de aceptar**: mapa de
+              la zona (`publicArea`) sin pin exacto de destino, sin
+              origen y sin ruta. El punto exacto no se expone antes
+              de aceptar ni a terceros.
+            - **Al aceptar**: se añaden el pin de origen
+              (`originLatitude`/`originLongitude`) y, para el
+              proveedor, el pin exacto de destino
+              (`deliveryPoint`). Monitor y proveedor ven ambos
+              pines y las direcciones «Desde»/«Hasta», pero todavía
+              sin línea de ruta.
+            - **Al confirmar la salida** («Salida confirmada · en
+              camino»): aparece la línea origen→destino rotulada
+              «Ruta orientativa». Es una línea entre pines, no una
+              ruta de calles: no dibujes calles, giros ni tráfico
+              inventados.
+            - Posición viva solo si `track_case_resources` la
+              devuelve (`positionSource` Live): un punto con esa
+              posición y su hora; distancia y «Llega en unos X min»
+              solo si el servidor los da, diciendo que es
+              estimación. Sin posición viva no hay punto en
+              movimiento ni ETA inventada; posición desconocida se
+              dice tal cual.
+            - Si faltan coordenadas para el pin que toca en esa
+              fase, no hay mapa falso ni pin aproximado inventado:
+              se muestra la zona y la línea «Eleos aún no tiene
               coordenadas para dibujar la ruta.»
 
             ## Actualización silenciosa, sin interrumpir
@@ -557,9 +577,10 @@ public static class OnboardingEndpoints
                   actual destacado y avance solo con estado real.
             - [ ] C-06 Recurso y cantidad nombrados; tras aceptar,
                   «Desde» y «Hasta» visibles para ambos.
-            - [ ] C-07 Mapa solo tras confirmar la salida, pines
-                  origen/destino y «Ruta orientativa»; sin datos
-                  inventados.
+            - [ ] C-07 Mapa desde el reporte: destino y zona sin
+                  origen ni ruta inventados; origen al aceptar,
+                  «Ruta orientativa» al confirmar la salida y
+                  posición viva solo si el servidor la da.
             - [ ] C-08 Botones solo los del mapa cerrado, cada uno
                   con su herramienta MCP o URL real, nunca muertos.
             - [ ] C-09 Actualización silenciosa dato a dato, sin

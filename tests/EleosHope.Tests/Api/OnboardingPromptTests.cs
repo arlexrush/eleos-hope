@@ -49,7 +49,7 @@ public sealed class OnboardingPromptTests
         Assert.Contains("por chat o", prompt);
         Assert.Contains("confirmación logística", prompt);
         Assert.Contains("pregunta de reporte o recurso", prompt);
-        Assert.Contains("mapa tras la salida", prompt);
+        Assert.Contains("mapa desde el reporte", prompt);
         // Silence while building (Arlex, 2026-12-17): no process narration.
         Assert.Contains("constrúyela en silencio", prompt);
         Assert.Contains("ningún texto mientras la generas", prompt);
@@ -236,8 +236,20 @@ public sealed class OnboardingPromptTests
         Assert.Contains("originAddress", spec);
         Assert.Contains("«Hasta»", spec);
         Assert.Contains("deliveryPoint", spec);
-        Assert.Contains("Mapa tras confirmar la salida", spec);
+        // Map from the report (Arlex, 2026-12-31 01:47): destination
+        // and zone first, no invented origin or route; origin on
+        // acceptance, route line only on departure confirmation.
+        Assert.Contains("Mapa desde el reporte", spec);
+        Assert.Contains("El mapa aparece en cuanto se emite el reporte", spec);
+        Assert.Contains("destino en su punto de encuentro", spec);
+        Assert.Contains("pin de origen y sin línea de ruta", spec);
+        Assert.Contains("sin pin exacto de destino", spec);
+        Assert.Contains("se añaden el pin de origen", spec);
+        Assert.Contains("Al confirmar la salida", spec);
         Assert.Contains("«Ruta orientativa»", spec);
+        Assert.Contains("Posición viva solo si `track_case_resources` la", spec);
+        Assert.DoesNotContain("Antes no hay mapa", spec);
+        Assert.DoesNotContain("Mapa solo tras confirmar la salida", spec);
         Assert.Contains("no una ruta de calles", spec);
         Assert.Contains("Eleos aún no tiene", spec);
         Assert.Contains("coordenadas para dibujar la ruta", spec);
