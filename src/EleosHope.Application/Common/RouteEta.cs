@@ -27,6 +27,7 @@ public static class RouteEta
     {
         TransportMode.OnFoot => 5.0,
         TransportMode.Bicycle => 15.0,
+        TransportMode.Scooter => 15.0,
         TransportMode.Motorcycle => 30.0,
         TransportMode.Car => 25.0,
         TransportMode.Van => 25.0,

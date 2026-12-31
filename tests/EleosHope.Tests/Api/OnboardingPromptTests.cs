@@ -284,10 +284,22 @@ public sealed class OnboardingPromptTests
         Assert.Contains("se añaden el pin de origen", spec);
         Assert.Contains("Al confirmar la salida", spec);
         Assert.Contains("«Ruta orientativa»", spec);
+        // Real map (Arlex, 2026-12-31 03:31): OSM tiles and a real
+        // route by vehicle — cycleways for bicycle/scooter, the
+        // carriageway for motorcycle/car/van — with honest
+        // degradation when the routing service does not answer.
+        Assert.Contains("ruta real origen→destino sobre", spec);
+        Assert.Contains("teselas de OpenStreetMap", spec);
+        Assert.Contains("patinete por ciclovías, moto, coche y furgoneta por", spec);
+        Assert.Contains("la calzada, a pie por vías peatonales", spec);
+        Assert.Contains("«Ruta real · en bicicleta»", spec);
+        Assert.Contains("tráfico en vivo»", spec);
+        Assert.Contains("«© OpenStreetMap»", spec);
+        Assert.Contains("C-17", spec);
         Assert.Contains("Posición viva solo si `track_case_resources` la", spec);
         Assert.DoesNotContain("Antes no hay mapa", spec);
         Assert.DoesNotContain("Mapa solo tras confirmar la salida", spec);
-        Assert.Contains("no una ruta de calles", spec);
+        Assert.Contains("calles, giros, tráfico ni ETA inventados", spec);
         Assert.Contains("Eleos aún no tiene", spec);
         Assert.Contains("coordenadas para dibujar la ruta", spec);
         Assert.Contains("El encabezado y la identidad no entran en ningún", spec);
@@ -325,7 +337,7 @@ public sealed class OnboardingPromptTests
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
 
-        Assert.Equal("3.1", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("3.3", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("app mínima", spec);
         Assert.Contains("Encabezado petróleo con", spec);
         Assert.Contains("logo y usuario", spec);

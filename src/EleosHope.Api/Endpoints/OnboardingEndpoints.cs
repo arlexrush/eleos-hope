@@ -58,7 +58,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "3.1";
+    public const string ConsoleSpecVersion = "3.3";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -158,7 +158,16 @@ public static class OnboardingEndpoints
             Recursos, catálogo paginado de recursos disponibles
             tipo ecommerce con imágenes y ficha del proveedor, y
             Reportes, reportes emitidos ordenados también por
-            distancia.
+            distancia. La v3.2 (Arlex, 2026-12-31 03:31: «hay
+            que implementarlo, porque el flujo lo requiere»)
+            hace el mapa real: teselas de OpenStreetMap y ruta
+            real según el vehículo, con degradación honesta si
+            el servicio de rutas no responde. La v3.3 (Arlex,
+            2026-12-31 03:34) aprueba la solución completa: la
+            sesión sobrevive al embebido con un pase temporal de
+            un solo uso ligado al mandato del dueño, que la
+            consola canjea dentro del marco; si la plataforma no
+            permite embeber, enlace arriba del todo.
             **Si algo no está en la especificación, no se
             inventa, se pregunta.**
 
@@ -351,10 +360,18 @@ public static class OnboardingEndpoints
               pines y las direcciones «Desde»/«Hasta», pero todavía
               sin línea de ruta.
             - **Al confirmar la salida** («Salida confirmada · en
-              camino»): aparece la línea origen→destino rotulada
-              «Ruta orientativa». Es una línea entre pines,
-              no una ruta de calles: no dibujes calles, giros
-              ni tráfico inventados.
+              camino»): aparece la ruta real origen→destino sobre
+              teselas de OpenStreetMap, calculada por el servicio
+              de rutas según el vehículo declarado: bicicleta y
+              patinete por ciclovías, moto, coche y furgoneta por
+              la calzada, a pie por vías peatonales. Se rotula
+              «Ruta real · en bicicleta» con la distancia y el
+              tiempo que devuelva el servicio, diciendo «sin
+              tráfico en vivo»; la atribución «© OpenStreetMap»
+              va visible en el mapa. Si el servicio de rutas no
+              responde, degrada con honestidad a la línea entre
+              pines rotulada «Ruta orientativa» y lo dice: nunca
+              calles, giros, tráfico ni ETA inventados.
             - Posición viva solo si `track_case_resources` la
               devuelve (`positionSource` Live): un punto con esa
               posición y su hora; distancia y «Llega en unos X min»
@@ -393,14 +410,18 @@ public static class OnboardingEndpoints
               el punto exacto solo llega tras aceptar.
             - Al aceptar una solicitud, el proveedor da la
               dirección precisa de los recursos y el tipo de
-              vehículo que los llevará —a pie, bicicleta, moto,
-              coche o furgoneta— en la consola o diciéndoselo a
-              su agente, que lo pasa en `accept_commitment`. Con
-              eso, el mapa de ubicación del recurso muestra la
-              ruta origen→destino según el vehículo («Ruta
-              orientativa · en moto»), como en Uber Eats, sin
-              inventar calles, giros, tráfico ni ETA: distancia
-              y tiempos solo si el servidor los da.
+              vehículo que los llevará —a pie, bicicleta,
+              patinete, moto, coche o furgoneta— en la consola o
+              diciéndoselo a su agente, que lo pasa en
+              `accept_commitment`. El vehículo decide el camino:
+              bicicleta y patinete van por ciclovías; moto, coche
+              y furgoneta, por la calzada. Con eso, al confirmar
+              la salida el mapa muestra la ruta real
+              origen→destino según el vehículo («Ruta real · en
+              moto»), como en Uber Eats, calculada por el
+              servicio de rutas configurable; distancia y tiempo
+              solo los que ese servicio devuelva, sin tráfico en
+              vivo y sin inventar nada si no responde.
 
             ## Actualización silenciosa, sin interrumpir
             - El encabezado y la identidad no entran en ningún
@@ -655,7 +676,9 @@ public static class OnboardingEndpoints
               canal proactivo —correo conectado y vigilado con
               consentimiento, o Telegram obligatorio sin él— y
               presentar su consola de Eleos, {{baseUrl}}/consola,
-              embebida o como enlace. Nunca construirla.
+              embebida con pase de un solo uso
+              (`get_console_embed_link`) o como enlace arriba del
+              todo. Nunca construirla.
               Una vez dentro, no debería loguearse otra vez:
               refresh token rotativo de larga duración, reutilizado
               entre sesiones sin pedir login de nuevo; solo se
@@ -668,12 +691,28 @@ public static class OnboardingEndpoints
               agentes, no se configuran orígenes y nunca se abre
               CORS a cualquier origen. El único CORS del servidor
               es MCP Inspector en Development, sin credenciales;
-              en production, ninguno. La consola puede embeberse
-              donde el entorno del agente permita mostrar una
-              URL; su cookie de sesión es SameSite=Lax, así que
-              un marco de otro sitio puede llegar sin sesión: la
-              consola lo dice con honestidad y ofrece abrirla
-              arriba del todo, donde la sesión vive 30 días.
+              en production, ninguno.
+            - Sesión dentro del marco (pase de un solo uso): la
+              cookie de sesión normal es SameSite=Lax y no viaja
+              a un marco de otro sitio, así que para presentar la
+              consola embebida el agente pide un pase con la
+              herramienta `get_console_embed_link` —autenticado
+              por el mandato del dueño— y embebe
+              {{baseUrl}}/consola?pase=… con el pase recién
+              emitido. El pase caduca en minutos, se canjea
+              exactamente una vez dentro del marco por una sesión
+              embebida ligada a ese mandato, y la consola
+              redirige a la URL limpia sin pase. La URL lleva el
+              pase y nada más: ni nombre, ni correo, ni cuenta.
+              Nunca reutilices ni compartas un pase; pide uno
+              nuevo cada vez que presentes la consola. Si el
+              pase caducó o ya se usó, la consola lo dice
+              («Ese pase ya no vale») y ofrece abrirla arriba del
+              todo. Si tu plataforma no permite embeber una URL,
+              da el enlace «Mi consola» a {{baseUrl}}/consola
+              arriba del todo, donde la sesión vive 30 días sin
+              pase. Revocar el mandato mata también la sesión
+              embebida.
 
             ## Diseño mínimo
             Diseño (norma obligatoria), gráfico antes que texto,
@@ -711,7 +750,9 @@ public static class OnboardingEndpoints
             | «Página» | Navegación inferior | GET {{baseUrl}}/unirse |
             | «Confirmar aceptación» | Panel al aceptar | POST {{baseUrl}}/consola/compromisos/{id}/aceptar con dirección precisa y vehículo, o al agente → MCP `accept_commitment` con pickupAddress y vehicle |
             | «Subir foto del recurso» | Tu ficha en Recursos | POST {{baseUrl}}/consola/recursos/{id}/imagen a SeaweedFS; foto del recurso, sin personas |
-            Internas del agente, nunca botones: `get_my_identity`
+            Internas del agente, nunca botones:
+            `get_console_embed_link` (pase de un solo uso para
+            embeber la consola con sesión), `get_my_identity`
             (una vez al conectar/abrir), `list_my_notifications`,
             `mark_notifications_read`, `list_my_incidents`,
             `get_case_status`, `track_case_resources`,
@@ -742,8 +783,8 @@ public static class OnboardingEndpoints
                   «Desde» y «Hasta» visibles para ambos.
             - [ ] C-07 Mapa desde el reporte: destino y zona sin
                   origen ni ruta inventados; origen al aceptar,
-                  «Ruta orientativa» al confirmar la salida y
-                  posición viva solo si el servidor la da.
+                  ruta real según vehículo al confirmar la salida
+                  y posición viva solo si el servidor la da.
             - [ ] C-08 El agente no construyó interfaz: presentó
                   la consola de Eleos embebida o como enlace, y
                   los botones son solo los del mapa cerrado.
@@ -764,8 +805,19 @@ public static class OnboardingEndpoints
                   por distancia, ficha con imagen sin personas y
                   sin dirección precisa antes de aceptar.
             - [ ] C-16 Al aceptar, dirección precisa y vehículo
-                  declarados; ruta del mapa según vehículo, sin
-                  calles ni ETA inventados.
+                  declarados; ruta real del mapa según vehículo
+                  —ciclovías o calzada—, sin calles ni ETA
+                  inventados.
+            - [ ] C-17 Mapa real con teselas de OpenStreetMap y
+                  atribución visible; si el servicio de rutas no
+                  responde, «Ruta orientativa» dicha con
+                  honestidad, y el punto exacto nunca antes de
+                  aceptar ni a terceros.
+            - [ ] C-18 Consola embebida solo con pase temporal de
+                  un solo uso ligado al mandato del dueño, pedido
+                  con `get_console_embed_link` y nunca reutilizado;
+                  sin embebido posible, enlace «Mi consola» arriba
+                  del todo.
             - [ ] C-14 Canal proactivo asegurado por chat en el
                   alta, sin interfaz: correo conectado y vigilado
                   solo para avisos de Eleos con consentimiento

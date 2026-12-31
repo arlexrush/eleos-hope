@@ -63,7 +63,7 @@ public sealed class ProviderTools(
         "volunteers, and never invent one. Transport mobilises other resources, so " +
         "declare mode, passenger/cargo capacity, wheelchair accessibility, centre and radius.")]
     public async Task<string> PublishTransport(
-        [Description("Mode: OnFoot, Bicycle, Motorcycle, Car or Van.")] string mode,
+        [Description("Mode: OnFoot, Bicycle, Scooter, Motorcycle, Car or Van.")] string mode,
         [Description("Passenger capacity.")] int passengerCapacity,
         [Description("Cargo capacity in kg.")] int cargoCapacityKg,
         [Description("Whether it can carry a wheelchair user.")] bool wheelchairAccessible,

@@ -414,6 +414,41 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
                     b.ToTable("actors", "eleos");
                 });
 
+            modelBuilder.Entity("EleosHope.Domain.Identity.Aggregates.ConsoleEmbedPass", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("IssuedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("MandateId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("RedeemedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("ActorId", "IssuedAt");
+
+                    b.ToTable("console_embed_passes", "eleos");
+                });
+
             modelBuilder.Entity("EleosHope.Domain.Identity.Entities.AgentMandate", b =>
                 {
                     b.Property<Guid>("Id")

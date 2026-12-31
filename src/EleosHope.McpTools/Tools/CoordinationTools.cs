@@ -67,7 +67,7 @@ public sealed class CoordinationTools(
         [Description("Precise pickup address of the resources, declared by the provider on accepting.")] string? pickupAddress = null,
         [Description("Pickup latitude, if known.")] double? pickupLatitude = null,
         [Description("Pickup longitude, if known.")] double? pickupLongitude = null,
-        [Description("Vehicle: OnFoot, Bicycle, Motorcycle, Car or Van.")] string? vehicle = null,
+        [Description("Vehicle: OnFoot, Bicycle, Scooter, Motorcycle, Car or Van (bicycle/scooter ride cycleways, motorcycle/car/van the carriageway).")] string? vehicle = null,
         CancellationToken cancellationToken = default) =>
         ToolSupport.Ok(await acceptCommitment.HandleAsync(
             new AcceptCommitmentCommand(commitmentId, pickupAddress,

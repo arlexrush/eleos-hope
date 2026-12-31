@@ -23,6 +23,7 @@ public sealed class EleosHopeDbContext(DbContextOptions<EleosHopeDbContext> opti
     public DbSet<Actor> Actors => Set<Actor>();
     public DbSet<ActorNotification> ActorNotifications => Set<ActorNotification>();
     public DbSet<ConfirmationAuditEntry> ConfirmationAuditEntries => Set<ConfirmationAuditEntry>();
+    public DbSet<ConsoleEmbedPass> ConsoleEmbedPasses => Set<ConsoleEmbedPass>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
     public DbSet<ProcessedMessage> ProcessedMessages => Set<ProcessedMessage>();
 

@@ -33,6 +33,7 @@ public static class DependencyInjection
         services.AddScoped<ExpireCommitmentsHandler>();
         services.AddScoped<CoordinateCaseHandler>();
         services.AddScoped<GetMyIdentityHandler>();
+        services.AddScoped<IssueConsoleEmbedPassHandler>();
         services.AddScoped<ListMyNotificationsHandler>();
         services.AddScoped<EnsureProposalNoticesHandler>();
         services.AddScoped<MarkNotificationsReadHandler>();

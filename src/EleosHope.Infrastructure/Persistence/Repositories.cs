@@ -269,3 +269,35 @@ public sealed class EfConfirmationAuditLog(EleosHopeDbContext db) : IConfirmatio
             .OrderBy(e => e.OccurredAt)
             .ToListAsync(cancellationToken);
 }
+
+/// <summary>
+/// One-time console embed passes. Redemption is a conditional
+/// update (unused and unexpired), so exactly one frame wins even if
+/// the same pass is presented twice at once; the row stays as the
+/// audit trail of issuance and redemption.
+/// </summary>
+public sealed class ConsoleEmbedPassRepository(EleosHopeDbContext db)
+    : IConsoleEmbedPassRepository
+{
+    public async Task AddAsync(
+        ConsoleEmbedPass pass, CancellationToken cancellationToken = default) =>
+        await db.ConsoleEmbedPasses.AddAsync(pass, cancellationToken);
+
+    public async Task<ConsoleEmbedPass?> TryRedeemByHashAsync(
+        string tokenHash, DateTimeOffset now,
+        CancellationToken cancellationToken = default)
+    {
+        var won = await db.ConsoleEmbedPasses
+            .Where(p => p.TokenHash == tokenHash
+                        && p.RedeemedAt == null
+                        && p.ExpiresAt > now)
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(p => p.RedeemedAt, now),
+                cancellationToken);
+        if (won != 1)
+            return null;
+        return await db.ConsoleEmbedPasses
+            .AsNoTracking()
+            .FirstOrDefaultAsync(p => p.TokenHash == tokenHash, cancellationToken);
+    }
+}

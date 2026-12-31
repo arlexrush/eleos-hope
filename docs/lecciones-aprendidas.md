@@ -818,3 +818,26 @@ de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.
   ni ETA inventados. Dos puertas, una consola, misma identidad:
   landing → consola previa autenticación, o agente → consola
   autenticando el agente. Spec v3.1.
+
+- Mapa esquemático insuficiente (2026-12-31): la consola servida
+  dibujaba pines y una línea «Ruta orientativa» sin calles; Arlex
+  preguntó si los mapas no eran reales y ordenó implementarlo
+  porque el flujo lo requiere. Ahora teselas de OpenStreetMap
+  proxied+cached por la Api y ruta real OSRM según vehículo
+  —bicicleta/patinete por ciclovías, moto/coche/furgoneta por
+  calzada, a pie peatonal—, configurable por .env (Map__*) con
+  servicios públicos gratuitos en desarrollo y propios en
+  producción. Degradación honesta a línea orientativa si el
+  servicio no responde; punto exacto solo tras aceptar y ruta
+  solo tras confirmar salida, solo monitor/proveedor. Spec v3.2,
+  docs/mapa-real-osm.md.
+
+- Sesión embebida (2026-12-31 03:34): la cookie Lax no viaja al
+  marco cross-site del agente; solución aprobada por Arlex: pase
+  temporal de un solo uso ligado al mandato del dueño
+  (`get_console_embed_link`, 5 min, hash en BD, canje atómico único
+  con auditoría en la fila), canjeado dentro del marco por cookie
+  particionada SameSite=None+Partitioned ligada al mandato
+  —revocarlo mata la sesión embebida— y enlace arriba del todo si
+  la plataforma no permite embeber. URL solo con el pase, sin
+  identidad. Spec v3.3.
