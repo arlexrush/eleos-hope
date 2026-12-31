@@ -151,6 +151,10 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      # Flow videos are served from SeaweedFS: starting the Api must
+      # bring it up too, or /unirse/videos/* answers 404 (2026-12-31).
+      seaweedfs:
+        condition: service_started
     networks:
       default:
         ipv4_address: ${API_CONTAINER_IP:-172.31.77.11}

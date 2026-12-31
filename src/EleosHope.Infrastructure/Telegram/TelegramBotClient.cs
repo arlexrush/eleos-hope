@@ -13,10 +13,27 @@ namespace EleosHope.Infrastructure.Telegram;
 /// Non-2xx or ok:false throws, so callers decide retry vs degrade.
 /// </summary>
 public sealed class TelegramBotClient(
-    HttpClient http,
     IOptions<TelegramOptions> options,
     ILogger<TelegramBotClient> logger) : ITelegramBotClient
 {
+    // One shared client for the process: a typed-client registration
+    // (AddHttpClient<ITelegramBotClient, ...>) is an opaque factory, and
+    // Wolverine's ServiceLocationPolicy.NotAllowed then cannot construct
+    // any handler whose chain reaches this client — the whole
+    // CommitmentProposed handler included, so proposal notices were
+    // dead-lettered before ever reaching the provider inbox (real
+    // failure 2026-12-30, same class as the AuthDbContext lesson of
+    // 2026-12-19). A static client with pooled-connection lifetime
+    // keeps this implementation transparently constructible.
+    private static readonly HttpClient http = new(
+        new SocketsHttpHandler
+        {
+            PooledConnectionLifetime = TimeSpan.FromMinutes(5)
+        })
+    {
+        Timeout = TimeSpan.FromSeconds(30)
+    };
+
     public async Task SendMessageAsync(
         long chatId, string text,
         IReadOnlyList<TelegramButton>? buttons = null,

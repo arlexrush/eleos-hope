@@ -34,21 +34,30 @@ comunitaria ya no tiene soporte.
   con controles y póster por fase; con `prefers-reduced-motion` no
   hay autoplay ni avance automático, y si el vídeo no carga, aviso
   breve y el flujo sigue funcionando.
-- Especificación de consola v1.25: misma norma automática con bucle continuo y sin botones Atrás/Siguiente; ningún agente
-  regenera los vídeos ni los descarga de servicios externos.
+- Especificación de consola v2.0 (app mínima, 2026-12-31): el
+  vídeo de unión vive en la página `/unirse` siempre y en la consola
+  solo antes del mandato (estado A); con mandato desaparece y la
+  consola es solo encabezado, acciones o flujo en curso. Ningún
+  agente regenera los vídeos ni los descarga de servicios externos.
 
 ## Qué correr en el PC (una vez)
 
 ```powershell
 git pull origin develop
-# En .env.dev: añade las variables SEAWEEDFS_* / MEDIA_* de
-# .env.dev.example y cambia SEAWEEDFS_SECRET_KEY por un valor propio.
-docker compose --env-file .env.dev -f docker-compose.dev.yml up -d seaweedfs
-.\subir-videos-flujo.ps1
+# Solo la primera vez, en .env.dev: añade las variables SEAWEEDFS_* /
+# MEDIA_* de .env.dev.example y cambia SEAWEEDFS_SECRET_KEY por un
+# valor propio. Los vídeos fuente deben estar en assets\flow-videos\
+# (fase-1..5.mp4 y fase-1..5.jpg).
 .\actualizar-eleos.ps1
 ```
 
-`subir-videos-flujo.ps1` es idempotente: crea el bucket si falta y
-sobrescribe las mismas claves. Solo hay que repetirlo si cambian los
-vídeos. Verificación: abrir `/unirse` y recorrer las 5 fases; cada
-una muestra su vídeo encima del flujo.
+Desde 2026-12-31 `actualizar-eleos.ps1` hace todo el camino: levanta
+`seaweedfs`, recrea la app (la Api depende de SeaweedFS en el
+compose), sube al bucket solo los vídeos que falten
+(`subir-videos-flujo.ps1 -SoloSiFaltan`) y verifica que la Api sirve
+`/unirse/videos/fase-1.mp4`. Si faltan archivos fuente o claves en
+`.env.dev`, avisa con el paso exacto y sigue actualizando.
+`subir-videos-flujo.ps1` sin interruptor sigue siendo la forma de
+publicar vídeos nuevos: crea el bucket si falta y sobrescribe las
+mismas claves. Verificación: abrir `/unirse` y recorrer las 5 fases;
+cada una muestra su vídeo encima del flujo.

@@ -6,6 +6,7 @@ using EleosHope.Domain.Coordination.Aggregates;
 using EleosHope.Domain.Coordination.Enums;
 using EleosHope.Domain.Identity.Aggregates;
 using EleosHope.Domain.Notifications.Aggregates;
+using EleosHope.Domain.Notifications.Enums;
 using EleosHope.Domain.Providers.Aggregates;
 using Microsoft.EntityFrameworkCore;
 
@@ -196,13 +197,27 @@ public sealed class EfNotificationInbox(EleosHopeDbContext db) : INotificationIn
     public async Task<bool> AddAsync(
         ActorNotification notification, CancellationToken cancellationToken = default)
     {
+        // One notice per source event, and one per (commitment, kind):
+        // a recovery re-emission carries a fresh event id, so the
+        // commitment check is what keeps it from duplicating the notice
+        // if the original delivery lands after all.
         var exists = await db.ActorNotifications
-            .AnyAsync(n => n.SourceEventId == notification.SourceEventId, cancellationToken);
+            .AnyAsync(n => n.SourceEventId == notification.SourceEventId
+                || (notification.CommitmentId != null
+                    && n.CommitmentId == notification.CommitmentId
+                    && n.Kind == notification.Kind), cancellationToken);
         if (exists)
             return false;
         await db.ActorNotifications.AddAsync(notification, cancellationToken);
         return true;
     }
+
+    public Task<bool> ExistsForCommitmentAsync(
+        Guid commitmentId, IReadOnlyCollection<NotificationKind> kinds,
+        CancellationToken cancellationToken = default) =>
+        db.ActorNotifications.AnyAsync(
+            n => n.CommitmentId == commitmentId && kinds.Contains(n.Kind),
+            cancellationToken);
 
     public async Task<IReadOnlyList<ActorNotification>> ListForActorAsync(
         Guid recipientActorId, bool includeRead, int limit,

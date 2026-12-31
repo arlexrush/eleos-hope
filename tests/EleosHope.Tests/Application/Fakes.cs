@@ -8,6 +8,7 @@ using EleosHope.Domain.Coordination.Enums;
 using EleosHope.Domain.Identity.Aggregates;
 using EleosHope.Domain.Identity.Enums;
 using EleosHope.Domain.Notifications.Aggregates;
+using EleosHope.Domain.Notifications.Enums;
 using EleosHope.Domain.Providers.Aggregates;
 
 namespace EleosHope.Tests.Application;
@@ -162,11 +163,19 @@ internal sealed class FakeNotificationInbox : INotificationInbox
     public List<ActorNotification> Store { get; } = [];
     public Task<bool> AddAsync(ActorNotification notification, CancellationToken cancellationToken = default)
     {
-        if (Store.Any(n => n.SourceEventId == notification.SourceEventId))
+        if (Store.Any(n => n.SourceEventId == notification.SourceEventId
+                || (notification.CommitmentId != null
+                    && n.CommitmentId == notification.CommitmentId
+                    && n.Kind == notification.Kind)))
             return Task.FromResult(false);
         Store.Add(notification);
         return Task.FromResult(true);
     }
+    public Task<bool> ExistsForCommitmentAsync(
+        Guid commitmentId, IReadOnlyCollection<NotificationKind> kinds,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(Store.Any(
+            n => n.CommitmentId == commitmentId && kinds.Contains(n.Kind)));
     public Task<IReadOnlyList<ActorNotification>> ListForActorAsync(
         Guid recipientActorId, bool includeRead, int limit,
         CancellationToken cancellationToken = default) =>

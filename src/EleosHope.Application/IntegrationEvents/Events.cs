@@ -57,7 +57,10 @@ public sealed record CommitmentProposed(
     // Eleos asks expressly whether they want to use their own
     // published resource in their incident (Arlex, 2026-12-26).
     // Optional so older outbox rows still deserialize.
-    bool ReporterOwnOffer = false) : IIntegrationEvent;
+    bool ReporterOwnOffer = false,
+    // Resource proposed (e.g. Food), named in the provider notice.
+    // Optional so older outbox rows still deserialize.
+    string Resource = "") : IIntegrationEvent;
 
 public sealed record CommitmentAccepted(
     Guid EventId,

@@ -48,9 +48,12 @@ public static class IntegrationEventHandler
             // automatically as waves resolve.
             var result = await coordinator.HandleAsync(
                 new CoordinateCaseCommand(message.CaseId), cancellationToken);
+            // A failed coordination must not complete the inbox claim:
+            // throwing releases it and Wolverine retries, instead of
+            // losing the only trigger that proposes to providers.
             if (result.IsFailure)
-                logger.LogWarning("Coverage coordination failed for case {CaseId}: {Error}",
-                    message.CaseId, result.Error.Message);
+                throw new InvalidOperationException(
+                    $"Coverage coordination failed for case {message.CaseId}: {result.Error.Message}");
             else
                 logger.LogInformation(
                     "Coverage for case {CaseId}: {State}, {Proposed} proposal(s) in this wave.",
@@ -73,7 +76,8 @@ public static class IntegrationEventHandler
             // pending wave are skipped inside the coordinator.
             var result = await coordinator.HandleActiveCasesAsync(cancellationToken);
             if (result.IsFailure)
-                logger.LogWarning("Coverage retry failed: {Error}", result.Error.Message);
+                throw new InvalidOperationException(
+                    $"Coverage retry failed: {result.Error.Message}");
             else if (result.Value > 0)
                 logger.LogInformation(
                     "Coverage retry proposed {Proposed} commitment(s) for waiting cases.",
@@ -103,8 +107,11 @@ public static class IntegrationEventHandler
                       $"Acepta o rechaza antes de {message.ExpiresAt:u}; " +
                       "nunca sin tu sí, y decir que no no te penaliza."
                     : $"Eleos te propone un compromiso en {message.PublicArea}: " +
-                      $"{message.ReservedQuantity} unidad(es) reservadas. " +
-                      $"Acepta o rechaza antes de {message.ExpiresAt:u}.",
+                      $"{message.ReservedQuantity} unidad(es)" +
+                      (string.IsNullOrWhiteSpace(message.Resource)
+                          ? ""
+                          : $" de {message.Resource}") +
+                      $" reservadas. Acepta o rechaza antes de {message.ExpiresAt:u}.",
                 JsonSerializer.Serialize(message.Legs.Select(l => new
                 {
                     ownerActorId = l.OwnerActorId,
@@ -248,8 +255,8 @@ public static class IntegrationEventHandler
         var result = await coordinator.HandleAsync(
             new CoordinateCaseCommand(caseId), cancellationToken);
         if (result.IsFailure)
-            logger.LogWarning("Coverage coordination failed for case {CaseId}: {Error}",
-                caseId, result.Error.Message);
+            throw new InvalidOperationException(
+                $"Coverage coordination failed for case {caseId}: {result.Error.Message}");
         else
             logger.LogInformation(
                 "Coverage for case {CaseId}: {State}, {Proposed} proposal(s) in this wave.",

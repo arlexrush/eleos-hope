@@ -4,6 +4,11 @@
 # Requiere: SeaweedFS levantado (docker compose ... up -d seaweedfs)
 # y curl.exe con --aws-sigv4 (Windows 10/11 actualizado lo trae).
 # Configuración solo desde .env.dev; ningún secreto en este script.
+# -SoloSiFaltan: sube solo las claves ausentes en el bucket (lo usa
+# actualizar-eleos.ps1 en cada actualización sin re-subir 38 MB);
+# sin el interruptor sobrescribe todas, que es como se publican
+# vídeos nuevos.
+param([switch]$SoloSiFaltan)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $envFile = Join-Path $root '.env.dev'
@@ -34,6 +39,14 @@ if ($code -notin '200','409') { throw "Crear bucket $bucket falló: HTTP $code" 
 
 foreach ($n in 1..5) {
     foreach ($ext in 'mp4','jpg') {
+        if ($SoloSiFaltan) {
+            $head = curl.exe -s -o NUL -w '%{http_code}' @sig -I `
+                "$base/$bucket/$prefix/fase-$n.$ext"
+            if ($head -eq '200') {
+                Write-Host "Ya está fase-$n.$ext"
+                continue
+            }
+        }
         $file = Join-Path $root "assets\flow-videos\fase-$n.$ext"
         if (-not (Test-Path $file)) { throw "Falta $file" }
         $type = if ($ext -eq 'mp4') { 'video/mp4' } else { 'image/jpeg' }

@@ -53,7 +53,11 @@ public sealed class CoordinationTools(
 
     [McpServerTool(Name = "accept_commitment"), Description(
         "Accept a commitment proposed to your provider profile before it expires. " +
-        "The response confirms the logistics operation (legs and deadlines) to relay.")]
+        "The response confirms the logistics operation (legs and deadlines) to relay " +
+        "and, only now that your person accepted, deliveryPoint: the exact meeting " +
+        "point of the reporting monitor (latitude/longitude) where the resource must " +
+        "be brought. It does not identify the person affected. Share it only with " +
+        "whoever carries the resource, never publish it.")]
     public async Task<string> AcceptCommitment(
         [Description("Commitment id.")] Guid commitmentId,
         CancellationToken cancellationToken = default) =>

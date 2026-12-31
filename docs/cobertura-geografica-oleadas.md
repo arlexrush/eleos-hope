@@ -27,8 +27,18 @@ Eleos_Coordinador (el software) coordina automáticamente:
 4. Si no existe ningún proveedor viable, el caso queda en estado claro
    («todavía no hay ningún proveedor viable…») y se reintenta en cuanto
    se publica capacidad nueva.
-5. Una oferta ya propuesta, rechazada o expirada para un caso no se
-   vuelve a proponer para ese caso; la búsqueda siempre avanza.
+5. Una oferta con propuesta vigente nunca se duplica, y una rechazada
+   explícitamente no se vuelve a proponer para ese caso: un «no» se
+   respeta. Una oferta cuya propuesta expiró sin respuesta sí puede
+   volver a proponerse en una oleada posterior, con ventana nueva,
+   pero solo cuando ya no queda ninguna oferta viable sin intentar:
+   la búsqueda siempre avanza primero hacia proveedores nuevos, y la
+   ventana de respuesta es la cadencia entre re-preguntas a quien
+   guardó silencio. Sin esta salida, el único proveedor viable que
+   no respondió dejaba el caso en `no_providers` para siempre
+   (fallo real 2026-12-30, Benimàmet). Si solo quedan ofertas
+   rechazadas, el estado lo dice («ya la rechazaron») en vez de
+   afirmar que no hay proveedor viable.
 
 Disparadores (Worker): caso reportado, compromiso aceptado (cobertura
 parcial), compromiso rechazado, compromiso expirado y capacidad nueva
@@ -56,7 +66,10 @@ publicada. También puede invocarse a mano con la herramienta MCP
 transmitir, por necesidad y en conjunto:
 
 - `searching_near` — «Eleos está buscando cerca: avisó a proveedores a
-  unos X min estimados.»
+  unos X min estimados.» Si la propuesta aún no se envió, lo dice:
+  «hay proveedores viables a unos X min estimados y la propuesta está
+  pendiente de envío», con `proposedCount` 0. El estado cuenta solo
+  compromisos reales en registro, nunca la oleada hipotética.
 - `waiting_wave` — la oleada está avisada y se espera respuesta; si
   nadie acepta, la búsqueda se amplía sola.
 - `expanding_search` — «Eleos amplió la búsqueda y avisó a proveedores
@@ -65,7 +78,10 @@ transmitir, por necesidad y en conjunto:
   viable más cercano, a unos X min estimados.»
 - `no_providers` — todavía no hay proveedor viable; Eleos seguirá
   buscando en cuanto aparezca una oferta.
-- `covered` — la necesidad está cubierta.
+- `covered` — la necesidad está cubierta por compromisos aceptados
+  o recursos en el sitio. Una propuesta pendiente que cubriría la
+  necesidad no es `covered`: es `waiting_wave`, porque nadie ha
+  aceptado todavía (2026-12-31).
 
 ## Parámetros (.env)
 

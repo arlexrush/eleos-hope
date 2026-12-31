@@ -39,6 +39,28 @@ public class ClientRegistrationTests
     }
 
     [Fact]
+    public void UnknownClientRecovery_OnlyInterceptsOAuthEndpoints()
+    {
+        // Cached client_id unknown to this database (ID2052 dead
+        // end, 2026-12-29): authorize/token get the standard
+        // invalid_client recovery signal; everything else passes.
+        Assert.True(UnknownClientRecovery.IsOAuthEndpoint("/connect/authorize"));
+        Assert.True(UnknownClientRecovery.IsOAuthEndpoint("/connect/token"));
+        Assert.False(UnknownClientRecovery.IsOAuthEndpoint("/connect/register"));
+        Assert.False(UnknownClientRecovery.IsOAuthEndpoint("/unirse"));
+        Assert.False(UnknownClientRecovery.IsOAuthEndpoint("/mcp"));
+    }
+
+    [Fact]
+    public void UnknownClientRecovery_BrowserGetsHumanPage_AgentGetsInvalidClient()
+    {
+        Assert.True(UnknownClientRecovery.IsBrowserNavigation(
+            "text/html,application/xhtml+xml"));
+        Assert.False(UnknownClientRecovery.IsBrowserNavigation("application/json"));
+        Assert.False(UnknownClientRecovery.IsBrowserNavigation(null));
+    }
+
+    [Fact]
     public void OwnerBinding_SeededSharedClientsAreNotBound()
     {
         // Binding a seeded/shared client to its first user would

@@ -186,6 +186,58 @@ public static class PageShell
         button,.btn{transition:transform .15s ease,filter .15s ease}
         button:active,.btn:active{transform:scale(.97);filter:brightness(1.08)}
         .notice{animation:rise .35s ease-out both}
+
+        /* /unirse rebuild (Arlex, 2026-12-31): one primary action,
+           four equal agents, progressive disclosure, plain trust. */
+        .skip{position:absolute;left:-999px;top:0;background:#0f3542;color:#fff;
+          padding:.7rem 1rem;border-radius:0 0 .8rem 0;z-index:10}
+        .skip:focus{left:0}
+        .join{max-width:46rem;margin:0 auto;display:grid;gap:1.1rem}
+        .join section{scroll-margin-top:1rem}
+        .eyebrow{text-transform:uppercase;letter-spacing:.14em;font-size:.8rem;
+          font-weight:750;color:#1f6f5c;margin:0 0 .5rem}
+        .hero2{text-align:left;padding:1.4rem .2rem .2rem}
+        .hero2 h2{font-size:clamp(2rem,7vw,2.9rem);line-height:1.08;
+          letter-spacing:-.02em;margin:0 0 .7rem;color:#0f3542}
+        .hero2 .lead{font-size:1.15rem;line-height:1.5;color:#33474f;margin:0 0 1.1rem;max-width:34rem}
+        .cta-row{display:grid;gap:.6rem}
+        .cta-row .btn{min-height:58px;font-size:1.12rem;border-radius:1rem}
+        .trust{list-style:none;display:flex;flex-wrap:wrap;gap:.45rem;padding:0;margin:1rem 0 0}
+        .console-access{display:flex;align-items:center;gap:.8rem;background:#0f3542;
+          color:#eef4f1;border-radius:1rem;padding:1rem 1.1rem;text-decoration:none}
+        .console-access strong{display:block;font-size:1.08rem;color:#fff}
+        .console-access small{color:#cfe0d8;font-size:.92rem}
+        .console-access .chev{margin-left:auto;color:#9fd8c3;font-size:1.5rem;font-weight:700}
+        .trust li{background:#e3efe9;color:#0f3542;border-radius:999px;
+          padding:.32rem .8rem;font-size:.9rem;font-weight:650}
+        .section-head{margin:0 0 .8rem}
+        .section-head h2{font-size:1.45rem;letter-spacing:-.01em;margin:0 0 .3rem;color:#0f3542}
+        .section-head p{margin:0;color:#52676f}
+        .agents{display:grid;gap:.7rem}
+        .agent{display:flex;align-items:center;gap:.9rem;width:100%;min-height:72px;
+          padding:.9rem 1rem;border:2px solid #1f6f5c;border-radius:1rem;background:#fff;
+          color:#0f3542;text-align:left;cursor:pointer;text-decoration:none;
+          font:inherit;transition:border-color .15s ease,background .15s ease,transform .15s ease}
+        .agent:hover{background:#e3efe9}
+        .agent:active{transform:scale(.99)}
+        .agent .glyph{flex:0 0 auto;width:2.9rem;height:2.9rem;border-radius:50%;
+          background:#e3efe9;color:#1f6f5c;display:flex;align-items:center;
+          justify-content:center;font-size:1.35rem}
+        .agent strong{display:block;font-size:1.12rem;line-height:1.25}
+        .agent small{display:block;color:#52676f;font-size:.92rem;line-height:1.35;margin-top:.15rem}
+        .agent .chev{margin-left:auto;color:#1f6f5c;font-size:1.4rem;font-weight:700}
+        details.agent-help{border:1px solid #e4ded0;border-radius:1rem;background:#fff;margin:.7rem 0}
+        details.agent-help summary{cursor:pointer;min-height:56px;display:flex;
+          align-items:center;padding:.6rem 1rem;font-weight:700;font-size:1.05rem;color:#0f3542}
+        details.agent-help .body{padding:0 1rem 1rem}
+        details.agent-help ol{margin:.4rem 0;padding-left:1.4rem;display:grid;gap:.45rem}
+        .invite{text-align:center}
+        .invite img{width:min(280px,80vw);height:auto;background:#fff;padding:12px;
+          border-radius:16px;border:1px solid #e4ded0}
+        .invite .join-url{overflow-wrap:anywhere;font-weight:650}
+        @media (min-width:44rem){.cta-row{grid-template-columns:auto auto;justify-content:start}
+          .cta-row .btn{padding-left:1.6rem;padding-right:1.6rem}
+          .agents{grid-template-columns:1fr 1fr}}
         @media (prefers-reduced-motion:reduce){
           *,*::before,*::after{animation:none!important;transition:none!important}
         }
@@ -237,7 +289,7 @@ public static class PageShell
             "<nav class=\"session\" aria-label=\"Sesión\">" +
             "<span class=\"session-user\">Sin sesión</span>" +
             "<a class=\"btn ghost\" href=\"/account/login\">Entrar</a>" +
-            "<a class=\"btn\" href=\"/account/join\">Registrarme</a></nav>",
+            "<a class=\"btn ghost\" href=\"/account/join\">Registrarme</a></nav>",
         _ =>
             "<nav class=\"session\" aria-label=\"Sesión\">" +
             "<span class=\"session-user\">" +
@@ -263,13 +315,16 @@ public static class PageShell
         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">" +
         "<title>" + System.Net.WebUtility.HtmlEncode(title) + " · Eleos Hope</title>" +
         "<style>" + Css + "</style></head><body>" +
+        "<a class=\"skip\" href=\"#contenido\">Saltar al contenido</a>" +
         "<header><div class=\"brand\">" +
         "<div class=\"mark\" aria-hidden=\"true\">&#10084;</div>" +
         "<div class=\"who\"><h1>Eleos Hope <span class=\"badge\">Red Valencia</span></h1>" +
         "<p>Misericordia que se mueve · Privacidad y dignidad primero</p></div>" +
+        "<nav aria-label=\"Navegación\"><a class=\"btn ghost\" " +
+        "href=\"/unirse#agentes\">Mi consola</a></nav>" +
         HeaderActions(session) +
         "</div></header>" +
-        "<main>" + bodyHtml + "</main>" +
+        "<main id=\"contenido\">" + bodyHtml + "</main>" +
         "<footer>Eleos Hope — red de cuidado en Valencia. Emergencia: 112 · " +
         "Riesgo suicida: 024.</footer>" +
         "</body></html>";

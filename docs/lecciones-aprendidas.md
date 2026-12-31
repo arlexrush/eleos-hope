@@ -648,3 +648,145 @@ de enlaces. Sin SPF/DKIM propios el correo puede caer en spam.
   Una última reautorización tras actualizar; después la sesión
   sobrevive a las recreaciones. Nunca borrar ese volumen salvo
   queriendo invalidar todas las sesiones.
+- **ID2052 persistente al reautorizar (2026-12-29 23:55)**: reintento
+  tras `ef0ef6b` siguió en `invalid_request` client_id inválido, con
+  túnel vivo y discovery respondiendo. `ef0ef6b` no cambia esto: los
+  certificados persistidos salvan tokens, no crean la fila del
+  cliente. En código no hay ruta que borre aplicaciones DCR
+  (logout solo revoca grants por subject; `actualizar-eleos.ps1`
+  recrea api/worker/gateway, nunca postgres ni su volumen), así que
+  el client_id cacheado por el conector se registró contra otra
+  instancia/BD o el volumen de datos se reinició en algún momento;
+  sin acceso a su BD no se puede distinguir cuál, y no se afirma.
+  El callejón era la respuesta: ID2052 no le dice al cliente que se
+  re-registre. Corrección: `UnknownClientRecovery` antes de
+  OpenIddict en authorize/token — cliente desconocido recibe
+  `error=invalid_client` (señal estándar de re-registro) y el
+  navegador una página humana con el paso de recuperación, sin
+  resucitar clientes inventados —; el registro DCR re-lee la fila
+  antes de responder (nunca entrega un client_id no persistido) y
+  devuelve `registration_client_uri`; `AuthSeeder` registra en log
+  cuántos clientes OAuth hay en la BD que sirve la Api, para
+  diagnosticar con evidencia. En su PC: pull + actualizar, y
+  desconectar/reconectar el conector una vez para que se
+  re-registre contra esta BD; después la reautorización funciona a
+  la primera y sobrevive recreaciones.
+- Propuesta contada sin compromiso (2026-12-30): caso en Benimàmet,
+  necesidad Food x1 y oferta viable Food x5, pero sin compromiso ni
+  notificación al proveedor, mientras `get_case_status` decía
+  `searching_near` con `proposedCount` 1. Causa doble: (1) el modelo
+  de lectura contaba la oleada que *se propondría* como ya avisada
+  («avisó a proveedores»), simulación que enmascaraba el fallo;
+  (2) la coordinación solo se disparaba por eventos de integración,
+  así que un evento perdido, un Worker caído al reportar o un fallo
+  del coordinador (se registraba en log y el inbox se completaba)
+  dejaban el caso sin propuesta para siempre. Corrección: el estado
+  cuenta solo compromisos reales en registro y dice «propuesta
+  pendiente de envío» hasta que exista; el Worker re-coordina todos
+  los casos activos en cada tick del DeadlineWatcher (barrido
+  idempotente: oleada pendiente espera, oferta intentada no se
+  re-propone); un fallo de coordinación en un handler lanza para
+  reintento Wolverine en vez de completar el claim del inbox; y se
+  enrutan a la cola ResourceNearby/Departure/Arrival, que faltaban.
+  En su PC: pull + actualizar; el barrido propone en el primer tick
+  (≤60 s) sin re-reportar el caso, y el proveedor recibe el aviso.
+- Propuesta real sin aviso en bandeja (2026-12-30): compromiso
+  propuesto a Ensupresencia, visible en sus incidencias, pero
+  `list_my_notifications` sin aviso de Benimàmet (solo 8 viejos de
+  Campanar). Causa: la cadena del handler `CommitmentProposed`
+  alcanzaba `ITelegramBotClient` registrado como cliente Http tipado
+  (`AddHttpClient<...>`), una factory opaca; Wolverine
+  (`ServiceLocationPolicy.NotAllowed`) no podía construir el handler
+  y el mensaje quedaba en error queue sin crear el aviso — misma
+  clase de fallo que el `AuthDbContext` de 2026-12-19, introducida
+  al enchufar Telegram (2026-12-26). Corrección: cliente Telegram
+  con `HttpClient` estático compartido y registro scoped normal,
+  construible sin service location; el aviso nombra recurso además
+  de zona y vencimiento; la bandeja deduplica por (compromiso,
+  tipo) además de por evento; y el DeadlineWatcher re-emite el
+  evento de toda propuesta vigente sin aviso, porque lo que cae en
+  error queue no se reentrega solo. Regla: toda dependencia nueva
+  alcanzable desde un handler Wolverine debe ser construible sin
+  factory opaca (ni DbContext con opciones scoped, ni cliente Http
+  tipado); hay test guardián de la registración.
+- Caso varado tras expiración (2026-12-30): oferta Food x5 activa
+  (radio 10 km) y caso de Benimàmet en `no_providers` tras el
+  barrido, con único compromiso `Expired` de Ensupresencia. Causa:
+  `CoverageAssessment.Assess` excluía para siempre toda oferta ya
+  intentada para el caso (`attemptedOfferIds`), también la expirada
+  sin respuesta; si era la única viable, ninguna oleada posterior
+  tenía salida, contra la plena cobertura. Corrección: el silencio
+  no es un «no» — la oferta expirada vuelve a ser candidata en
+  oleada posterior con ventana nueva, pero solo cuando no queda
+  oferta viable sin intentar (la búsqueda avanza primero hacia
+  proveedores nuevos; la ventana de respuesta es la cadencia, y
+  una propuesta vigente nunca se duplica). La rechazada
+  explícitamente nunca se re-propone, y si solo quedan rechazadas
+  el estado lo dice en vez de afirmar que no hay proveedor viable.
+  La pregunta al monitor que reportó sigue siendo una sola vez por
+  incidencia, también si expiró. Tests: re-propuesta tras expiración
+  con ventana y aviso nuevos sin duplicar en barridos siguientes, y
+  rechazo nunca re-propuesto con estado honesto.
+- Propuestas duplicadas y sin punto de entrega (2026-12-31): caso
+  Benimàmet Food x1, oferta del hijo Food x5; Claude mostró dos
+  propuestas (01:27 y 01:31), el hijo aceptó y la necesidad quedó
+  cubierta, pero ningún aviso daba la dirección exacta ni podía
+  consultar el caso. Causas en código: (1) el aviso de una propuesta
+  expirada/re-propuesta seguía en la bandeja como accionable junto a
+  la vigente, y aceptar una dejaba la otra viva; además la
+  coordinación concurrente (handlers de eventos contra el barrido del
+  DeadlineWatcher) podía proponer dos veces la misma oferta —la
+  oferta vive en su propia tabla sin token de concurrencia— y la
+  deduplicación de avisos era comprobar-y-luego-insertar sin índice
+  único (compromiso, tipo). (2) El punto exacto del caso no salía por
+  ninguna superficie: propuesta, aceptación, estado e incidencias
+  solo daban el barrio, y `get_case_status` rechazaba al proveedor
+  que había aceptado. Corrección: la bandeja oculta propuestas cuyo
+  compromiso ya no está vigente (historial con estado real), aceptar
+  retira duplicadas/sobrantes liberando capacidad, una sola propuesta
+  viva por proveedor y recurso aunque republice la oferta, índices
+  únicos parciales en BD (caso+oferta vigente; compromiso+tipo) con
+  limpieza previa en la migración, y `deliveryPoint` —punto de
+  encuentro del monitor, no identidad de la persona afectada— solo
+  tras aceptar y solo para el proveedor que aceptó (respuesta de
+  `accept_commitment`, `get_case_status` con acceso de seguimiento
+  desde la aceptación, `list_my_incidents`); nunca antes, nunca a
+  terceros, nunca por correo/Telegram/bandeja. Spec de consola v1.39.
+- Consola app mínima v2.0 y vídeos que no llegaban al actualizar
+  (2026-12-31): Arlex cerró el flujo completo y dictaminó que la
+  consola «deja mucho de desear, se actualiza repetidamente e
+  interrumpe la experiencia de usuario»: encabezado solo logo y
+  usuario autenticado, autenticación sin refrescos visibles, flujo
+  del reporte avanzando por pasos tipo Uber Eats, mapa
+  origen→destino tras confirmar la salida, direcciones y recursos
+  visibles para monitor y proveedor tras aceptar, y nada más. La
+  spec v2.0 sustituye el layout de tarjetas 0–10: identidad leída
+  una vez y encabezado fuera de todo ciclo de actualización, una
+  sola vista (vídeo de unión sin mandato / dos acciones / flujo en
+  curso), pasos literales por rol solo con estado real del servidor,
+  mapa esquemático «Ruta orientativa» solo tras la salida y
+  actualización silenciosa dato a dato solo del flujo. Huecos de
+  datos corregidos en servidor: `list_my_incidents` no nombraba el
+  recurso ni el origen, así que ningún agente podía mostrar qué va
+  en camino ni dibujar la ruta; ahora cada recurso trae
+  `resource`/`reservedQuantity` desde la propuesta y
+  `originName`/`originAddress`/`originLatitude`/`originLongitude`
+  solo tras aceptar, junto al `deliveryPoint` de destino. Y
+  SeaweedFS estaba en el compose y la Api servía los vídeos, pero
+  `actualizar-eleos.ps1` ni levantaba SeaweedFS ni subía nada y la
+  Api no dependía de él: actualizar podía dejar
+  `/unirse/videos/*` en 404. Ahora el script levanta SeaweedFS,
+  sube solo los vídeos que falten (`-SoloSiFaltan`) y verifica el
+  vídeo servido; la Api depende de `seaweedfs` en el compose.
+- CI en rojo tras v2.0 (2026-12-31, 8 tests): seis eran frases del
+  contrato partidas por el salto de línea al reescribir la spec
+  («cualquier usuario / desde una consola ajena», «scroll /
+  horizontal»…): el texto seguía, pero `Assert.Contains` busca la
+  frase exacta en una línea. Al reescribir la spec hay que auditar
+  todas las aserciones, no solo la primera que falla en cada test,
+  porque detrás de cada una había más frases partidas. Y dos eran
+  de fondo: una propuesta pendiente que cubre la necesidad dejaba
+  el estado en `covered` («cubierta por la ayuda en camino») sin
+  que nadie hubiera aceptado, porque `remaining` descuenta lo
+  pendiente. `covered` exige aceptado o en el sitio; pendiente que
+  cubre es `waiting_wave`.

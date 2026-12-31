@@ -88,6 +88,12 @@ public sealed class AuthSeeder(
         var applications = new List<object>();
         await foreach (var application in applicationManager.ListAsync(cancellationToken: cancellationToken))
             applications.Add(application);
+        // Evidence in the log of which database this Api serves:
+        // a reauthorization failing with ID2052 while this count
+        // is zero means the agent registered against another
+        // instance/database or the data volume was reset.
+        logger.LogInformation(
+            "OAuth clients in this database: {Count}", applications.Count);
         foreach (var application in applications)
         {
             var descriptor = new OpenIddictApplicationDescriptor();

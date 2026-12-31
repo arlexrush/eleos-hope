@@ -52,10 +52,17 @@ public class IntegrationEventHandlerTests
         public DateTimeOffset UtcNow => Now;
     }
 
+    private static readonly Guid CommitmentId = Guid.NewGuid();
+    private static readonly Guid CaseId = Guid.NewGuid();
+    private static readonly Guid ProviderActorId = Guid.NewGuid();
+
     private static CommitmentProposed Event() => new(
-        Guid.NewGuid(), Now, Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
-        Guid.NewGuid(), "Benimàmet", 2, Now.AddHours(3),
-        [new CommitmentLegEvent(Guid.NewGuid(), "Deliver 2 blankets", Now.AddHours(2))]);
+        Guid.NewGuid(), Now, CommitmentId, CaseId, Guid.NewGuid(),
+        ProviderActorId, "Benimàmet", 1, Now.AddMinutes(15),
+        [new CommitmentLegEvent(ProviderActorId,
+            "Llevar 1 × Food a Benimàmet (llegada estimada, no prometida).",
+            Now.AddMinutes(32))],
+        Resource: "Food");
 
     private static Task Handle(IInboxStore inbox, INotificationChannel notifications) =>
         IntegrationEventHandler.HandleAsync(
@@ -72,10 +79,44 @@ public class IntegrationEventHandlerTests
         Assert.Equal(1, notifications.Sent);
         var notice = Assert.Single(notifications.Notices);
         Assert.Equal(NotificationKind.CommitmentProposed, notice.Kind);
+        // The provider notice names case, zone, resource and deadline:
+        // everything their agent needs to accept or decline in time.
+        Assert.Equal(ProviderActorId, notice.RecipientActorId);
+        Assert.Equal(CaseId, notice.CaseId);
+        Assert.Equal(CommitmentId, notice.CommitmentId);
         Assert.Equal("Benimàmet", notice.PublicArea);
-        Assert.Contains("compromiso", notice.Summary);
+        Assert.Equal(Now.AddMinutes(15), notice.ExpiresAt);
+        Assert.Contains("Benimàmet", notice.Summary);
+        Assert.Contains("Food", notice.Summary);
+        Assert.Contains("Food", notice.LegsJson);
         Assert.Equal(1, inbox.Completed);
         Assert.Equal(0, inbox.Released);
+    }
+
+    [Fact]
+    public void TelegramClient_IsNotATypedHttpClientFactory()
+    {
+        // Real failure 2026-12-30: AddHttpClient<ITelegramBotClient, ...>
+        // is an opaque factory; Wolverine (ServiceLocationPolicy
+        // .NotAllowed) could not construct this handler at all, so the
+        // proposal message dead-lettered and no notice ever reached the
+        // provider inbox. The registration and constructor must stay
+        // transparently constructible.
+        var di = RepoFile("src/EleosHope.Infrastructure/DependencyInjection.cs");
+        Assert.DoesNotContain("AddHttpClient<ITelegramBotClient", di);
+        Assert.Contains("AddScoped<ITelegramBotClient, TelegramBotClient>()", di);
+        var client = RepoFile(
+            "src/EleosHope.Infrastructure/Telegram/TelegramBotClient.cs");
+        Assert.DoesNotContain("HttpClient http,", client);
+    }
+
+    private static string RepoFile(string relativePath)
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Dockerfile")))
+            dir = dir.Parent;
+        Assert.NotNull(dir);
+        return File.ReadAllText(Path.Combine(dir!.FullName, relativePath));
     }
 
     [Fact]

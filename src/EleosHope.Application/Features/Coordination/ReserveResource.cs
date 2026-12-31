@@ -86,7 +86,9 @@ public sealed class ReserveResourceHandler(
             careCase.PublicLocation.Area, commitment.ReservedQuantity,
             commitment.ExpiresAt,
             commitment.Legs.Select(l => new CommitmentLegEvent(
-                l.OwnerActorId, l.Description, l.DueAt)).ToList()),
+                l.OwnerActorId, l.Description, l.DueAt)).ToList(),
+            Resource: provider.CapacityOffers
+                .FirstOrDefault(o => o.Id == commitment.OfferId)?.Resource.ToString() ?? ""),
             cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         var summary = LogisticsConfirmation.Summarize(commitment, provider.DisplayName);
