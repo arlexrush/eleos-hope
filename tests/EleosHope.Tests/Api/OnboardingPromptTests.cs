@@ -261,7 +261,7 @@ public sealed class OnboardingPromptTests
         // and origin->destination map only after departure. The
         // v1.x card layout is gone.
         Assert.Contains("app mínima", spec);
-        Assert.Contains("sustituye el layout de tarjetas 0–10", spec);
+        Assert.Contains("sustituyó el layout de tarjetas 0–10", spec);
         Assert.Contains("Encabezado (siempre, fijo, nunca se actualiza)", spec);
         Assert.Contains("Solo dos cosas", spec);
         Assert.Contains("Sin lema, sin insignia de estado, sin «Cerrar sesión»", spec);
