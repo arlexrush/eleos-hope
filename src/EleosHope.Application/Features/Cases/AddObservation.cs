@@ -24,7 +24,7 @@ public sealed class AddObservationHandler(
         var careCase = await cases.GetByIdAsync(command.CaseId, cancellationToken);
         if (careCase is null)
             return Result.Failure(ApplicationErrors.NotFound("Case"));
-        if (careCase.ReportedByActorId != current.ActorId && !Authorization.IsEleosCoordinadorOrAdmin(current))
+        if (!careCase.IsReporter(current.ActorId) && !Authorization.IsEleosCoordinadorOrAdmin(current))
             return Result.Failure(ApplicationErrors.Forbidden("Only the reporting monitor or a coordinator can add observations."));
 
         var added = careCase.AddObservation(

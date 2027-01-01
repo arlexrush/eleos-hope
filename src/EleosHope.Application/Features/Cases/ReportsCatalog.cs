@@ -97,7 +97,7 @@ public sealed class ReportsCatalogHandler(
                 point is null ? null : Math.Round(
                     GeoDistance.KilometresBetween(careCase.ExactLocation, point), 1),
                 careCase.ReportedAt,
-                careCase.ReportedByActorId == current.ActorId,
+                careCase.IsReporter(current.ActorId),
                 IncidentCatalog.LayerLabel(careCase.Layer),
                 IncidentCatalog.Of(careCase.EventType).Label,
                 careCase.Language));

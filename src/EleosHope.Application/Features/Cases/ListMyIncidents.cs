@@ -125,7 +125,7 @@ public sealed class ListMyIncidentsHandler(
             if (careCase.Status == CaseStatus.Closed)
                 continue;
             var mine = commitmentsByCase.GetValueOrDefault(careCase.Id) ?? [];
-            var iReported = careCase.ReportedByActorId == current.ActorId;
+            var iReported = careCase.IsReporter(current.ActorId);
             var iProvide = mine.Any(c => myProviderIds.Contains(c.ProviderId));
             if (!iReported && !iProvide)
                 continue;
