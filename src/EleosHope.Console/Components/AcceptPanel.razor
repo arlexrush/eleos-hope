@@ -67,14 +67,22 @@
         }
         _busy = true;
         _error = null;
-        var error = await State.ActAsync(CommitmentId, "aceptar", new
+        string? error;
+        try
         {
-            pickupAddress = _address.Trim(),
-            pickupLatitude = _coords?.Lat,
-            pickupLongitude = _coords?.Lon,
-            vehicle = _vehicle
-        });
-        _busy = false;
+            error = await State.ActAsync(CommitmentId, "aceptar", new
+            {
+                pickupAddress = _address.Trim(),
+                pickupLatitude = _coords?.Lat,
+                pickupLongitude = _coords?.Lon,
+                vehicle = _vehicle
+            });
+        }
+        finally
+        {
+            // Buttons always come back, timeout included.
+            _busy = false;
+        }
         if (error is not null)
             _error = error;
         else

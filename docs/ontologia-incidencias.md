@@ -728,3 +728,20 @@ repintar la página ni interrumpir la lectura.
   navegador después); sin base de datos local no se pudo probar
   en vivo en este entorno —build y publish verificados, prueba
   en el teléfono de Arlex pendiente—.
+
+## Correcciones Copilot PR #86 (2027-01-02, spec v4.10, C-35)
+
+Siete hallazgos reales sobre la consola Blazor, corregidos sin
+cambiar contratos: `CatalogView` y `ReportsView` se suscriben a
+`ConsoleState.Changed` y se desuscriben al disponerse, para no
+quedarse en «Cargando…» cuando la primera respuesta solo
+repinta la raíz; la subida de foto vive en un componente por
+oferta (`OfferPhotoUpload`) con archivo, ocupado y error
+propios, y rechaza fotos de más de 5 MB antes de marcar
+ocupado y de abrir el stream, con error visible; el panel de
+aceptación va con `@key` por compromiso, formulario limpio al
+cambiar; el mapa calcula ajuste, zoom, centro y polilínea una
+sola vez por ruta en vez de por vértice; y los tiempos de
+espera agotados (`TaskCanceledException`) son fallo
+recuperable en lectura, acción y subida —mensaje humano,
+sondeo vivo y botones reactivados con `finally`—.

@@ -88,7 +88,11 @@
     </div>
     @if (_accepting is { } commitmentId)
     {
-        <AcceptPanel CommitmentId="commitmentId"
+        @* Keyed by commitment (Copilot PR #86): accepting another
+           commitment starts a clean form, never with the previous
+           one's address, coordinates or vehicle. *@
+        <AcceptPanel @key="commitmentId"
+                     CommitmentId="commitmentId"
                      OnAccepted="() => _accepting = null" />
     }
     @if (_error is not null)
@@ -148,7 +152,14 @@
             return;
         }
         _busy = action.CommitmentId;
-        _error = await State.ActAsync(action.CommitmentId, action.Verb);
-        _busy = null;
+        try
+        {
+            _error = await State.ActAsync(action.CommitmentId, action.Verb);
+        }
+        finally
+        {
+            // Buttons always come back, timeout included.
+            _busy = null;
+        }
     }
 }

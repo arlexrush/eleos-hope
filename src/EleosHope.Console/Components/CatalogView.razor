@@ -1,10 +1,15 @@
 @inject ConsoleState State
+@implements IDisposable
 
 @* Recursos: paginated catalogue of available resources,
    ecommerce-style with images, ordered by distance with consent.
    Cards show resource, image, provider and distance — never the
    precise address. The provider's own card can upload the
-   resource photo (no people, no plates). *@
+   resource photo (no people, no plates) through its own
+   per-offer upload component. This view subscribes to the app
+   state itself (Copilot PR #86): without parameters Blazor can
+   skip it when the first catalogue response only re-renders the
+   root, leaving «Cargando recursos…» on screen. *@
 <MudText Typo="Typo.h5">Recursos disponibles</MudText>
 <p class="eleos-estado" role="status">@State.CatalogStatus</p>
 <div class="eleos-actions">
@@ -38,16 +43,8 @@
                 </MudText>
                 @if (item.IsMine)
                 {
-                    <MudText Typo="Typo.body2">Tu ficha</MudText>
-                    <InputFile OnChange="e => _file = e.File"
-                               accept="image/jpeg,image/png,image/webp"
-                               aria-label="Foto del recurso" />
-                    <MudButton Variant="Variant.Filled"
-                               Color="Color.Secondary"
-                               Disabled="_busy || _file is null"
-                               OnClick="() => UploadAsync(item.OfferId)">
-                        Subir foto del recurso
-                    </MudButton>
+                    <OfferPhotoUpload @key="item.OfferId"
+                                      OfferId="item.OfferId" />
                 }
             </MudCardContent>
         </MudCard>
@@ -66,15 +63,14 @@
         (sin personas, sin matrículas).
     </MudText>
 </MudCard>
-@if (_error is not null)
-{
-    <p class="eleos-error" role="alert">@_error</p>
-}
 
 @code {
-    private IBrowserFile? _file;
-    private bool _busy;
-    private string? _error;
+    protected override void OnInitialized() =>
+        State.Changed += OnStateChanged;
+
+    private void OnStateChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => State.Changed -= OnStateChanged;
 
     private static string ImageSrc(CatalogItem item)
     {
@@ -86,17 +82,5 @@
             $"<text x='200' y='160' font-size='90' text-anchor='middle' " +
             $"fill='#1f6f5c'>{initial}</text></svg>";
         return "data:image/svg+xml," + Uri.EscapeDataString(svg);
-    }
-
-    private async Task UploadAsync(Guid offerId)
-    {
-        if (_file is null)
-            return;
-        _busy = true;
-        _error = null;
-        await using var stream = _file.OpenReadStream(5 * 1024 * 1024);
-        _error = await State.UploadOfferImageAsync(
-            offerId, stream, _file.Name, _file.ContentType);
-        _busy = false;
     }
 }
