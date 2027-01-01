@@ -3,9 +3,12 @@
     <ProjectReference Include="..\EleosHope.Application\EleosHope.Application.csproj" />
     <ProjectReference Include="..\EleosHope.Infrastructure\EleosHope.Infrastructure.csproj" />
     <ProjectReference Include="..\EleosHope.McpTools\EleosHope.McpTools.csproj" />
+    <!-- Blazor console frontend, served by this Api at /consola. -->
+    <ProjectReference Include="..\EleosHope.Console\EleosHope.Console.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="OpenIddict.AspNetCore" />
     <PackageReference Include="QRCoder" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" />
   </ItemGroup>
 </Project>

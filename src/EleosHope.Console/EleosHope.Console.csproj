@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+  <!-- Eleos-served console frontend (Arlex, 2027-01-01): Blazor
+       components with MudBlazor styles and reactive state, hosted
+       by EleosHope.Api at /consola. WebAssembly, not Server, so the
+       one-time embed pass, the partitioned embed cookie and every
+       existing /consola endpoint keep working exactly as before
+       inside the agent's cross-site frame: the components call the
+       real endpoints, nothing is simulated client-side. -->
+  <PropertyGroup>
+    <RootNamespace>EleosHope.Console</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" />
+    <PackageReference Include="MudBlazor" />
+  </ItemGroup>
+</Project>

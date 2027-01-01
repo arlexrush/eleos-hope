@@ -106,25 +106,26 @@ public sealed class MapRoutingTests
         Assert.Equal(expected, MapRouting.IsValidTile(z, x, y));
 
     [Fact]
-    public void ConsolePage_RealMapTilesRouteAndAttribution()
+    public void ConsolePage_BlazorHost_RealMapContractInSpec()
     {
+        // The map now lives in the Blazor IncidentMap component:
+        // tiles proxied+cached by Eleos, real route endpoint,
+        // attribution and honest degradation stay specified, and
+        // the host page boots the components under /consola.
         var page = ConsoleEndpoints.BuildConsolePage(
             true, "Arlex", null, "t");
-
-        // Tiles proxied+cached by Eleos, real route endpoint,
-        // attribution visible, honest degradation literal.
-        Assert.Contains("/consola/mapa/tesela/", page);
-        Assert.Contains("/ruta", page);
-        Assert.Contains("© OpenStreetMap", page);
-        Assert.Contains("Ruta real", page);
-        Assert.Contains("sin tráfico en vivo", page);
-        Assert.Contains("Ruta orientativa", page);
-        Assert.Contains("el servicio de rutas no respondió", page);
-        Assert.Contains("Buscando la ruta real", page);
-        // Scooter rides cycleways like the bicycle.
-        Assert.Contains("Scooter:\"en patinete\"", page);
-        Assert.Contains("\"Patinete\"", page);
-        // Still no repainting the page for the map.
+        Assert.Contains("/consola/_framework/blazor.webassembly.js", page);
         Assert.DoesNotContain("innerHTML", page);
+
+        var spec = OnboardingEndpoints.BuildConsoleSpec(
+            "https://mcp.eleoshope.org/mcp", "https://auth.eleoshope.org");
+        var flat = string.Join(" ", spec.Split(
+            (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        Assert.Contains("teselas de OpenStreetMap", flat);
+        Assert.Contains("© OpenStreetMap", flat);
+        Assert.Contains("Ruta real", flat);
+        Assert.Contains("sin tráfico en vivo", flat);
+        Assert.Contains("Ruta orientativa", flat);
+        Assert.Contains("patinete por ciclovías", flat);
     }
 }

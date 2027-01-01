@@ -1,0 +1,37 @@
+@* The flow advances by real server states, like a delivery:
+   steps derive from the best commitment status the server sent,
+   never from client guesses. *@
+<ol class="eleos-steps">
+    @for (var i = 0; i < Labels.Count; i++)
+    {
+        var index = i;
+        <li class="@(index < Now ? "done" : index == Now ? "now" : "")">
+            <span class="dot">@(index < Now ? "✓" : (index + 1).ToString())</span>
+            <span>@Labels[index]</span>
+        </li>
+    }
+</ol>
+
+@code {
+    [Parameter, EditorRequired] public Incident Incident { get; set; } = default!;
+
+    private static readonly string[] Order =
+        ["Proposed", "Accepted", "DepartureConfirmed", "ArrivalConfirmed"];
+
+    private int Best => Incident.Resources
+        .Select(r => Array.IndexOf(Order, r.Status))
+        .DefaultIfEmpty(-1).Max();
+
+    private bool Provider => Incident.MyRole == "proveedor";
+
+    private IReadOnlyList<string> Labels => Provider
+        ? ["Solicitud recibida", "Ayuda aceptada",
+           "Salida confirmada · en camino", "Llegada confirmada"]
+        : ["Reporte recibido", "Eleos está buscando ayuda",
+           "Proveedor propuesto", "Ayuda aceptada",
+           "Salida confirmada · en camino", "Llegada confirmada"];
+
+    private int Now => Math.Min(
+        Provider ? Math.Max(Best, 0) : Best < 0 ? 1 : Best + 2,
+        Labels.Count - 1);
+}

@@ -1,0 +1,260 @@
+@inject ConsoleApi Api
+
+@* Real map (Arlex, 2026-12-31): OpenStreetMap tiles proxied and
+   cached by Eleos, real route by vehicle from the routing
+   service — bicycle/scooter over cycleways, motorcycle/car/van
+   over the carriageway, foot pedestrian. The map is born with
+   the report; the route only after departure is confirmed, and
+   the exact point only ever arrives after acceptance. If tiles
+   or routing do not answer, pins + orientative line and it says
+   so; streets, traffic and ETA are never invented. *@
+@if (Pins.Count == 0)
+{
+    <p class="eleos-zone">
+        Zona: @Incident.PublicArea. El punto exacto se muestra al aceptar.
+    </p>
+}
+else
+{
+    <div class="eleos-mapwrap" role="img"
+         aria-label="Mapa de @Incident.PublicArea">
+        @foreach (var tile in Tiles())
+        {
+            <img class="tile" alt="" loading="lazy" src="@tile.Url"
+                 style="left:@(Pct(tile.Left))%;top:@(Pct(tile.Top))%"
+                 @onerror="TileFailed" />
+        }
+        <svg viewBox="0 0 640 360" preserveAspectRatio="none"
+             aria-hidden="true">
+            @if (Departed && Origin is not null && Dest is not null)
+            {
+                @if (Route is { Available: true, Geometry: { } geometry })
+                {
+                    <polyline points="@Points(geometry)" fill="none"
+                              stroke="#ffffff" stroke-width="9"
+                              stroke-linecap="round" stroke-linejoin="round" />
+                    <polyline points="@Points(geometry)" fill="none"
+                              stroke="#1f6f5c" stroke-width="5"
+                              stroke-linecap="round" stroke-linejoin="round" />
+                }
+                else
+                {
+                    <polyline points="@LinePoints" fill="none"
+                              stroke="#ffffff" stroke-width="8"
+                              stroke-linecap="round" />
+                    <polyline points="@LinePoints" fill="none"
+                              stroke="#1f6f5c" stroke-width="4"
+                              stroke-dasharray="@Dash"
+                              stroke-linecap="round" />
+                }
+            }
+            @foreach (var pin in Pins)
+            {
+                <circle cx="@F(X(pin.Lon))" cy="@F(Y(pin.Lat))" r="12"
+                        fill="@(pin.Kind == "dest" ? "#e8836b" : "#1f6f5c")"
+                        stroke="#fff" stroke-width="3" />
+                @* Razor reserves the text tag; emit it as markup. *@
+                @((MarkupString)$"<text x=\"{F(X(pin.Lon))}\" y=\"{F(Y(pin.Lat) - 18)}\" text-anchor=\"middle\">{pin.Label}</text>")
+            }
+        </svg>
+        <div class="eleos-mapcap">@Caption</div>
+        <div class="eleos-mapattr">© OpenStreetMap</div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public Incident Incident { get; set; } = default!;
+
+    private sealed record Pin(double Lat, double Lon, string Label, string Kind);
+    private sealed record Tile(string Url, double Left, double Top);
+
+    // Component-local state: the fetched route and tile failures.
+    // The route is fetched once per commitment/vehicle/points; the
+    // silent poll never refetches it.
+    private string? _routeSignature;
+    private RouteResponse? _route;
+    private bool _routeLoading;
+    private int _tileFailures;
+    private int _tileTotal;
+
+    private List<Pin> Pins
+    {
+        get
+        {
+            var pins = Incident.Resources
+                .Where(r => r.OriginLatitude is not null
+                    && r.OriginLongitude is not null)
+                .Select(r => new Pin(
+                    r.OriginLatitude!.Value, r.OriginLongitude!.Value,
+                    "Desde", "origin"))
+                .ToList();
+            if (Incident.DeliveryPoint is { } point)
+                pins.Add(new Pin(point.Latitude, point.Longitude,
+                    "Hasta", "dest"));
+            return pins;
+        }
+    }
+
+    private Pin? Origin => Pins.FirstOrDefault(p => p.Kind == "origin");
+    private Pin? Dest => Pins.FirstOrDefault(p => p.Kind == "dest");
+    private IncidentResource? VehicleResource =>
+        Incident.Resources.FirstOrDefault(r => r.Vehicle is not null);
+    private string? Vehicle => VehicleResource?.Vehicle;
+    private bool Departed => Incident.Resources.Any(r =>
+        r.Status is "DepartureConfirmed" or "ArrivalConfirmed");
+    private RouteResponse? Route =>
+        _routeSignature == Signature ? _route : null;
+
+    private string? Signature =>
+        Departed && Origin is not null && Dest is not null
+        && VehicleResource is not null
+            ? $"{VehicleResource.CommitmentId}|{Vehicle}|" +
+              $"{Origin.Lat},{Origin.Lon}>{Dest.Lat},{Dest.Lon}"
+            : null;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var signature = Signature;
+        if (signature is null || signature == _routeSignature)
+            return;
+        _routeSignature = signature;
+        _route = null;
+        _routeLoading = true;
+        var (value, _) = await Api.RouteAsync(
+            VehicleResource!.CommitmentId);
+        if (_routeSignature != signature)
+            return;
+        _route = value is { Available: true } ? value : null;
+        _routeLoading = false;
+    }
+
+    private string Caption
+    {
+        get
+        {
+            if (_tileTotal > 0 && _tileFailures >= _tileTotal)
+                return "Sin mapa ahora; se muestran los puntos y la zona.";
+            var vehicle = Labels.Vehicle(Vehicle);
+            if (Departed && Origin is not null && Dest is not null)
+            {
+                if (Route is { Available: true } route
+                    && route.DistanceMeters is { } meters)
+                {
+                    var km = meters / 1000;
+                    var mins = Math.Max(1,
+                        Math.Round((route.DurationSeconds ?? 0) / 60));
+                    var distance = km < 1
+                        ? $"{Math.Round(meters)} m"
+                        : km.ToString("0.0",
+                            System.Globalization.CultureInfo
+                                .GetCultureInfo("es-ES")) + " km";
+                    return "Ruta real" +
+                        (vehicle.Length > 0 ? " · " + vehicle : "") +
+                        $" · {distance} · unos {mins} min (sin tráfico en vivo)";
+                }
+                return _routeLoading
+                    ? "Buscando la ruta real…"
+                    : "Ruta orientativa" +
+                      (vehicle.Length > 0 ? " · " + vehicle : "") +
+                      " — el servicio de rutas no respondió";
+            }
+            return Origin is not null && Dest is not null
+                ? "Ruta real al confirmar la salida"
+                : Incident.PublicArea;
+        }
+    }
+
+    private string Dash => Vehicle switch
+    {
+        "OnFoot" => "2 8",
+        "Bicycle" or "Scooter" => "6 7",
+        _ => "10 7"
+    };
+
+    // Web-mercator projection, same fit as the hand-written map.
+    private const double W = 640, H = 360, Pad = 56;
+
+    private List<(double Lat, double Lon)> Fit =>
+        Route is { Available: true, Geometry: { } geometry }
+            ? geometry.Select(g => (g[0], g[1])).ToList()
+            : Pins.Select(p => (p.Lat, p.Lon)).ToList();
+
+    private int Zoom
+    {
+        get
+        {
+            var fit = Fit;
+            if (fit.Count <= 1)
+                return 15;
+            for (var candidate = 17; candidate >= 12; candidate--)
+            {
+                var pts = fit.Select(p =>
+                    Project(p.Lat, p.Lon, candidate)).ToList();
+                if (pts.Max(p => p.X) - pts.Min(p => p.X) <= W - 2 * Pad
+                    && pts.Max(p => p.Y) - pts.Min(p => p.Y) <= H - 2 * Pad)
+                    return candidate;
+            }
+            return 12;
+        }
+    }
+
+    private (double X, double Y) Center
+    {
+        get
+        {
+            var fit = Fit;
+            return Project(
+                fit.Average(p => p.Lat), fit.Average(p => p.Lon), Zoom);
+        }
+    }
+
+    private static (double X, double Y) Project(
+        double lat, double lon, int zoom)
+    {
+        var world = 256 * Math.Pow(2, zoom);
+        var x = (lon + 180) / 360 * world;
+        var rad = lat * Math.PI / 180;
+        var y = (1 - Math.Log(Math.Tan(rad) + 1 / Math.Cos(rad))
+            / Math.PI) / 2 * world;
+        return (x, y);
+    }
+
+    private double X(double lon) =>
+        Project(0, lon, Zoom).X - Center.X + W / 2;
+
+    private double Y(double lat) =>
+        Project(lat, 0, Zoom).Y - Center.Y + H / 2;
+
+    private IEnumerable<Tile> Tiles()
+    {
+        var zoom = Zoom;
+        var center = Center;
+        var tx0 = (int)Math.Floor((center.X - W / 2) / 256);
+        var tx1 = (int)Math.Floor((center.X + W / 2) / 256);
+        var ty0 = (int)Math.Floor((center.Y - H / 2) / 256);
+        var ty1 = (int)Math.Floor((center.Y + H / 2) / 256);
+        _tileTotal = (tx1 - tx0 + 1) * (ty1 - ty0 + 1);
+        for (var tx = tx0; tx <= tx1; tx++)
+        for (var ty = ty0; ty <= ty1; ty++)
+            yield return new Tile(
+                $"/consola/mapa/tesela/{zoom}/{tx}/{ty}.png",
+                (tx * 256 - (center.X - W / 2)) / W * 100,
+                (ty * 256 - (center.Y - H / 2)) / H * 100);
+    }
+
+    private void TileFailed() => _tileFailures++;
+
+    private string LinePoints =>
+        $"{F(X(Origin!.Lon))},{F(Y(Origin.Lat))} " +
+        $"{F(X(Dest!.Lon))},{F(Y(Dest.Lat))}";
+
+    private string Points(List<double[]> geometry) =>
+        string.Join(" ", geometry.Select(g =>
+            $"{F(X(g[1]))},{F(Y(g[0]))}"));
+
+    private static string F(double value) => value.ToString("0.0",
+        System.Globalization.CultureInfo.InvariantCulture);
+
+    private static string Pct(double value) => value.ToString("0.00",
+        System.Globalization.CultureInfo.InvariantCulture);
+}

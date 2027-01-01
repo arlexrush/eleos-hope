@@ -19,6 +19,12 @@
     <PackageVersion Include="Microsoft.Extensions.Http" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
     <PackageVersion Include="QRCoder" Version="1.10.0" />
+    <!-- Eleos console frontend (Arlex, 2027-01-01): Blazor
+         WebAssembly components + MudBlazor styles, hosted by the
+         Api at /consola. -->
+    <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="10.0.16" />
+    <PackageVersion Include="MudBlazor" Version="9.17.0" />
     <PackageVersion Include="MailKit" Version="4.18.2" />
     <PackageVersion Include="Microsoft.Identity.Client" Version="4.72.1" />
     <PackageVersion Include="WolverineFx" Version="7.1.1" />

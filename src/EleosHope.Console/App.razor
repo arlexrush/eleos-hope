@@ -1,0 +1,12 @@
+<MudThemeProvider Theme="EleosTheme.Theme" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+<Router AppAssembly="@typeof(App).Assembly">
+    <Found Context="routeData">
+        <RouteView RouteData="@routeData" />
+    </Found>
+    <NotFound>
+        <ConsolePage />
+    </NotFound>
+</Router>

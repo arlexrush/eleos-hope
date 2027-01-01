@@ -1,0 +1,53 @@
+@* Honest anonymous state: two doors, one console, no manual
+   volunteer login, no password. A rejected one-time embed pass
+   says so and offers the top-level open. *@
+@if (PassRejected)
+{
+    <MudCard Class="pa-4 mb-4" Style="text-align:center">
+        <MudText Typo="Typo.h6">Ese pase ya no vale</MudText>
+        <MudText>
+            El pase para abrir tu consola dentro de tu agente era de
+            un solo uso y ya caducó o ya se usó. Pide a tu agente que
+            te presente tu consola otra vez, o ábrela arriba del todo:
+            allí tu sesión de Eleos vive sin pase.
+        </MudText>
+        <div class="eleos-actions">
+            <MudButton Href="/consola" Target="_top"
+                       Variant="Variant.Filled" Color="Color.Primary">
+                Abrir mi consola
+            </MudButton>
+            <MudButton Href="/unirse" Variant="Variant.Filled"
+                       Color="Color.Secondary">
+                Autoriza a tu agente
+            </MudButton>
+        </div>
+    </MudCard>
+}
+else
+{
+    <MudCard Class="pa-4 mb-4" Style="text-align:center">
+        <video class="eleos-flow-video" autoplay muted loop playsinline
+               src="/unirse/videos/fase-1.mp4"></video>
+        <MudText Typo="Typo.h6">Tu consola vive en Eleos</MudText>
+        <MudText>
+            Sin sesión todavía. Dos puertas, una consola: desde la
+            página de Eleos o desde tu agente, previa autenticación.
+            Tu agente te trae a Eleos, confirmas una vez y esta consola
+            queda amarrada a ti, sin usuario ni contraseña.
+        </MudText>
+        <div class="eleos-actions">
+            <MudButton Href="/unirse" Variant="Variant.Filled"
+                       Color="Color.Primary">
+                Autoriza a tu agente
+            </MudButton>
+            <MudButton Href="/consola" Target="_top"
+                       Variant="Variant.Filled" Color="Color.Secondary">
+                Abrir mi consola
+            </MudButton>
+        </div>
+    </MudCard>
+}
+
+@code {
+    [Parameter] public bool PassRejected { get; set; }
+}
