@@ -92,7 +92,8 @@ public class FamilyUnificationTests
     {
         var world = new World();
         var mother = Guid.NewGuid();
-        var first = await world.HandlerFor(mother).HandleAsync(HouseholdFood());
+        var first = await world.HandlerFor(mother).HandleAsync(HouseholdFood(
+            needs: [new NeedInput(NeedType.Food, 4, "sin lactosa")]));
         Assert.True(first.IsSuccess);
         Assert.False(first.Value.Unified);
 
@@ -114,10 +115,51 @@ public class FamilyUnificationTests
         Assert.Equal(first.Value.CaseId, second.Value.CaseId);
         var standing = Assert.Single(world.Cases.Store.Values);
         Assert.Equal(2, standing.Needs.Count);
+        // Restored assertions (Copilot review, PR #70): the
+        // repeated need keeps the larger quantity and both
+        // notes; the new need arrives whole.
+        var food = standing.Needs.Single(n => n.Type == NeedType.Food);
+        Assert.Equal(6, food.Quantity);
+        Assert.Contains("sin lactosa", food.Note);
+        Assert.Contains("sin gluten", food.Note);
+        var transport = standing.Needs.Single(
+            n => n.Type == NeedType.Transport);
+        Assert.Equal(1, transport.Quantity);
         Assert.Contains(standing.Variables, v => v.Key == "daysOfMargin");
         var audit = Assert.Single(world.Audit.Store);
+        Assert.Equal(1, audit.AddedNeeds);
+        Assert.Equal(1, audit.UpdatedNeeds);
         Assert.Equal(CaseUnificationDecision.Unified, audit.Decision);
         Assert.Equal(mother, audit.IncomingReporterActorId);
+    }
+
+    [Fact]
+    public async Task FamilyEventTypeWithoutLayer_StillUnifiesSafely()
+    {
+        // Copilot review, PR #70: omitting Layer must not skip
+        // the family gate or safe unification — the event type
+        // itself places the report in the family layer.
+        var world = new World();
+        var mother = Guid.NewGuid();
+        var first = await world.HandlerFor(mother).HandleAsync(
+            HouseholdFood() with { Layer = null });
+        Assert.True(first.IsSuccess);
+        Assert.Equal(IncidentLayer.Family, first.Value.PublicView.Layer);
+
+        var second = await world.HandlerFor(mother).HandleAsync(
+            HouseholdFood(needs: [new NeedInput(NeedType.Transport, 1)])
+                with { Layer = null });
+
+        Assert.True(second.IsSuccess);
+        Assert.True(second.Value.Unified);
+        Assert.Equal(first.Value.CaseId, second.Value.CaseId);
+        Assert.Single(world.Cases.Store.Values);
+
+        // And without the link it is still refused, Layer or not.
+        var refused = await world.HandlerFor(Guid.NewGuid()).HandleAsync(
+            HouseholdFood(link: null) with { Layer = null });
+        Assert.True(refused.IsFailure);
+        Assert.Equal("case.family_link_required", refused.Error.Code);
     }
 
     [Fact]

@@ -486,3 +486,20 @@ por capas y puertos de entrada para predicción:
   Migración `20270101085155_FamilyLinkExternalContribution`:
   tabla `case_external_contributions` y vínculo declarado en
   `case_reporters`.
+
+## Correcciones Copilot PR #70 (2027-01-01, spec v4.1, C-26)
+
+- `Territory.StrictlyCovers`: todo nivel que la competencia
+  nombra debe estar nombrado y coincidir en el destino; omitir
+  país, región, localidad o código postal de la competencia ya
+  no pasa como cobertura probada.
+- Reporte familiar sin `layer`: la capa efectiva sale del tipo
+  de evento, así que entra en el semáforo de familia y en la
+  unificación segura igual que con `layer` declarado.
+- Importación de alertas: el cierre de registro se mantiene
+  durante todo el lote y su `SaveChanges`; un registro
+  concurrente de la misma alerta espera y devuelve el registro
+  vigente como duplicado, sin fallar contra el índice único.
+  Duplicados dentro del propio lote también se deduplican.
+- Test de unificación: restauradas las aserciones de cantidad
+  mayor, ambas notas y conteos de auditoría.

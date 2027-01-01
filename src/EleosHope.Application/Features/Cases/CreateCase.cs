@@ -103,7 +103,16 @@ public sealed class CreateCaseHandler(
     public async Task<Result<CreateCaseResponse>> HandleAsync(
         CreateCaseCommand command, CancellationToken cancellationToken = default)
     {
-        if (command.Layer != IncidentLayer.Family)
+        // The gate follows the effective layer: a family event
+        // type reported without Layer is still family and must
+        // not skip serialization or safe unification (Copilot
+        // review, PR #70).
+        var effectiveLayer = command.Layer
+            ?? (command.EventType is { } eventType
+                ? IncidentCatalog.Of(eventType).Layer
+                : IncidentCatalog.Of(IncidentCatalog.InferFromNeeds(
+                    command.Needs.Select(n => n.Type))).Layer);
+        if (effectiveLayer != IncidentLayer.Family)
             return await HandleCoreAsync(command, cancellationToken);
         await FamilyGate.WaitAsync(cancellationToken);
         try

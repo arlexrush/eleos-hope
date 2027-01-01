@@ -36,6 +36,17 @@ public class CopilotReviewTests
             "España", null, null, "460").Value));
         Assert.False(narrow.Covers(Territory.Create(
             "España", null, null, "460").Value));
+        // A destination omitting a competence level is not
+        // proven inside it (Copilot review, PR #70): no locality,
+        // no region and no postal code all fail strict cover.
+        Assert.False(competence.StrictlyCovers(Territory.Create(
+            "España", "Comunitat Valenciana", null, "46035").Value));
+        Assert.False(competence.StrictlyCovers(Territory.Create(
+            "España", null, "Valencia", "46035").Value));
+        Assert.False(competence.StrictlyCovers(Territory.Create(
+            "España", "Comunitat Valenciana", "Valencia").Value));
+        Assert.False(competence.StrictlyCovers(Territory.Create(
+            null, "Comunitat Valenciana", "Valencia", "46035").Value));
         // Other locality excluded.
         Assert.False(competence.StrictlyCovers(Territory.Create(
             "España", "Comunitat Valenciana", "Torrent", "46900").Value));
