@@ -578,3 +578,41 @@ información privada de la familia a monitores externos.
   casa sigue la relación dudosa (se sostiene solo y marcado), y
   si el primer miembro nunca responde no hay otra vía de
   verificación en esta versión.
+
+## Correcciones Copilot PR #79 (2027-01-01, spec v4.5, C-30)
+
+- Decidir la verificación del segundo miembro exige el scope
+  `cases:report`, como todo cambio sobre un caso propio: un
+  mandato de solo lectura (`cases:read-own`) ya no puede
+  confirmar a nadie ni darle acceso a datos privados del hogar.
+  Listar las preguntas pendientes sigue siendo `cases:read-own`.
+- La decisión es de un solo ganador: la verificación pendiente
+  se reclama con una actualización condicional atómica
+  (`Pending` → `Confirmed`/`Rejected`) dentro de la misma
+  transacción que el reportero, la auditoría y el evento. Un sí
+  y un no simultáneos ya no pueden pasar ambos: el perdedor no
+  ejecuta efectos y recibe la decisión vigente leída fresca —
+  idempotente si coincide con la suya, rechazada si es la
+  contraria—; un rechazo ganador nunca deja el acceso que un sí
+  simultáneo habría dado.
+- `FamilyMemberVerificationRequested` tiene 33 caracteres y las
+  columnas de decisión de auditoría y de tipo de notificación
+  admitían 32: en producción el reporte del segundo miembro
+  habría fallado al guardar y la pregunta nunca habría llegado.
+  Ambas columnas se ensanchan a 64 —y la del mismo enum en la
+  auditoría de confirmaciones, para que no desborde igual— con
+  la migración `20270101174916_CopilotPr79VerificationColumns`.
+
+## Corrección Copilot PR #80 (2027-01-01, spec v4.6, C-31)
+
+- Si el segundo miembro reporta otra vez con la pregunta de
+  verificación pendiente o ya rechazada, el reporte repetido
+  reutiliza la misma contribución: no nace un registro nuevo en
+  `NotRequested` que tape el estado real. La respuesta de
+  `create_case` conserva `familyVerificationPending` y lleva
+  `familyVerificationState` (`pending` o `rejected`), y
+  `get_my_family_contribution_result` sigue devolviendo el
+  resultado de su contribución (`verification_pending` o el
+  resultado externo con `rejected`), nunca `not_requested`.
+- No se pregunta otra vez ni se repiten auditoría de solicitud
+  ni aviso: una sola pregunta por persona y reporte, como antes.

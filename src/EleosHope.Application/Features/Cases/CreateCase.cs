@@ -86,11 +86,18 @@ public sealed record CreateCaseResponse(
     Guid? ContributionId = null,
     FamilyLink? FamilyLink = null,
     // Second household member (Arlex, 2027-01-01, option 2):
-    // true when the contributor declared HouseholdMember and the
-    // first household reporter was asked whether this person is
-    // of their house. Requirements already summed; no access
-    // until that confirmation arrives.
-    bool FamilyVerificationPending = false);
+    // true while the first household reporter has been asked
+    // whether this person is of their house and has not
+    // answered — also on a repeat report, which asks nothing
+    // new but must not lose the pending state (Copilot PR #80).
+    // Requirements already summed; no access until that
+    // confirmation arrives.
+    bool FamilyVerificationPending = false,
+    // Real verification state of this contributor on the family
+    // report: not_requested, pending or rejected. A repeat
+    // report while pending or after rejection keeps that state
+    // instead of resetting to not_requested (Copilot PR #80).
+    string FamilyVerificationState = "not_requested");
 
 public sealed class CreateCaseHandler(
     ICareCaseRepository cases,
@@ -269,12 +276,13 @@ public sealed class CreateCaseHandler(
             // names no family case, point or household variable,
             // and carries the contribution id for the outcome of
             // their own report.
-            var (contribution, absorption) = family.AbsorbExternalRequirements(
-                current.ActorId, command.FamilyLink!.Value, now,
-                Urgency.Of(command.Urgency, command.UrgencyReason),
-                command.Needs.Select(n => (n.Type, n.Quantity, n.Note)).ToList(),
-                command.ResourcesAtScene
-                    .Select(r => (r.Type, r.Quantity, r.Note)).ToList());
+            var (contribution, absorption, verificationRequested) =
+                family.AbsorbExternalRequirements(
+                    current.ActorId, command.FamilyLink!.Value, now,
+                    Urgency.Of(command.Urgency, command.UrgencyReason),
+                    command.Needs.Select(n => (n.Type, n.Quantity, n.Note)).ToList(),
+                    command.ResourcesAtScene
+                        .Select(r => (r.Type, r.Quantity, r.Note)).ToList());
             if (unificationAudit is not null)
                 await unificationAudit.AppendAsync(
                     CaseUnificationAuditEntry.Record(
@@ -292,7 +300,21 @@ public sealed class CreateCaseHandler(
             // them external.
             var verificationPending = contribution.VerificationStatus
                 == FamilyMemberVerificationStatus.Pending;
-            if (verificationPending)
+            var verificationRejected = contribution.VerificationStatus
+                == FamilyMemberVerificationStatus.Rejected;
+            var verificationState = contribution.VerificationStatus switch
+            {
+                FamilyMemberVerificationStatus.Pending => "pending",
+                FamilyMemberVerificationStatus.Rejected => "rejected",
+                FamilyMemberVerificationStatus.Confirmed => "confirmed",
+                _ => "not_requested"
+            };
+            // Audit and notice only when the question is new: a
+            // repeat report while pending or after rejection
+            // reuses the standing contribution and asks nothing
+            // again, but its answer keeps the real state
+            // (Copilot PR #80).
+            if (verificationRequested)
             {
                 if (unificationAudit is not null)
                     await unificationAudit.AppendAsync(
@@ -348,7 +370,14 @@ public sealed class CreateCaseHandler(
                           "a verified member with access to the " +
                           "household report. Until then you have " +
                           "no access."
-                        : ""),
+                        : verificationRejected
+                            ? " The first household reporter did " +
+                              "not confirm you are of their house, " +
+                              "so you remain an external monitor " +
+                              "with no access to the household " +
+                              "report; your requirements were " +
+                              "still summed into it."
+                            : ""),
                     verificationPending
                         ?
                         [
@@ -377,7 +406,8 @@ public sealed class CreateCaseHandler(
                 AddedToFamilyReport: true,
                 ContributionId: contribution.Id,
                 FamilyLink: command.FamilyLink,
-                FamilyVerificationPending: verificationPending));
+                FamilyVerificationPending: verificationPending,
+                FamilyVerificationState: verificationState));
         }
 
         foreach (var need in command.Needs)

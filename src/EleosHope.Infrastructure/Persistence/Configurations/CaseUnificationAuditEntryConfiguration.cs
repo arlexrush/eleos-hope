@@ -24,8 +24,11 @@ public sealed class CaseUnificationAuditEntryConfiguration
         builder.HasIndex(e => e.RelatedCaseId);
         builder.HasIndex(e => e.IncomingReporterActorId);
 
+        // 64, not 32: FamilyMemberVerificationRequested is 33
+        // characters and overflowed the column, rolling back the
+        // whole second-member report (Copilot PR #79).
         builder.Property(e => e.Decision).HasConversion<string>()
-            .HasMaxLength(32).IsRequired();
+            .HasMaxLength(64).IsRequired();
         builder.Property(e => e.EventType).HasConversion<string>()
             .HasMaxLength(64).IsRequired();
         builder.Property(e => e.Evidence).HasMaxLength(1000).IsRequired();

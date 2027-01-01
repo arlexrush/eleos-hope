@@ -99,7 +99,11 @@ public sealed class CaseTools(
         "reporter whether this person is of their house " +
         "(response familyVerificationPending=true): requirements " +
         "already summed, no access until that confirmation, and " +
-        "rejection or silence keeps them external. A doubtful relation " +
+        "rejection or silence keeps them external. Reporting " +
+        "again while pending or after rejection asks nothing " +
+        "new and keeps the real state in " +
+        "familyVerificationState (pending or rejected), never " +
+        "not_requested. A doubtful relation " +
         "stands alone, flagged as possibleDuplicateOfCaseId. " +
         "Relay exactly what the response confirms, never assume " +
         "a unification. " +

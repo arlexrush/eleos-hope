@@ -3,6 +3,7 @@ using EleosHope.Application.Features.Cases;
 using EleosHope.Application.Features.Coordination;
 using EleosHope.Application.IntegrationEvents;
 using EleosHope.Domain.Audit.Enums;
+using EleosHope.Domain.Cases.Aggregates;
 using EleosHope.Domain.Cases.Entities;
 using EleosHope.Domain.Cases.Enums;
 using EleosHope.Domain.Identity.Aggregates;
@@ -53,7 +54,15 @@ public class FamilyMemberVerificationTests
             Cases, Actors,
             new FakeCurrentActor(actorId, ActorRole.Monitor, Scopes.CasesReadOwn));
 
+        // Deciding requires the report scope (Copilot PR #79);
+        // listing stays read-own (ListFor above).
         public DecideFamilyMemberVerificationHandler DecideFor(Guid actorId) => new(
+            Cases, Actors, new FakeUnitOfWork(), Events, Clock,
+            new FakeCurrentActor(actorId, ActorRole.Monitor, Scopes.CasesReport),
+            Audit);
+
+        public DecideFamilyMemberVerificationHandler DecideReadOnlyFor(
+            Guid actorId) => new(
             Cases, Actors, new FakeUnitOfWork(), Events, Clock,
             new FakeCurrentActor(actorId, ActorRole.Monitor, Scopes.CasesReadOwn),
             Audit);
@@ -220,13 +229,17 @@ public class FamilyMemberVerificationTests
         Assert.Equal("rejected", result.Value.VerificationState);
         Assert.Null(result.Value.CaseId);
 
-        // Reporting again sums again but asks nothing new.
+        // Reporting again sums again but asks nothing new, and
+        // the answer keeps the rejected state instead of
+        // resetting to not_requested (Copilot PR #80).
         var again = await world.CreateFor(son.Id).HandleAsync(FamilyReport(
             FamilyLink.HouseholdMember,
             needs: [new NeedInput(NeedType.Transport, 1)], lat: 39.50283));
         Assert.True(again.IsSuccess);
         Assert.True(again.Value.AddedToFamilyReport);
         Assert.False(again.Value.FamilyVerificationPending);
+        Assert.Equal("rejected", again.Value.FamilyVerificationState);
+        Assert.Equal(contributionId, again.Value.ContributionId);
         Assert.Single(
             world.Events.Published.OfType<FamilyMemberVerificationRequested>());
     }
@@ -306,18 +319,201 @@ public class FamilyMemberVerificationTests
     [Fact]
     public async Task RepeatReportWhilePending_OneQuestionOnly()
     {
-        var (world, mother, son, _, _) = await PendingWorld();
+        var (world, mother, son, _, contributionId) = await PendingWorld();
 
         var again = await world.CreateFor(son.Id).HandleAsync(FamilyReport(
             FamilyLink.HouseholdMember,
             needs: [new NeedInput(NeedType.Transport, 1)], lat: 39.50283));
         Assert.True(again.IsSuccess);
         Assert.True(again.Value.AddedToFamilyReport);
-        Assert.False(again.Value.FamilyVerificationPending);
+        // Still pending, not reset to not_requested (Copilot PR #80).
+        Assert.True(again.Value.FamilyVerificationPending);
+        Assert.Equal("pending", again.Value.FamilyVerificationState);
+        Assert.Equal(contributionId, again.Value.ContributionId);
         Assert.Single(
             world.Events.Published.OfType<FamilyMemberVerificationRequested>());
         var pending = await world.ListFor(mother.Id)
             .HandleAsync(new ListPendingFamilyVerificationsQuery());
         Assert.Single(pending.Value.Pending);
+    }
+
+    [Fact]
+    public async Task RepeatReport_KeepsVerificationStateAndResult()
+    {
+        // Copilot PR #80: reporting again while the question is
+        // pending, and again after rejection, must keep the real
+        // state and the contribution outcome — never fall back
+        // to not_requested.
+        var (world, mother, son, caseId, contributionId) =
+            await PendingWorld();
+
+        var pendingAgain = await world.CreateFor(son.Id)
+            .HandleAsync(FamilyReport(
+                FamilyLink.HouseholdMember,
+                needs: [new NeedInput(NeedType.Transport, 1)],
+                lat: 39.50283));
+        Assert.True(pendingAgain.IsSuccess);
+        Assert.Equal(contributionId, pendingAgain.Value.ContributionId);
+        Assert.True(pendingAgain.Value.FamilyVerificationPending);
+        Assert.Equal("pending", pendingAgain.Value.FamilyVerificationState);
+        var pendingResult = await world.ResultFor(son.Id).HandleAsync(
+            new GetFamilyContributionResultQuery(
+                pendingAgain.Value.ContributionId!.Value));
+        Assert.Equal("verification_pending", pendingResult.Value.ResultState);
+        Assert.Equal("pending", pendingResult.Value.VerificationState);
+        Assert.Null(pendingResult.Value.CaseId);
+        // One contribution, one question, one audit request.
+        Assert.Single(world.Cases.Store[caseId].ExternalContributions);
+        Assert.Single(
+            world.Events.Published.OfType<FamilyMemberVerificationRequested>());
+        Assert.Single(world.Audit.Store, e => e.Decision
+            == CaseUnificationDecision.FamilyMemberVerificationRequested);
+
+        var decided = await world.DecideFor(mother.Id).HandleAsync(
+            new DecideFamilyMemberVerificationCommand(contributionId, false));
+        Assert.True(decided.IsSuccess);
+
+        var rejectedAgain = await world.CreateFor(son.Id)
+            .HandleAsync(FamilyReport(
+                FamilyLink.HouseholdMember,
+                needs: [new NeedInput(NeedType.Water, 3)],
+                lat: 39.50283));
+        Assert.True(rejectedAgain.IsSuccess);
+        Assert.Equal(contributionId, rejectedAgain.Value.ContributionId);
+        Assert.False(rejectedAgain.Value.FamilyVerificationPending);
+        Assert.Equal("rejected", rejectedAgain.Value.FamilyVerificationState);
+        var rejectedResult = await world.ResultFor(son.Id).HandleAsync(
+            new GetFamilyContributionResultQuery(
+                rejectedAgain.Value.ContributionId!.Value));
+        Assert.Equal(
+            "added_to_family_report", rejectedResult.Value.ResultState);
+        Assert.Equal("rejected", rejectedResult.Value.VerificationState);
+        Assert.Null(rejectedResult.Value.CaseId);
+        Assert.Single(world.Cases.Store[caseId].ExternalContributions);
+        Assert.Single(
+            world.Events.Published.OfType<FamilyMemberVerificationRequested>());
+        Assert.False(world.Cases.Store[caseId].IsReporter(son.Id));
+    }
+
+    [Fact]
+    public async Task ReadOnlyScope_CannotDecide_ListingStillReadOwn()
+    {
+        var (world, mother, son, caseId, contributionId) = await PendingWorld();
+
+        // Listing the question is read-own...
+        var pending = await world.ListFor(mother.Id)
+            .HandleAsync(new ListPendingFamilyVerificationsQuery());
+        Assert.True(pending.IsSuccess);
+        Assert.Single(pending.Value.Pending);
+
+        // ...but deciding grants access to private household data,
+        // so a read-only mandate is denied either way (Copilot
+        // PR #79), and nothing changes.
+        foreach (var confirm in new[] { true, false })
+        {
+            var attempt = await world.DecideReadOnlyFor(mother.Id)
+                .HandleAsync(new DecideFamilyMemberVerificationCommand(
+                    contributionId, confirm));
+            Assert.True(attempt.IsFailure);
+        }
+        Assert.False(world.Cases.Store[caseId].IsReporter(son.Id));
+        Assert.Empty(
+            world.Events.Published.OfType<FamilyMemberVerificationDecided>());
+        var still = await world.ListFor(mother.Id)
+            .HandleAsync(new ListPendingFamilyVerificationsQuery());
+        Assert.Single(still.Value.Pending);
+    }
+
+    /// <summary>Simulates losing the atomic claim to a concurrent
+    /// decision: the claim never wins and the standing status is
+    /// the winner's, read fresh.</summary>
+    private sealed class LosingClaimRepository(
+        FakeCareCaseRepository inner,
+        FamilyMemberVerificationStatus standing) : ICareCaseRepository
+    {
+        public Task<CareCase?> GetByIdAsync(Guid id,
+            CancellationToken cancellationToken = default) =>
+            inner.GetByIdAsync(id, cancellationToken);
+        public Task<IReadOnlyList<CareCase>> ListActiveAsync(
+            CancellationToken cancellationToken = default) =>
+            inner.ListActiveAsync(cancellationToken);
+        public Task<IReadOnlyList<CareCase>> ListAllAsync(
+            CancellationToken cancellationToken = default) =>
+            inner.ListAllAsync(cancellationToken);
+        public Task AddAsync(CareCase careCase,
+            CancellationToken cancellationToken = default) =>
+            inner.AddAsync(careCase, cancellationToken);
+        public Task<CareCase?> GetByExternalContributionIdAsync(
+            Guid contributionId,
+            CancellationToken cancellationToken = default) =>
+            inner.GetByExternalContributionIdAsync(
+                contributionId, cancellationToken);
+        public Task<IReadOnlyList<CareCase>>
+            ListPendingFamilyVerificationsAsync(
+                Guid firstReporterActorId,
+                CancellationToken cancellationToken = default) =>
+            inner.ListPendingFamilyVerificationsAsync(
+                firstReporterActorId, cancellationToken);
+        public Task<bool> TryClaimFamilyMemberVerificationDecisionAsync(
+            Guid contributionId, bool confirmed, Guid decidedByActorId,
+            DateTimeOffset now,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(false);
+        public Task<FamilyMemberVerificationStatus?>
+            GetFamilyMemberVerificationStatusAsync(
+                Guid contributionId,
+                CancellationToken cancellationToken = default) =>
+            Task.FromResult<FamilyMemberVerificationStatus?>(standing);
+    }
+
+    private static DecideFamilyMemberVerificationHandler LosingDecideFor(
+        World world, Guid actorId,
+        FamilyMemberVerificationStatus standing) => new(
+        new LosingClaimRepository(world.Cases, standing),
+        world.Actors, new FakeUnitOfWork(), world.Events, world.Clock,
+        new FakeCurrentActor(actorId, ActorRole.Monitor, Scopes.CasesReport),
+        world.Audit);
+
+    [Fact]
+    public async Task ConcurrentRejectionWins_LoserConfirmGrantsNoAccess()
+    {
+        var (world, mother, son, caseId, contributionId) = await PendingWorld();
+
+        // The rejection won the claim elsewhere; this confirmation
+        // loses and must grant nothing (Copilot PR #79).
+        var loser = await LosingDecideFor(
+                world, mother.Id, FamilyMemberVerificationStatus.Rejected)
+            .HandleAsync(new DecideFamilyMemberVerificationCommand(
+                contributionId, true));
+
+        Assert.True(loser.IsFailure);
+        Assert.Equal("family_verification.already_decided", loser.Error.Code);
+        Assert.False(world.Cases.Store[caseId].IsReporter(son.Id));
+        Assert.DoesNotContain(world.Audit.Store, e => e.Decision
+            is CaseUnificationDecision.FamilyMemberVerified
+            or CaseUnificationDecision.FamilyMemberVerificationRejected);
+        Assert.Empty(
+            world.Events.Published.OfType<FamilyMemberVerificationDecided>());
+    }
+
+    [Fact]
+    public async Task ConcurrentSameDecision_LoserReportsStandingDecision()
+    {
+        var (world, mother, son, caseId, contributionId) = await PendingWorld();
+
+        // Same answer raced itself: the loser reports the standing
+        // confirmation as already decided, without repeating the
+        // winner's side effects.
+        var loser = await LosingDecideFor(
+                world, mother.Id, FamilyMemberVerificationStatus.Confirmed)
+            .HandleAsync(new DecideFamilyMemberVerificationCommand(
+                contributionId, true));
+
+        Assert.True(loser.IsSuccess);
+        Assert.True(loser.Value.AlreadyDecided);
+        Assert.Equal("confirmed", loser.Value.Decision);
+        Assert.False(world.Cases.Store[caseId].IsReporter(son.Id));
+        Assert.Empty(
+            world.Events.Published.OfType<FamilyMemberVerificationDecided>());
     }
 }
