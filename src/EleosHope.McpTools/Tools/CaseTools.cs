@@ -9,6 +9,7 @@ namespace EleosHope.McpTools.Tools;
 /// <summary>Monitor-facing tools. Thin wrappers over Application handlers.</summary>
 [McpServerToolType]
 public sealed class CaseTools(
+    GetIncidentCatalogHandler getIncidentCatalog,
     CreateCaseHandler createCase,
     AddObservationHandler addObservation,
     GetCaseStatusHandler getCaseStatus,
@@ -16,8 +17,40 @@ public sealed class CaseTools(
     TrackCaseResourcesHandler trackCaseResources,
     RecordOutcomeHandler recordOutcome)
 {
+    [McpServerTool(Name = "get_incident_catalog"), Description(
+        "Guided report, step 1 (ontology Slice 2): call this BEFORE " +
+        "questioning your person about a situation to report, and before " +
+        "create_case. It returns the incident ontology: four layers " +
+        "(Individual, Family, Emergency, Catastrophe), every event type " +
+        "with its label, the actor layers that attend it, its typed " +
+        "variables (key, label, kind, required, value slot, how to ask, " +
+        "choice values) and suggested needs. Listen to the monitor first, " +
+        "classify what they tell into ONE event type, then ask only the " +
+        "variables of that type: required ones always, optional ones only " +
+        "when they help attend. Never run through the whole catalog, never " +
+        "read it aloud, never invent a value the person did not give: omit " +
+        "unknown optional variables. Filter by layer or eventType to keep " +
+        "the answer small once you suspect the classification. With " +
+        "immediate risk to life or health, do not delay the official " +
+        "referral to finish the questions.")]
+    public async Task<string> GetIncidentCatalog(
+        [Description("Optional layer filter: Individual, Family, Emergency or Catastrophe.")]
+        string? layer = null,
+        [Description("Optional event type filter, e.g. LonelinessCompany, HouseholdWithoutFood, InjuredOrUnconscious.")]
+        string? eventType = null,
+        CancellationToken cancellationToken = default) =>
+        ToolSupport.Ok(await getIncidentCatalog.HandleAsync(
+            new GetIncidentCatalogQuery(
+                layer is null ? null : ToolSupport.ParseEnum<IncidentLayer>(layer, "layer"),
+                eventType is null
+                    ? null
+                    : ToolSupport.ParseEnum<IncidentEventType>(eventType, "event type")),
+            cancellationToken));
+
     [McpServerTool(Name = "create_case"), Description(
-        "Report a person in a street situation or another situation needing social care. " +
+        "Guided report, step 2: report the classified incident. First call " +
+        "get_incident_catalog, classify what the monitor tells into one " +
+        "event type and ask only that type's variables; then report here. " +
         "Geolocate and characterise the situation as well as possible before calling: " +
         "when the report is made from a mobile phone, coordinates come from the " +
         "phone GPS/geolocation service with the monitor consent; never invent them. " +
@@ -27,7 +60,7 @@ public sealed class CaseTools(
         "the public area is a neighbourhood-level name. Include resources already at the " +
         "scene (your presence, water, food, phone...) so Eleos only mobilises what is missing. " +
         "Never include photos, names or identifying data of the person affected. " +
-        "Classify the incident in the Eleos ontology when you can: layer " +
+        "Classify the incident in the Eleos ontology from get_incident_catalog: layer " +
         "(Individual, Family, Emergency, Catastrophe) and eventType (e.g. " +
         "LonelinessCompany, EmotionalDistressSignal, FoodWater, SleepShelter, " +
         "HouseholdWithoutFood, InjuredOrUnconscious, DisasterImpactOngoing), " +
@@ -49,20 +82,20 @@ public sealed class CaseTools(
         [Description("How many people are affected.")] int peopleCount,
         [Description("Urgency: Low, Medium, High or Critical.")] string urgency,
         [Description("Consent to receive help: Granted, Refused or Unknown.")] string consent,
-        [Description("Needs observed.")] NeedDto[] needs,
+        [Description("Needs actually observed, guided by the suggested needs of the event type; never copy them blindly.")] NeedDto[] needs,
         [Description("Resources already at the scene, including your own time/presence.")]
         ResourceAtSceneDto[] resourcesAtScene,
         [Description("Optional factual description of the situation, without identifying data.")]
         string? description = null,
         [Description("Optional reason for the urgency level.")] string? urgencyReason = null,
         [Description("Optional note about consent.")] string? consentNote = null,
-        [Description("Optional ontology layer: Individual, Family, Emergency or Catastrophe. Must match the event type's layer.")]
+        [Description("Ontology layer from get_incident_catalog: Individual, Family, Emergency or Catastrophe. Must match the event type layer.")]
         string? layer = null,
-        [Description("Optional ontology event type, e.g. LonelinessCompany, EmotionalDistressSignal, FoodWater, HouseholdWithoutFood.")]
+        [Description("Ontology event type chosen from get_incident_catalog, e.g. LonelinessCompany, EmotionalDistressSignal, FoodWater, HouseholdWithoutFood.")]
         string? eventType = null,
         [Description("Optional language the incident was born in, tag like 'es' or 'pt-BR'. Defaults to 'es'.")]
         string? language = null,
-        [Description("Optional typed variables of the event type, validated against the ontology catalog.")]
+        [Description("Typed variables of the chosen event type only, from get_incident_catalog: exact keys, one value slot each, choice values from the list; omit unknown optional variables, never invent.")]
         IncidentVariableDto[]? variables = null,
         CancellationToken cancellationToken = default)
     {

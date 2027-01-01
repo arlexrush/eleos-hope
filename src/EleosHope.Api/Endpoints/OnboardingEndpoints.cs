@@ -58,7 +58,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "3.4";
+    public const string ConsoleSpecVersion = "3.5";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -178,6 +178,20 @@ public static class OnboardingEndpoints
             reportar con `create_case`, sin diagnóstico nunca:
             del malestar emocional se captura la señal y el
             riesgo, no una evaluación.
+            La v3.5 (Arlex, 2027-01-01, slice 2 de la
+            ontología) hace el reporte guiado por el agente:
+            antes de preguntar, el agente pide el catálogo con
+            `get_incident_catalog`, clasifica lo que cuenta el
+            monitor en un solo tipo de evento y pregunta solo
+            las variables de ese tipo —las requeridas siempre,
+            las opcionales solo si ayudan a atender— sin leer
+            el catálogo en voz alta ni inventar valores que la
+            persona no dio. La consola muestra tipo, capa y
+            variables capturadas con las etiquetas del
+            servidor; las variables solo las ven el monitor que
+            reportó y el proveedor que aceptó, nunca un
+            proveedor apenas propuesto ni la página de
+            Reportes.
             **Si algo no está en la especificación, no se
             inventa, se pregunta.**
 
@@ -415,8 +429,10 @@ public static class OnboardingEndpoints
             - **Reportes**: reportes emitidos abiertos con
               necesidades sin cubrir, paginados y ordenados
               también por distancia: zona pública, necesidades,
-              distancia y hora de emisión. Nunca el punto exacto,
-              nunca quién reportó y nunca las personas afectadas;
+              distancia y hora de emisión, con tipo, capa e
+              idioma de la incidencia. Nunca el punto exacto,
+              nunca las variables capturadas, nunca quién
+              reportó y nunca las personas afectadas;
               el punto exacto solo llega tras aceptar.
             - Al aceptar una solicitud, el proveedor da la
               dirección precisa de los recursos y el tipo de
@@ -549,6 +565,18 @@ public static class OnboardingEndpoints
             envías al MCP y devuelves la confirmación logística
             del servidor tal cual, sin inventar compromisos que
             Eleos no haya confirmado.
+            - Reporte guiado (slice 2): escucha primero, pide
+              el catálogo con `get_incident_catalog` antes de
+              preguntar, clasifica en un solo tipo de evento y
+              pregunta solo las variables de ese tipo, en
+              lenguaje humano y en el idioma donde nace la
+              incidencia. No recorras el catálogo entero, no
+              lo leas en voz alta y no inventes valores: lo
+              que la persona no sabe se omite si es opcional.
+              Las necesidades sugeridas del tipo guían, pero
+              reportas las necesidades realmente observadas.
+              Con riesgo inmediato no retrases la derivación
+              oficial por terminar las preguntas.
             - En el reporte,
               solicita siempre al monitor compartir su geolocalización
               antes de enviar: «¿Compartes tu
@@ -744,7 +772,8 @@ public static class OnboardingEndpoints
             Eleos. Un botón que no esté aquí no existe, y Ningún
             botón sin endpoint real existe. El agente no añade
             botones: reportar y ofrecer es conversación con el
-            agente → MCP `create_case` (con la pregunta de
+            agente → MCP `get_incident_catalog` y
+            `create_case` (con la pregunta de
             geolocalización previa) y `publish_capacity` o
             `publish_transport`, sin providerId.
             | Botón literal | Dónde | Acción real |
@@ -832,6 +861,12 @@ public static class OnboardingEndpoints
                   la ontología, con variables tipadas e idioma;
                   consola muestra capa y tipo del servidor, sin
                   diagnóstico ni etiquetas inventadas.
+            - [ ] C-20 Reporte guiado: el agente pidió
+                  `get_incident_catalog`, clasificó en un solo
+                  tipo y preguntó solo sus variables, sin leer
+                  el catálogo ni inventar valores; la consola
+                  muestra tipo, capa y variables del servidor
+                  solo a quien reportó o aceptó.
             - [ ] C-14 Canal proactivo asegurado por chat en el
                   alta, sin interfaz: correo conectado y vigilado
                   solo para avisos de Eleos con consentimiento
@@ -861,6 +896,7 @@ public static class OnboardingEndpoints
             | Recursos disponibles | GET {{baseUrl}}/consola/recursos (paginado, por distancia; sin dirección precisa) |
             | Reportes emitidos | GET {{baseUrl}}/consola/reportes (paginado, por distancia; sin punto exacto) |
             | Especificación de esta consola | GET {{baseUrl}}/unirse/consola |
+            | Catálogo de incidencias para clasificar | MCP POST {{resource}} · herramienta `get_incident_catalog` (antes de preguntar; filtro por capa o tipo) |
             | Reportar caso | MCP POST {{resource}} · herramienta `create_case` |
             | Añadir observación | MCP POST {{resource}} · herramienta `add_observation` |
             | Ver estado de mi caso | MCP POST {{resource}} · herramienta `get_case_status` |
