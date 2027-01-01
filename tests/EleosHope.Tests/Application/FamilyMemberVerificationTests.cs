@@ -1,0 +1,323 @@
+using EleosHope.Application.Abstractions;
+using EleosHope.Application.Features.Cases;
+using EleosHope.Application.Features.Coordination;
+using EleosHope.Application.IntegrationEvents;
+using EleosHope.Domain.Audit.Enums;
+using EleosHope.Domain.Cases.Entities;
+using EleosHope.Domain.Cases.Enums;
+using EleosHope.Domain.Identity.Aggregates;
+using EleosHope.Domain.Identity.Enums;
+using Microsoft.Extensions.Options;
+using Xunit;
+
+namespace EleosHope.Tests.Application;
+
+/// <summary>
+/// Verificación del segundo miembro por confirmación del primero
+/// (Arlex, 2027-01-01, opción 2, spec v4.4): each member reports
+/// through their own agent. A declared household member reporting
+/// the same event sums requirements at once with no access; the
+/// first household reporter is asked whether that person is of
+/// their house, with their name as the minimum to recognise them.
+/// Only their explicit confirmation verifies the second member
+/// with access; rejection or silence leaves them external, seeing
+/// nothing of the family.
+/// </summary>
+public class FamilyMemberVerificationTests
+{
+    private static readonly DateTimeOffset Now =
+        new(2027, 1, 1, 18, 19, 0, TimeSpan.Zero);
+
+    private sealed class World
+    {
+        public FakeCareCaseRepository Cases { get; } = new();
+        public FakeActorRepository Actors { get; } = new();
+        public FakeCaseUnificationAuditLog Audit { get; } = new();
+        public FakeEventPublisher Events { get; } = new();
+        public FakeClock Clock { get; } = new(Now);
+
+        public Actor Person(string name)
+        {
+            var actor = Actor.Register(
+                $"subject-{name}", name, ActorRole.Volunteer).Value;
+            Actors.Store[actor.Id] = actor;
+            return actor;
+        }
+
+        public CreateCaseHandler CreateFor(Guid actorId) => new(
+            Cases, new FakeUnitOfWork(), Events, Clock,
+            new FakeCurrentActor(actorId, ActorRole.Monitor, Scopes.CasesReport),
+            Audit, Actors);
+
+        public ListPendingFamilyVerificationsHandler ListFor(Guid actorId) => new(
+            Cases, Actors,
+            new FakeCurrentActor(actorId, ActorRole.Monitor, Scopes.CasesReadOwn));
+
+        public DecideFamilyMemberVerificationHandler DecideFor(Guid actorId) => new(
+            Cases, Actors, new FakeUnitOfWork(), Events, Clock,
+            new FakeCurrentActor(actorId, ActorRole.Monitor, Scopes.CasesReadOwn),
+            Audit);
+
+        public GetFamilyContributionResultHandler ResultFor(Guid actorId) => new(
+            Cases,
+            new FakeCurrentActor(actorId, ActorRole.Monitor, Scopes.CasesReadOwn));
+
+        public GetCaseStatusHandler StatusFor(Guid actorId) => new(
+            Cases, new FakeCommitmentRepository(),
+            new FakeProviderRepository(), Actors, Clock,
+            new FakeCurrentActor(actorId, ActorRole.Monitor, Scopes.CasesReadOwn),
+            Options.Create(new CoverageOptions()));
+    }
+
+    private static CreateCaseCommand FamilyReport(
+        FamilyLink link, NeedInput[]? needs = null, double lat = 39.5028) => new(
+        lat, -0.4186, "Benimàmet", 4, UrgencyLevel.High,
+        ConsentStatus.Granted,
+        needs ?? [new NeedInput(NeedType.Food, 4)],
+        [],
+        Layer: IncidentLayer.Family,
+        EventType: IncidentEventType.HouseholdWithoutFood,
+        Language: "es",
+        Variables:
+        [
+            new IncidentVariableInput("householdSize", NumberValue: 4),
+            new IncidentVariableInput("hasMinors", BoolValue: true),
+        ],
+        FamilyLink: link);
+
+    private static async Task<(World World, Actor Mother, Actor Son,
+        Guid CaseId, Guid ContributionId)> PendingWorld()
+    {
+        var world = new World();
+        var mother = world.Person("María");
+        var son = world.Person("José");
+        var first = await world.CreateFor(mother.Id)
+            .HandleAsync(FamilyReport(FamilyLink.HouseholdMember));
+        Assert.True(first.IsSuccess);
+        var second = await world.CreateFor(son.Id).HandleAsync(FamilyReport(
+            FamilyLink.HouseholdMember,
+            needs: [new NeedInput(NeedType.Blanket, 2)], lat: 39.50283));
+        Assert.True(second.IsSuccess);
+        return (world, mother, son, first.Value.CaseId,
+            second.Value.ContributionId!.Value);
+    }
+
+    [Fact]
+    public async Task SecondMember_SumsAtOnceNoAccess_FirstMemberAskedByName()
+    {
+        var (world, mother, son, caseId, contributionId) = await PendingWorld();
+
+        // Summed immediately, one report, no access for the son.
+        var standing = Assert.Single(world.Cases.Store.Values);
+        Assert.Contains(standing.Needs, n => n.Type == NeedType.Blanket);
+        Assert.False(standing.IsReporter(son.Id));
+        var status = await world.StatusFor(son.Id)
+            .HandleAsync(new GetCaseStatusQuery(caseId));
+        Assert.True(status.IsFailure);
+
+        // The first member is asked, with the name as the minimum.
+        var requested = Assert.Single(
+            world.Events.Published.OfType<FamilyMemberVerificationRequested>());
+        Assert.Equal(mother.Id, requested.FirstReporterActorId);
+        Assert.Equal(son.Id, requested.PendingActorId);
+        Assert.Equal("José", requested.PendingDisplayName);
+        Assert.Equal(contributionId, requested.ContributionId);
+        Assert.Contains(world.Audit.Store, e => e.Decision
+            == CaseUnificationDecision.FamilyMemberVerificationRequested);
+
+        var pending = await world.ListFor(mother.Id)
+            .HandleAsync(new ListPendingFamilyVerificationsQuery());
+        Assert.True(pending.IsSuccess);
+        var item = Assert.Single(pending.Value.Pending);
+        Assert.Equal("José", item.PersonName);
+        Assert.Contains("¿José es de tu casa?", item.Question);
+        Assert.Equal(caseId, item.CaseId);
+
+        // The son only learns the question is pending, no case id.
+        var result = await world.ResultFor(son.Id)
+            .HandleAsync(new GetFamilyContributionResultQuery(contributionId));
+        Assert.True(result.IsSuccess);
+        Assert.Equal("verification_pending", result.Value.ResultState);
+        Assert.Equal("pending", result.Value.VerificationState);
+        Assert.Null(result.Value.CaseId);
+    }
+
+    [Fact]
+    public async Task FirstMemberConfirms_SecondVerifiedWithAccess()
+    {
+        var (world, mother, son, caseId, contributionId) = await PendingWorld();
+
+        var decided = await world.DecideFor(mother.Id).HandleAsync(
+            new DecideFamilyMemberVerificationCommand(contributionId, true));
+        Assert.True(decided.IsSuccess);
+        Assert.Equal("confirmed", decided.Value.Decision);
+        Assert.False(decided.Value.AlreadyDecided);
+
+        var standing = world.Cases.Store[caseId];
+        Assert.True(standing.IsReporter(son.Id));
+        Assert.Contains(world.Audit.Store, e => e.Decision
+            == CaseUnificationDecision.FamilyMemberVerified);
+        var notice = Assert.Single(
+            world.Events.Published.OfType<FamilyMemberVerificationDecided>());
+        Assert.True(notice.Confirmed);
+        Assert.Equal(son.Id, notice.PendingActorId);
+
+        // Access now: status readable, result names the case.
+        var status = await world.StatusFor(son.Id)
+            .HandleAsync(new GetCaseStatusQuery(caseId));
+        Assert.True(status.IsSuccess);
+        var result = await world.ResultFor(son.Id)
+            .HandleAsync(new GetFamilyContributionResultQuery(contributionId));
+        Assert.Equal("verified_household_member", result.Value.ResultState);
+        Assert.Equal(caseId, result.Value.CaseId);
+
+        // Nothing pending anymore; repeating the yes is idempotent,
+        // flipping to no is refused.
+        var pending = await world.ListFor(mother.Id)
+            .HandleAsync(new ListPendingFamilyVerificationsQuery());
+        Assert.Empty(pending.Value.Pending);
+        var again = await world.DecideFor(mother.Id).HandleAsync(
+            new DecideFamilyMemberVerificationCommand(contributionId, true));
+        Assert.True(again.IsSuccess);
+        Assert.True(again.Value.AlreadyDecided);
+        var flip = await world.DecideFor(mother.Id).HandleAsync(
+            new DecideFamilyMemberVerificationCommand(contributionId, false));
+        Assert.True(flip.IsFailure);
+        Assert.Equal("family_verification.already_decided", flip.Error.Code);
+
+        // A later report from the verified member unifies with access.
+        var third = await world.CreateFor(son.Id).HandleAsync(FamilyReport(
+            FamilyLink.HouseholdMember,
+            needs: [new NeedInput(NeedType.Transport, 1)], lat: 39.50283));
+        Assert.True(third.IsSuccess);
+        Assert.True(third.Value.Unified);
+        Assert.Equal(caseId, third.Value.CaseId);
+    }
+
+    [Fact]
+    public async Task FirstMemberRejects_SecondStaysExternal_NeverAskedAgain()
+    {
+        var (world, mother, son, caseId, contributionId) = await PendingWorld();
+
+        var decided = await world.DecideFor(mother.Id).HandleAsync(
+            new DecideFamilyMemberVerificationCommand(contributionId, false));
+        Assert.True(decided.IsSuccess);
+        Assert.Equal("rejected", decided.Value.Decision);
+
+        var standing = world.Cases.Store[caseId];
+        Assert.False(standing.IsReporter(son.Id));
+        // Requirements already summed stay summed.
+        Assert.Contains(standing.Needs, n => n.Type == NeedType.Blanket);
+        Assert.Contains(world.Audit.Store, e => e.Decision
+            == CaseUnificationDecision.FamilyMemberVerificationRejected);
+
+        var status = await world.StatusFor(son.Id)
+            .HandleAsync(new GetCaseStatusQuery(caseId));
+        Assert.True(status.IsFailure);
+        var result = await world.ResultFor(son.Id)
+            .HandleAsync(new GetFamilyContributionResultQuery(contributionId));
+        Assert.Equal("added_to_family_report", result.Value.ResultState);
+        Assert.Equal("rejected", result.Value.VerificationState);
+        Assert.Null(result.Value.CaseId);
+
+        // Reporting again sums again but asks nothing new.
+        var again = await world.CreateFor(son.Id).HandleAsync(FamilyReport(
+            FamilyLink.HouseholdMember,
+            needs: [new NeedInput(NeedType.Transport, 1)], lat: 39.50283));
+        Assert.True(again.IsSuccess);
+        Assert.True(again.Value.AddedToFamilyReport);
+        Assert.False(again.Value.FamilyVerificationPending);
+        Assert.Single(
+            world.Events.Published.OfType<FamilyMemberVerificationRequested>());
+    }
+
+    [Fact]
+    public async Task NeighborOrRelative_NeverPutToTheQuestion()
+    {
+        var world = new World();
+        var mother = world.Person("María");
+        await world.CreateFor(mother.Id)
+            .HandleAsync(FamilyReport(FamilyLink.HouseholdMember));
+
+        foreach (var link in new[]
+                 {
+                     FamilyLink.Neighbor, FamilyLink.Relative,
+                     FamilyLink.ExternalMonitor
+                 })
+        {
+            var other = world.Person($"Persona {link}");
+            var report = await world.CreateFor(other.Id).HandleAsync(
+                FamilyReport(link,
+                    needs: [new NeedInput(NeedType.Transport, 1)],
+                    lat: 39.50283));
+            Assert.True(report.IsSuccess);
+            Assert.True(report.Value.AddedToFamilyReport);
+            Assert.False(report.Value.FamilyVerificationPending);
+        }
+        Assert.Empty(
+            world.Events.Published.OfType<FamilyMemberVerificationRequested>());
+        var pending = await world.ListFor(mother.Id)
+            .HandleAsync(new ListPendingFamilyVerificationsQuery());
+        Assert.Empty(pending.Value.Pending);
+    }
+
+    [Fact]
+    public async Task StandingReportOpenedByNeighbor_NobodyVouchesForFamily()
+    {
+        var world = new World();
+        var neighbor = world.Person("Vecino");
+        var son = world.Person("José");
+        await world.CreateFor(neighbor.Id)
+            .HandleAsync(FamilyReport(FamilyLink.Neighbor));
+
+        var report = await world.CreateFor(son.Id).HandleAsync(FamilyReport(
+            FamilyLink.HouseholdMember,
+            needs: [new NeedInput(NeedType.Blanket, 2)], lat: 39.50283));
+        Assert.True(report.IsSuccess);
+        Assert.True(report.Value.AddedToFamilyReport);
+        Assert.False(report.Value.FamilyVerificationPending);
+        Assert.Empty(
+            world.Events.Published.OfType<FamilyMemberVerificationRequested>());
+    }
+
+    [Fact]
+    public async Task OnlyFirstMemberDecides_OthersGetNotFound()
+    {
+        var (world, mother, son, _, contributionId) = await PendingWorld();
+        var stranger = world.Person("Extraño");
+
+        foreach (var actorId in new[] { son.Id, stranger.Id })
+        {
+            var attempt = await world.DecideFor(actorId).HandleAsync(
+                new DecideFamilyMemberVerificationCommand(contributionId, true));
+            Assert.True(attempt.IsFailure);
+            var list = await world.ListFor(actorId)
+                .HandleAsync(new ListPendingFamilyVerificationsQuery());
+            Assert.True(list.IsSuccess);
+            Assert.Empty(list.Value.Pending);
+        }
+
+        // Still pending for the first member afterwards.
+        var pending = await world.ListFor(mother.Id)
+            .HandleAsync(new ListPendingFamilyVerificationsQuery());
+        Assert.Single(pending.Value.Pending);
+    }
+
+    [Fact]
+    public async Task RepeatReportWhilePending_OneQuestionOnly()
+    {
+        var (world, mother, son, _, _) = await PendingWorld();
+
+        var again = await world.CreateFor(son.Id).HandleAsync(FamilyReport(
+            FamilyLink.HouseholdMember,
+            needs: [new NeedInput(NeedType.Transport, 1)], lat: 39.50283));
+        Assert.True(again.IsSuccess);
+        Assert.True(again.Value.AddedToFamilyReport);
+        Assert.False(again.Value.FamilyVerificationPending);
+        Assert.Single(
+            world.Events.Published.OfType<FamilyMemberVerificationRequested>());
+        var pending = await world.ListFor(mother.Id)
+            .HandleAsync(new ListPendingFamilyVerificationsQuery());
+        Assert.Single(pending.Value.Pending);
+    }
+}

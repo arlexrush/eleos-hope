@@ -528,3 +528,53 @@ por capas y puertos de entrada para predicción:
   territorial real y el agente debe leerlo antes de afirmar
   cobertura; nunca extender una alerta de localidad a toda la
   región.
+
+## Verificación del segundo miembro (2027-01-01, spec v4.4, C-29)
+
+Decisión de Arlex (opción 2): confirmación del primer miembro.
+Cada miembro de la familia tiene su propio agente y puede
+reportar la misma incidencia o una complementaria; Eleos
+identifica la relación y unifica sin duplicar, sin exponer
+información privada de la familia a monitores externos.
+
+- Quien se declaró `HouseholdMember` y reporta el mismo evento
+  que la familia ya reportó suma sus requerimientos de inmediato
+  como contribución externa, sin acceso: ni id del caso, ni punto
+  exacto, ni variables del hogar. La respuesta lleva
+  `familyVerificationPending=true`.
+- Eleos pregunta al primer miembro —el primer reportero del
+  reporte del hogar, que también se declaró miembro— por su
+  agente: aviso en su inbox (y canal proactivo) y
+  `list_pending_family_verifications`, con lo mínimo para
+  reconocer a la persona: su nombre. El agente pregunta y
+  transmite solo la respuesta explícita; nunca decide por su
+  persona.
+- Si confirma (`confirm_family_member`), el segundo miembro
+  queda verificado: pasa a reportero del reporte del hogar con
+  acceso (`get_case_status`, consola), sus próximos reportes se
+  unifican en él, y `get_my_family_contribution_result` le dice
+  `verified_household_member` con el id del caso. También recibe
+  aviso por su inbox.
+- Si rechaza (`reject_family_member`) o no responde, el segundo
+  sigue externo: requerimientos sumados, nada de la familia
+  visible, solo el resultado de su reporte. A un rechazado no se
+  le vuelve a preguntar en ese reporte; un reporte repetido
+  mientras la pregunta está pendiente no genera otra pregunta.
+- Vecino, familiar o monitor externo nunca entra en la pregunta:
+  solo quien se declaró miembro del hogar, y solo si el reporte
+  vigente lo abrió un miembro declarado. Si lo abrió un vecino,
+  nadie responde por la familia y la contribución queda externa.
+- Solo el primer reportero decide; cualquier otro —incluido el
+  pendiente y otros reporteros— recibe el mismo no-encontrado
+  que un id desconocido. La decisión es única: repetir la misma
+  respuesta es idempotente, la contraria se rechaza.
+- Auditoría: `FamilyMemberVerificationRequested`,
+  `FamilyMemberVerified` y `FamilyMemberVerificationRejected`
+  en el log de unificación, sin nombres. Migración
+  `20270101172335_FamilyMemberVerification`: estado y decisión de
+  la verificación en `case_external_contributions`.
+- Límite conocido: la pregunta es sobre el mismo evento ya
+  reportado; un evento complementario de otro tipo en la misma
+  casa sigue la relación dudosa (se sostiene solo y marcado), y
+  si el primer miembro nunca responde no hay otra vía de
+  verificación en esta versión.

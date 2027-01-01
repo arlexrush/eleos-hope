@@ -21,6 +21,12 @@ public interface ICareCaseRepository
     /// checks the contributor and reveals only their outcome.</summary>
     Task<CareCase?> GetByExternalContributionIdAsync(
         Guid contributionId, CancellationToken cancellationToken = default);
+    /// <summary>Household reports opened by this first reporter
+    /// with a second-member verification still pending their
+    /// confirmation (Arlex, 2027-01-01), contributions and
+    /// reporters included.</summary>
+    Task<IReadOnlyList<CareCase>> ListPendingFamilyVerificationsAsync(
+        Guid firstReporterActorId, CancellationToken cancellationToken = default);
 }
 
 public interface IProviderRepository

@@ -65,6 +65,8 @@ builder.UseWolverine(opts =>
     opts.PublishMessage<ResourceDepartureConfirmed>().ToRabbitQueue(queue);
     opts.PublishMessage<ResourceArrivalConfirmed>().ToRabbitQueue(queue);
     opts.PublishMessage<OutcomeRecorded>().ToRabbitQueue(queue);
+    opts.PublishMessage<FamilyMemberVerificationRequested>().ToRabbitQueue(queue);
+    opts.PublishMessage<FamilyMemberVerificationDecided>().ToRabbitQueue(queue);
     opts.ListenToRabbitQueue(queue);
 
     // Permanent failures: straight to the dead-letter queue, no retries.

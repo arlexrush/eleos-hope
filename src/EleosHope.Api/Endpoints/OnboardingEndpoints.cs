@@ -58,7 +58,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "4.3";
+    public const string ConsoleSpecVersion = "4.4";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -290,6 +290,25 @@ public static class OnboardingEndpoints
             territorio antes de afirmar cobertura, sin
             extender una alerta de localidad a toda la
             región pedida.
+            La v4.4 (Arlex, 2027-01-01, verificación del
+            segundo miembro por confirmación del primero):
+            cada miembro reporta con su propio agente; si
+            quien se declaró miembro del hogar reporta la
+            misma incidencia que la familia ya reportó,
+            sus requerimientos se suman de inmediato sin
+            acceso y Eleos pregunta al primer miembro, por
+            su agente, si esa persona es de su casa, con
+            lo mínimo para reconocerla: su nombre
+            (`list_pending_family_verifications`). Solo su
+            sí explícito la verifica
+            (`confirm_family_member`): pasa a ser miembro
+            verificado del reporte del hogar, con acceso,
+            y sus próximos reportes se unifican en él. Si
+            dice que no (`reject_family_member`) o no
+            responde, sigue externo sin ver nada de la
+            familia y solo conoce el resultado de su
+            reporte. El agente nunca decide por su
+            persona ni confirma por sospecha.
             **Si algo no está en la especificación, no se
             inventa, se pregunta.**
 
@@ -1046,6 +1065,14 @@ public static class OnboardingEndpoints
                   conserva su alcance territorial real y
                   el agente lo lee antes de afirmar
                   cobertura.
+            - [ ] C-29 Verificación del segundo miembro:
+                  quien se declaró miembro del hogar suma
+                  sin acceso y el primer miembro responde
+                  si es de su casa, solo con su nombre;
+                  su sí explícito lo verifica con acceso,
+                  su no o su silencio lo deja externo sin
+                  ver nada de la familia, y el agente
+                  nunca decide por su persona.
             - [ ] C-20 Reporte guiado: el agente pidió
                   `get_incident_catalog`, clasificó en un solo
                   tipo y preguntó solo sus variables, sin leer

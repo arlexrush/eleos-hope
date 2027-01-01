@@ -301,9 +301,77 @@ public sealed class CareCase : AggregateRoot<Guid>
         if (urgency.Level > Urgency.Level) Urgency = urgency;
         var contribution = new ExternalFamilyContribution(
             Guid.NewGuid(), actorId, link, reportedAt);
+        // Second household member (Arlex, 2027-01-01, option 2):
+        // requirements sum at once with no access, and the first
+        // household reporter is asked whether this person is of
+        // their house. The question exists only when the
+        // contributor declared HouseholdMember AND the standing
+        // report was opened by someone who also declared
+        // HouseholdMember — a neighbour who reported first is
+        // never asked to vouch for the family, and a declared
+        // relative, neighbour or external monitor is never put to
+        // the question. One question per person per report: a
+        // repeat report while pending asks nothing new, and a
+        // rejected person is not asked about again.
+        if (link == FamilyLink.HouseholdMember
+            && !IsReporter(actorId)
+            && FirstReporterDeclaredHouseholdMember()
+            && !_externalContributions.Any(c => c.ActorId == actorId
+                && c.VerificationStatus is
+                    FamilyMemberVerificationStatus.Pending
+                    or FamilyMemberVerificationStatus.Rejected))
+            contribution.RequestVerification(reportedAt);
         _externalContributions.Add(contribution);
         return (contribution, new FamilyReportAbsorption(
             addedNeeds, updatedNeeds, 0, []));
+    }
+
+    /// <summary>Contributions waiting for the first household
+    /// reporter's confirmation (Arlex, 2027-01-01).</summary>
+    public IReadOnlyCollection<ExternalFamilyContribution>
+        PendingFamilyVerifications =>
+        _externalContributions
+            .Where(c => c.VerificationStatus
+                == FamilyMemberVerificationStatus.Pending)
+            .ToList().AsReadOnly();
+
+    private bool FirstReporterDeclaredHouseholdMember() =>
+        _reporters
+            .Where(r => r.ActorId == ReportedByActorId)
+            .OrderBy(r => r.ReportedAt)
+            .FirstOrDefault()?.Link == FamilyLink.HouseholdMember;
+
+    /// <summary>
+    /// The first household reporter answers whether the pending
+    /// contributor is of their house (Arlex, 2027-01-01, option
+    /// 2). Confirmation verifies the second member: they become a
+    /// reporter of this household report, with the same access as
+    /// any member who reported it, and their future reports
+    /// unify into it. Rejection leaves them external forever for
+    /// this report. Only the first reporter may decide — the
+    /// handler enforces who is asking; the aggregate enforces
+    /// that the question was pending and is decided once.
+    /// </summary>
+    public Result<ExternalFamilyContribution> DecideFamilyMemberVerification(
+        Guid contributionId, bool confirmed, DateTimeOffset now)
+    {
+        var contribution = Contribution(contributionId);
+        if (contribution is null)
+            return Result.Failure<ExternalFamilyContribution>(new Error(
+                "family_verification.not_found",
+                "No family contribution with that id on this report."));
+        if (contribution.VerificationStatus
+            != FamilyMemberVerificationStatus.Pending)
+            return Result.Failure<ExternalFamilyContribution>(new Error(
+                "family_verification.not_pending",
+                "This verification is not pending: it was never " +
+                "requested or was already decided."));
+        contribution.DecideVerification(confirmed, ReportedByActorId, now);
+        if (confirmed && !IsReporter(contribution.ActorId))
+            _reporters.Add(new CaseReporter(
+                Guid.NewGuid(), contribution.ActorId, now,
+                FamilyLink.HouseholdMember));
+        return Result.Success(contribution);
     }
 
     private (int AddedNeeds, int UpdatedNeeds) AbsorbNeeds(

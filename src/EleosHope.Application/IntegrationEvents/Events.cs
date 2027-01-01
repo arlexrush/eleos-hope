@@ -132,6 +132,41 @@ public sealed record OutcomeRecorded(
     Guid CaseId,
     string Outcome) : IIntegrationEvent;
 
+/// <summary>
+/// A declared second household member reported the same event the
+/// family already reported: their requirements were summed with no
+/// access, and the first household reporter must be asked through
+/// their agent whether that person is of their house (Arlex,
+/// 2027-01-01, option 2). Carries the minimum to recognise them —
+/// their name — and the contribution id to answer with. Never the
+/// exact point or household variables.
+/// </summary>
+public sealed record FamilyMemberVerificationRequested(
+    Guid EventId,
+    DateTimeOffset OccurredAt,
+    Guid CaseId,
+    Guid ContributionId,
+    Guid FirstReporterActorId,
+    Guid PendingActorId,
+    string PendingDisplayName,
+    string PublicArea) : IIntegrationEvent;
+
+/// <summary>
+/// The first household reporter answered. The second member is
+/// notified of the outcome for their own report: confirmed means
+/// they are now a verified reporter of the household report;
+/// rejected means they stay external and learn only their own
+/// outcome, nothing about the family.
+/// </summary>
+public sealed record FamilyMemberVerificationDecided(
+    Guid EventId,
+    DateTimeOffset OccurredAt,
+    Guid CaseId,
+    Guid ContributionId,
+    Guid PendingActorId,
+    bool Confirmed,
+    string PublicArea) : IIntegrationEvent;
+
 public sealed record CommitmentExpired(
     Guid EventId,
     DateTimeOffset OccurredAt,

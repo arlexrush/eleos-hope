@@ -82,9 +82,16 @@ public class FamilyUnificationTests
         var contribution = Assert.Single(standing.ExternalContributions);
         Assert.Equal(father, contribution.ActorId);
         Assert.Equal(FamilyLink.HouseholdMember, contribution.Link);
-        var audit = Assert.Single(world.Audit.Store);
+        // Two audit entries now (spec v4.4): the requirements
+        // summed from outside, and the verification question put
+        // to the first member. Both, in that order, nothing else.
+        Assert.Equal(2, world.Audit.Store.Count);
         Assert.Equal(
-            CaseUnificationDecision.ExternalContributionAdded, audit.Decision);
+            CaseUnificationDecision.ExternalContributionAdded,
+            world.Audit.Store[0].Decision);
+        Assert.Equal(
+            CaseUnificationDecision.FamilyMemberVerificationRequested,
+            world.Audit.Store[1].Decision);
     }
 
     [Fact]

@@ -1,0 +1,222 @@
+using EleosHope.Application.Abstractions;
+using EleosHope.Application.Common;
+using EleosHope.Application.IntegrationEvents;
+using EleosHope.Domain.Audit.Aggregates;
+using EleosHope.Domain.Audit.Enums;
+using EleosHope.Domain.Cases.Enums;
+using EleosHope.Domain.Identity.Enums;
+using EleosHope.Domain.SharedKernel.Results;
+
+namespace EleosHope.Application.Features.Cases;
+
+/// <summary>
+/// Second household member verification by confirmation of the
+/// first (Arlex, 2027-01-01, option 2). Each member reports
+/// through their own agent; when a declared household member
+/// reports the same event the family already reported, their
+/// requirements sum at once with no access and the first household
+/// reporter is asked — through their agent's inbox and this list —
+/// whether that person is of their house, with the minimum to
+/// recognise them: their name. Only the first reporter's explicit
+/// confirmation verifies the second member, who then unifies with
+/// access as a reporter of the household report. Rejection, or no
+/// answer, leaves them external: nothing of the family visible,
+/// only the outcome of their own report. The agent never decides
+/// for its person: it asks, and relays the explicit answer.
+/// </summary>
+public sealed record ListPendingFamilyVerificationsQuery;
+
+public sealed record PendingFamilyVerification(
+    Guid ContributionId,
+    Guid CaseId,
+    string PublicArea,
+    IncidentEventType EventType,
+    string EventTypeLabel,
+    /// <summary>Minimum to recognise the person: their name.</summary>
+    string PersonName,
+    FamilyLink DeclaredLink,
+    DateTimeOffset RequestedAt,
+    string Question);
+
+public sealed record ListPendingFamilyVerificationsResponse(
+    IReadOnlyList<PendingFamilyVerification> Pending,
+    string Guidance);
+
+public sealed class ListPendingFamilyVerificationsHandler(
+    ICareCaseRepository cases,
+    IActorRepository actors,
+    ICurrentActor current)
+{
+    public async Task<Result<ListPendingFamilyVerificationsResponse>> HandleAsync(
+        ListPendingFamilyVerificationsQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        var authorized = Authorization.Require(current, Scopes.CasesReadOwn,
+            ActorRole.Monitor, ActorRole.Provider, ActorRole.EleosCoordinador);
+        if (authorized.IsFailure)
+            return Result.Failure<ListPendingFamilyVerificationsResponse>(
+                authorized.Error);
+
+        var householdCases = await cases.ListPendingFamilyVerificationsAsync(
+            current.ActorId, cancellationToken);
+        var pending = householdCases
+            .SelectMany(c => c.PendingFamilyVerifications
+                .Select(contribution => (Case: c, Contribution: contribution)))
+            .OrderBy(x => x.Contribution.VerificationRequestedAt)
+            .ToList();
+        var names = (await actors.ListByIdsAsync(
+                pending.Select(x => x.Contribution.ActorId).Distinct().ToList(),
+                cancellationToken))
+            .ToDictionary(a => a.Id, a => a.DisplayName);
+
+        var items = pending.Select(x =>
+        {
+            var name = names.GetValueOrDefault(
+                x.Contribution.ActorId, "Una persona");
+            return new PendingFamilyVerification(
+                x.Contribution.Id, x.Case.Id, x.Case.PublicLocation.Area,
+                x.Case.EventType,
+                EleosHope.Domain.Cases.Ontology.IncidentCatalog
+                    .Of(x.Case.EventType).Label,
+                name, x.Contribution.Link,
+                x.Contribution.VerificationRequestedAt
+                    ?? x.Contribution.ReportedAt,
+                $"¿{name} es de tu casa? Reportó la misma " +
+                "incidencia de tu hogar y sus requerimientos ya se " +
+                "sumaron sin acceso. Si confirmas, quedará " +
+                "verificado como miembro y verá el reporte del " +
+                "hogar; si no es de tu casa, rechaza y seguirá " +
+                "como monitor externo sin ver nada de la familia.");
+        }).ToList();
+
+        return Result.Success(new ListPendingFamilyVerificationsResponse(
+            items,
+            items.Count == 0
+                ? "No hay verificaciones de miembros del hogar pendientes."
+                : "Pregunta a tu persona por cada una y transmite su " +
+                  "respuesta explícita con confirm_family_member o " +
+                  "reject_family_member. Nunca decidas por ella: " +
+                  "sin su sí, nadie gana acceso al reporte del hogar."));
+    }
+}
+
+public sealed record DecideFamilyMemberVerificationCommand(
+    Guid ContributionId, bool Confirm);
+
+public sealed record DecideFamilyMemberVerificationResponse(
+    Guid ContributionId,
+    Guid CaseId,
+    /// <summary>confirmed or rejected.</summary>
+    string Decision,
+    string PersonName,
+    bool AlreadyDecided,
+    string Message);
+
+public sealed class DecideFamilyMemberVerificationHandler(
+    ICareCaseRepository cases,
+    IActorRepository actors,
+    IUnitOfWork unitOfWork,
+    IEventPublisher events,
+    IClock clock,
+    ICurrentActor current,
+    ICaseUnificationAuditLog? unificationAudit = null)
+{
+    public async Task<Result<DecideFamilyMemberVerificationResponse>> HandleAsync(
+        DecideFamilyMemberVerificationCommand command,
+        CancellationToken cancellationToken = default)
+    {
+        var authorized = Authorization.Require(current, Scopes.CasesReadOwn,
+            ActorRole.Monitor, ActorRole.Provider, ActorRole.EleosCoordinador);
+        if (authorized.IsFailure)
+            return Result.Failure<DecideFamilyMemberVerificationResponse>(
+                authorized.Error);
+
+        var careCase = await cases.GetByExternalContributionIdAsync(
+            command.ContributionId, cancellationToken);
+        var contribution = careCase?.Contribution(command.ContributionId);
+        // Only the first household reporter may answer. Anyone
+        // else — including the pending person and other reporters
+        // — gets the same not-found as an unknown id, so the id
+        // alone reveals nothing.
+        if (careCase is null || contribution is null
+            || careCase.ReportedByActorId != current.ActorId)
+            return Result.Failure<DecideFamilyMemberVerificationResponse>(
+                ApplicationErrors.NotFound("Family verification"));
+
+        var person = await actors.GetByIdAsync(
+            contribution.ActorId, cancellationToken);
+        var name = person?.DisplayName ?? "La persona";
+
+        // Idempotent relay: the same answer twice is the same
+        // decision; the opposite answer after deciding is refused,
+        // never silently flipped.
+        if (contribution.VerificationStatus
+            is FamilyMemberVerificationStatus.Confirmed
+            or FamilyMemberVerificationStatus.Rejected)
+        {
+            var standingConfirmed = contribution.VerificationStatus
+                == FamilyMemberVerificationStatus.Confirmed;
+            if (standingConfirmed != command.Confirm)
+                return Result.Failure<DecideFamilyMemberVerificationResponse>(
+                    new Error(
+                        "family_verification.already_decided",
+                        "This verification was already decided and " +
+                        "cannot be flipped."));
+            return Result.Success(Response(
+                careCase.Id, contribution.Id, standingConfirmed, name,
+                alreadyDecided: true));
+        }
+        if (contribution.VerificationStatus
+            != FamilyMemberVerificationStatus.Pending)
+            return Result.Failure<DecideFamilyMemberVerificationResponse>(
+                ApplicationErrors.NotFound("Family verification"));
+
+        var now = clock.UtcNow;
+        var decided = careCase.DecideFamilyMemberVerification(
+            contribution.Id, command.Confirm, now);
+        if (decided.IsFailure)
+            return Result.Failure<DecideFamilyMemberVerificationResponse>(
+                decided.Error);
+
+        if (unificationAudit is not null)
+            await unificationAudit.AppendAsync(
+                CaseUnificationAuditEntry.Record(
+                    command.Confirm
+                        ? CaseUnificationDecision.FamilyMemberVerified
+                        : CaseUnificationDecision
+                            .FamilyMemberVerificationRejected,
+                    careCase.Id, null, contribution.ActorId,
+                    careCase.EventType,
+                    command.Confirm
+                        ? "first household reporter confirmed the " +
+                          "second member; verified reporter with access"
+                        : "first household reporter said the pending " +
+                          "contributor is not of their house; " +
+                          "stays external, no access",
+                    0, 0, 0, [], now),
+                cancellationToken);
+        await events.PublishAsync(new FamilyMemberVerificationDecided(
+            Guid.NewGuid(), now, careCase.Id, contribution.Id,
+            contribution.ActorId, command.Confirm,
+            careCase.PublicLocation.Area), cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Success(Response(
+            careCase.Id, contribution.Id, command.Confirm, name,
+            alreadyDecided: false));
+    }
+
+    private static DecideFamilyMemberVerificationResponse Response(
+        Guid caseId, Guid contributionId, bool confirmed, string name,
+        bool alreadyDecided) => new(
+        contributionId, caseId,
+        confirmed ? "confirmed" : "rejected", name, alreadyDecided,
+        confirmed
+            ? $"{name} quedó verificado como miembro de tu hogar: " +
+              "ya forma parte del reporte familiar con acceso, y " +
+              "sus próximos reportes se unifican en él."
+            : $"{name} no quedó verificado: seguirá como monitor " +
+              "externo, sus requerimientos ya sumados se quedan y " +
+              "solo conocerá el resultado de su propio reporte, " +
+              "sin ver nada de la familia.");
+}
