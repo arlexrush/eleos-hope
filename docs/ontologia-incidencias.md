@@ -394,3 +394,45 @@ de cada localidad:
   `20270101014016_EmergencyLayerSlice4`: perfil institucional y
   capas en `providers` (defecto comunitario individuo+familia) y
   territorio en `care_cases`.
+
+## Slice 5 implementado (2027-01-01)
+
+Capa catástrofe completa en modelo y registro, con coordinación
+por capas y puertos de entrada para predicción:
+
+- **Tipos completos**: alerta/prevención (fenómeno y fuente
+  oficial requeridos: una alerta sin fuente no es una alerta),
+  impacto en curso, post-impacto necesidades básicas,
+  reunificación solo por derivación —Eleos nunca publica listas
+  de personas ni captura nombres—, reconstrucción/hábitat y
+  conflicto armado/violencia colectiva, donde ninguna variable
+  captura posiciones de actores armados, por diseño.
+- **Coordinación por capas**: impacto, alerta, conflicto y
+  reunificación van a actores institucionales verificados del
+  territorio, acotados por tipo de servicio —prevención e
+  impacto no son trabajo de servicios sociales; post-impacto y
+  reunificación sí; un servicio oficial sin especificar no
+  recibe ninguno—. Post-impacto básico y reconstrucción abren
+  también a las capas comunitarias a escala, por zona. Un perfil
+  institucional puede declarar solo catástrofe. Con impacto o
+  conflicto en urgencia crítica, la derivación oficial del
+  territorio va primero.
+- **Alertas externas de predicción**: servicios sismológicos,
+  climatológicos y de protección civil entran como datos con
+  fuente, referencia, fenómeno, titular, severidad declarada,
+  territorio y ventana de validez (`register_external_alert`,
+  `list_external_alerts`). Solo registra Eleos_Coordinador/
+  Administrator o una institución verificada de ese territorio
+  que atienda catástrofe; la misma fuente y referencia registra
+  una sola vez. El puerto de entrada `IPredictionAlertSource`
+  espera adaptadores por territorio: sin fuente conectada,
+  `import_external_alerts` importa nada y lo dice, sin simular
+  un feed. Eleos nunca inventa, repuntúa ni extiende una alerta.
+- Spec v3.8, contrato C-23. Migración
+  `20270101020343_CatastropheLayerSlice5`: tabla
+  `external_prediction_alerts` con índice único por fuente y
+  referencia.
+- Piloto Valencia con iglesias como primeros actores
+  comunitarios de post-impacto; los adaptadores de predicción
+  reales y el directorio oficial precargado llegan con el
+  territorio piloto.

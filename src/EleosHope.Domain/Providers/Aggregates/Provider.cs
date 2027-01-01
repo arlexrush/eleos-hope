@@ -113,11 +113,13 @@ public sealed class Provider : AggregateRoot<Guid>
             return Result.Failure(new Error(
                 "provider.attending_layers",
                 "Declare at least one known actor layer."));
-        if (!layers.Contains(IncidentLayer.Emergency))
+        if (!layers.Contains(IncidentLayer.Emergency)
+            && !layers.Contains(IncidentLayer.Catastrophe))
             return Result.Failure(new Error(
                 "provider.attending_layers",
-                "An institutional profile attends the Emergency layer; " +
-                "add Individual/Family/Catastrophe only as well, never instead."));
+                "An institutional profile attends the Emergency " +
+                "and/or Catastrophe layer; add Individual/Family " +
+                "only as well, never instead."));
         Kind = ProviderKind.PublicService;
         OfficialKind = kind;
         _territory = territory;
@@ -225,14 +227,37 @@ public sealed class Provider : AggregateRoot<Guid>
                 kind is OfficialServiceKind.SocialServices
                     or OfficialServiceKind.Emergency
                     or OfficialServiceKind.CivilProtection,
-            // Catastrophe types (Slice 5 refines): every verified
-            // official service except an unspecified one.
-            IncidentEventType.DisasterAlertPrevention
-                or IncidentEventType.ArmedConflictCollectiveViolence
-                or IncidentEventType.DisasterImpactOngoing
-                or IncidentEventType.PostDisasterBasicNeeds
+            // Catastrophe types (Slice 5): the service kind bounds
+            // competence inside the layer, as in layer 3 — an
+            // unspecified official service receives none of them.
+            // Prevention is civil-protection/emergency work;
+            // impact and armed conflict go to rescue, health,
+            // civil protection and public safety; post-impact
+            // basic needs and reconstruction also to social
+            // services, which attend the territory afterwards.
+            IncidentEventType.DisasterAlertPrevention =>
+                kind is OfficialServiceKind.CivilProtection
+                    or OfficialServiceKind.Emergency
+                    or OfficialServiceKind.FireAndRescue
+                    or OfficialServiceKind.PublicSafety,
+            IncidentEventType.ArmedConflictCollectiveViolence =>
+                kind is OfficialServiceKind.Emergency
+                    or OfficialServiceKind.Health
+                    or OfficialServiceKind.CivilProtection
+                    or OfficialServiceKind.PublicSafety
+                    or OfficialServiceKind.SocialServices,
+            IncidentEventType.DisasterImpactOngoing =>
+                kind is OfficialServiceKind.Emergency
+                    or OfficialServiceKind.FireAndRescue
+                    or OfficialServiceKind.Health
+                    or OfficialServiceKind.CivilProtection
+                    or OfficialServiceKind.PublicSafety,
+            IncidentEventType.PostDisasterBasicNeeds
                 or IncidentEventType.PostDisasterReconstruction =>
-                kind is not OfficialServiceKind.OtherOfficial,
+                kind is OfficialServiceKind.SocialServices
+                    or OfficialServiceKind.CivilProtection
+                    or OfficialServiceKind.Emergency
+                    or OfficialServiceKind.FireAndRescue,
             _ => false
         };
 

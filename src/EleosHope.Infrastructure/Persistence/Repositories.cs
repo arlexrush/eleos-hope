@@ -1,4 +1,5 @@
 using EleosHope.Application.Abstractions;
+using EleosHope.Domain.Alerts.Aggregates;
 using EleosHope.Domain.Audit.Aggregates;
 using EleosHope.Domain.Cases.Aggregates;
 using EleosHope.Domain.Cases.Enums;
@@ -325,4 +326,32 @@ public sealed class EfCaseUnificationAuditLog(EleosHopeDbContext db)
             .Where(e => e.CaseId == caseId || e.RelatedCaseId == caseId)
             .OrderBy(e => e.OccurredAt)
             .ToListAsync(cancellationToken);
+}
+
+/// <summary>
+/// External prediction alerts (ontology Slice 5): one row per
+/// source and reference; reads sectorise by territory in the
+/// handler, where the asked territory is known.
+/// </summary>
+public sealed class ExternalPredictionAlertRepository(EleosHopeDbContext db)
+    : IExternalPredictionAlertRepository
+{
+    public Task<ExternalPredictionAlert?> GetBySourceReferenceAsync(
+        string sourceName, string externalReference,
+        CancellationToken cancellationToken = default) =>
+        db.ExternalPredictionAlerts.FirstOrDefaultAsync(
+            a => a.SourceName == sourceName
+                && a.ExternalReference == externalReference,
+            cancellationToken);
+
+    public async Task<IReadOnlyList<ExternalPredictionAlert>> ListAsync(
+        CancellationToken cancellationToken = default) =>
+        await db.ExternalPredictionAlerts
+            .OrderByDescending(a => a.IssuedAt)
+            .ToListAsync(cancellationToken);
+
+    public async Task AddAsync(
+        ExternalPredictionAlert alert,
+        CancellationToken cancellationToken = default) =>
+        await db.ExternalPredictionAlerts.AddAsync(alert, cancellationToken);
 }

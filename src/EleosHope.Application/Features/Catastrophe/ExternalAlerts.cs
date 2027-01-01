@@ -1,0 +1,263 @@
+using EleosHope.Application.Abstractions;
+using EleosHope.Application.Common;
+using EleosHope.Domain.Alerts.Aggregates;
+using EleosHope.Domain.Alerts.Enums;
+using EleosHope.Domain.Cases.Enums;
+using EleosHope.Domain.Identity.Enums;
+using EleosHope.Domain.SharedKernel.Results;
+using EleosHope.Domain.SharedKernel.ValueObjects;
+
+namespace EleosHope.Application.Features.Catastrophe;
+
+/// <summary>
+/// Catastrophe layer, prediction input (ontology Slice 5, Arlex
+/// 2027-01-01): external alerts from seismological, climatological
+/// and civil-protection sources enter Eleos as data with source,
+/// reference and territory — registered by Eleos_Coordinador/
+/// Administrator or by a verified institutional actor of that
+/// territory, or imported through the
+/// <see cref="IPredictionAlertSource"/> port when a feed adapter is
+/// connected. Eleos never invents, re-scores or extends an alert,
+/// and the same source reference registers once.
+/// </summary>
+public sealed record ExternalAlertView(
+    Guid AlertId,
+    ExternalAlertSourceKind SourceKind,
+    string SourceName,
+    string ExternalReference,
+    string Phenomenon,
+    string Headline,
+    string? Guidance,
+    ExternalAlertSeverity Severity,
+    string? TerritoryCountry,
+    string? TerritoryRegion,
+    string? TerritoryLocality,
+    string? TerritoryPostalCode,
+    DateTimeOffset IssuedAt,
+    DateTimeOffset? ValidFrom,
+    DateTimeOffset? ValidUntil,
+    bool Active,
+    /// <summary>True when this source reference was already
+    /// registered and nothing new was created.</summary>
+    bool Duplicate = false);
+
+public static class ExternalAlertViews
+{
+    public static ExternalAlertView Of(
+        ExternalPredictionAlert alert, DateTimeOffset now,
+        bool duplicate = false) => new(
+        alert.Id, alert.SourceKind, alert.SourceName,
+        alert.ExternalReference, alert.Phenomenon, alert.Headline,
+        alert.Guidance, alert.Severity,
+        alert.Territory.Country, alert.Territory.Region,
+        alert.Territory.Locality, alert.Territory.PostalCode,
+        alert.IssuedAt, alert.ValidFrom, alert.ValidUntil,
+        alert.IsActiveAt(now), duplicate);
+}
+
+public sealed record RegisterExternalAlertCommand(ExternalAlertInput Alert);
+
+public sealed class RegisterExternalAlertHandler(
+    IExternalPredictionAlertRepository alerts,
+    IProviderRepository providers,
+    IUnitOfWork unitOfWork,
+    IClock clock,
+    ICurrentActor current)
+{
+    public async Task<Result<ExternalAlertView>> HandleAsync(
+        RegisterExternalAlertCommand command,
+        CancellationToken cancellationToken = default)
+    {
+        var input = command.Alert;
+        var territory = Territory.Create(
+            input.TerritoryCountry, input.TerritoryRegion,
+            input.TerritoryLocality, input.TerritoryPostalCode);
+        if (territory.IsFailure)
+            return Result.Failure<ExternalAlertView>(territory.Error);
+
+        // Who may register an official alert: Eleos_Coordinador/
+        // Administrator (coordination mandate), or a verified
+        // institutional actor attending Catastrophe whose territory
+        // covers the alert's. A volunteer never registers an
+        // official alert in a source's name.
+        if (!Authorization.IsEleosCoordinadorOrAdmin(current))
+        {
+            var authorized = Authorization.Require(
+                current, Scopes.CapacityPublish,
+                ActorRole.Provider, ActorRole.Monitor);
+            if (authorized.IsFailure)
+                return Result.Failure<ExternalAlertView>(authorized.Error);
+            var provider = await providers.GetByActorIdAsync(
+                current.ActorId, cancellationToken);
+            if (provider is null || !provider.IsVerifiedInstitution
+                || !provider.EffectiveAttendingLayers.Contains(
+                    IncidentLayer.Catastrophe)
+                || !provider.Territory.Covers(territory.Value))
+                return Result.Failure<ExternalAlertView>(
+                    ApplicationErrors.Forbidden(
+                        "Only Eleos_Coordinador/Administrator or a " +
+                        "verified institutional actor of the alert " +
+                        "territory attending the Catastrophe layer " +
+                        "registers an external alert."));
+        }
+        else
+        {
+            var authorized = Authorization.Require(
+                current, Scopes.CoordinationManage,
+                ActorRole.EleosCoordinador, ActorRole.Administrator);
+            if (authorized.IsFailure)
+                return Result.Failure<ExternalAlertView>(authorized.Error);
+        }
+
+        return await ExternalAlertRegistration.RegisterAsync(
+            alerts, unitOfWork, clock, current.ActorId, input,
+            territory.Value, cancellationToken);
+    }
+}
+
+public sealed record ListExternalAlertsQuery(
+    string? TerritoryCountry = null,
+    string? TerritoryRegion = null,
+    string? TerritoryLocality = null,
+    string? TerritoryPostalCode = null,
+    bool ActiveOnly = true);
+
+public sealed class ListExternalAlertsHandler(
+    IExternalPredictionAlertRepository alerts,
+    IClock clock,
+    ICurrentActor current)
+{
+    public async Task<Result<IReadOnlyList<ExternalAlertView>>> HandleAsync(
+        ListExternalAlertsQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        var authorized = Authorization.Require(current, Scopes.CasesReport,
+            ActorRole.Monitor, ActorRole.Provider, ActorRole.EleosCoordinador);
+        if (authorized.IsFailure)
+            return Result.Failure<IReadOnlyList<ExternalAlertView>>(
+                authorized.Error);
+        var territory = Territory.Create(
+            query.TerritoryCountry, query.TerritoryRegion,
+            query.TerritoryLocality, query.TerritoryPostalCode);
+        if (territory.IsFailure)
+            return Result.Failure<IReadOnlyList<ExternalAlertView>>(
+                territory.Error);
+        var now = clock.UtcNow;
+        var found = await alerts.ListAsync(cancellationToken);
+        return Result.Success<IReadOnlyList<ExternalAlertView>>(found
+            // The alert's territory must cover the asked territory:
+            // a Valencia alert answers a Benimàmet question, a
+            // Madrid alert does not.
+            .Where(a => territory.Value.IsEmpty
+                || a.Territory.Covers(territory.Value))
+            .Where(a => !query.ActiveOnly || a.IsActiveAt(now))
+            .OrderByDescending(a => a.Severity)
+            .ThenByDescending(a => a.IssuedAt)
+            .Select(a => ExternalAlertViews.Of(a, now))
+            .ToList());
+    }
+}
+
+/// <summary>
+/// Imports whatever the connected prediction sources currently
+/// publish. With no adapter registered for a territory this
+/// honestly imports nothing — a simulated feed would be exactly
+/// the invention anti-simulation forbids.
+/// </summary>
+public sealed record ImportExternalAlertsResponse(
+    IReadOnlyList<string> ConnectedSources,
+    int Registered,
+    int Duplicates,
+    int Rejected);
+
+public sealed class ImportExternalAlertsHandler(
+    IEnumerable<IPredictionAlertSource> sources,
+    IExternalPredictionAlertRepository alerts,
+    IUnitOfWork unitOfWork,
+    IClock clock,
+    ICurrentActor current)
+{
+    public async Task<Result<ImportExternalAlertsResponse>> HandleAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var authorized = Authorization.Require(
+            current, Scopes.CoordinationManage,
+            ActorRole.EleosCoordinador, ActorRole.Administrator);
+        if (authorized.IsFailure)
+            return Result.Failure<ImportExternalAlertsResponse>(
+                authorized.Error);
+        var connected = sources.ToList();
+        var registered = 0;
+        var duplicates = 0;
+        var rejected = 0;
+        foreach (var source in connected)
+        {
+            foreach (var input in await source.FetchCurrentAlertsAsync(
+                         cancellationToken))
+            {
+                var territory = Territory.Create(
+                    input.TerritoryCountry, input.TerritoryRegion,
+                    input.TerritoryLocality, input.TerritoryPostalCode);
+                if (territory.IsFailure)
+                {
+                    rejected++;
+                    continue;
+                }
+                var result = await ExternalAlertRegistration.RegisterAsync(
+                    alerts, unitOfWork, clock, current.ActorId, input,
+                    territory.Value, cancellationToken, save: false);
+                if (result.IsFailure)
+                    rejected++;
+                else if (result.Value.Duplicate)
+                    duplicates++;
+                else
+                    registered++;
+            }
+        }
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+        return Result.Success(new ImportExternalAlertsResponse(
+            connected.Select(s => s.SourceName).ToList(),
+            registered, duplicates, rejected));
+    }
+}
+
+internal static class ExternalAlertRegistration
+{
+    public static async Task<Result<ExternalAlertView>> RegisterAsync(
+        IExternalPredictionAlertRepository alerts,
+        IUnitOfWork unitOfWork,
+        IClock clock,
+        Guid registeredByActorId,
+        ExternalAlertInput input,
+        Territory territory,
+        CancellationToken cancellationToken,
+        bool save = true)
+    {
+        var now = clock.UtcNow;
+        // Dedupe by source and reference: re-importing or
+        // re-registering the same published alert returns the
+        // standing record and creates nothing.
+        if (!string.IsNullOrWhiteSpace(input.SourceName)
+            && !string.IsNullOrWhiteSpace(input.ExternalReference))
+        {
+            var existing = await alerts.GetBySourceReferenceAsync(
+                input.SourceName.Trim(), input.ExternalReference.Trim(),
+                cancellationToken);
+            if (existing is not null)
+                return Result.Success(
+                    ExternalAlertViews.Of(existing, now, duplicate: true));
+        }
+        var registered = ExternalPredictionAlert.Register(
+            input.SourceKind, input.SourceName, input.ExternalReference,
+            input.Phenomenon, input.Headline, input.Guidance,
+            input.Severity, territory, input.IssuedAt,
+            input.ValidFrom, input.ValidUntil,
+            registeredByActorId, now);
+        if (registered.IsFailure)
+            return Result.Failure<ExternalAlertView>(registered.Error);
+        await alerts.AddAsync(registered.Value, cancellationToken);
+        if (save)
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+        return Result.Success(ExternalAlertViews.Of(registered.Value, now));
+    }
+}
