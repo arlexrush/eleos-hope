@@ -105,12 +105,14 @@ public sealed class Territory : ValueObject
     {
         if (IsEmpty || target.IsEmpty)
             return false;
-        // Every level both sides name must agree, and at least one
-        // level beyond country must be named by both and match:
-        // shared geography is the proof, missing geography is not.
-        if (!LevelMatches(Country, target.Country)
-            || !LevelMatches(Region, target.Region)
-            || !LevelMatches(Locality, target.Locality))
+        // Every level this competence names must be named and
+        // matched by the target: a destination that omits a
+        // competence level is not proven inside it (Copilot
+        // review, PR #70). At least one level beyond country must
+        // also be shared and match.
+        if (!StrictLevelMatches(Country, target.Country)
+            || !StrictLevelMatches(Region, target.Region)
+            || !StrictLevelMatches(Locality, target.Locality))
             return false;
         var sharedBeyondCountry =
             (Region is not null && target.Region is not null)
@@ -118,12 +120,19 @@ public sealed class Territory : ValueObject
             || (PostalCode is not null && target.PostalCode is not null);
         if (!sharedBeyondCountry)
             return false;
-        if (PostalCode is not null && target.PostalCode is not null
-            && !Normalize(target.PostalCode).StartsWith(
-                Normalize(PostalCode), StringComparison.Ordinal))
+        if (PostalCode is not null
+            && (target.PostalCode is null
+                || !Normalize(target.PostalCode).StartsWith(
+                    Normalize(PostalCode), StringComparison.Ordinal)))
             return false;
         return true;
     }
+
+    private static bool StrictLevelMatches(
+        string? competence, string? reported) =>
+        competence is null
+        || (reported is not null
+            && Normalize(competence) == Normalize(reported));
 
     private static bool LevelMatches(string? competence, string? reported) =>
         competence is null || reported is null

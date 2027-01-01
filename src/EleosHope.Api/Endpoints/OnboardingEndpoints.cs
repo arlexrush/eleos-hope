@@ -58,7 +58,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "4.0";
+    public const string ConsoleSpecVersion = "4.1";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -263,6 +263,15 @@ public static class OnboardingEndpoints
             `get_my_family_contribution_result`: sin
             detalles ni información de la familia, sin
             punto exacto y sin variables del hogar.
+            La v4.1 (Arlex, 2027-01-01, correcciones
+            Copilot PR #70) cierra cuatro huecos: un
+            destino que omite un nivel de competencia
+            territorial no está probado dentro de ella;
+            un reporte familiar sin `layer` sigue la
+            misma unificación segura serializada; la
+            importación de alertas no suelta su cierre
+            hasta persistir; y la unificación conserva
+            cantidades y notas, verificado en tests.
             **Si algo no está en la especificación, no se
             inventa, se pregunta.**
 
@@ -1003,6 +1012,11 @@ public static class OnboardingEndpoints
                   solo recibe el resultado de su reporte,
                   sin detalles de la familia, punto exacto
                   ni variables del hogar.
+            - [ ] C-26 Correcciones Copilot PR #70:
+                  territorio estricto sin niveles omitidos,
+                  familia sin `layer` unificada con la
+                  misma seguridad, importación de alertas
+                  persistida antes de soltar su cierre.
             - [ ] C-20 Reporte guiado: el agente pidió
                   `get_incident_catalog`, clasificó en un solo
                   tipo y preguntó solo sus variables, sin leer

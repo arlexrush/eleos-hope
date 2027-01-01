@@ -345,12 +345,16 @@ public class CatastropheLayerTests
     [Fact]
     public async Task RegisterExternalAlert_VolunteerRefused_VerifiedInstitutionOfTerritoryAllowed()
     {
+        // The institution's competence (Valencia()) names postal
+        // code 46035, so the alert must name it too: strict cover
+        // never treats a missing level as proof (PR #70).
+        var alert = DanaAlert() with { TerritoryPostalCode = "46035" };
         var volunteer = new RegisterExternalAlertHandler(
             _alerts, _providers, new FakeUnitOfWork(), _clock,
             new FakeCurrentActor(Guid.NewGuid(), ActorRole.Volunteer,
                 Scopes.CapacityPublish));
         var refused = await volunteer.HandleAsync(
-            new RegisterExternalAlertCommand(DanaAlert()));
+            new RegisterExternalAlertCommand(alert));
         Assert.True(refused.IsFailure);
         Assert.Empty(_alerts.Store);
 
@@ -364,7 +368,7 @@ public class CatastropheLayerTests
             new FakeCurrentActor(actorId, ActorRole.Volunteer,
                 Scopes.CapacityPublish));
         var allowed = await institution.HandleAsync(
-            new RegisterExternalAlertCommand(DanaAlert()));
+            new RegisterExternalAlertCommand(alert));
         Assert.True(allowed.IsSuccess);
         Assert.Single(_alerts.Store);
     }
@@ -418,11 +422,14 @@ public class CatastropheLayerTests
         var valencia = await list.HandleAsync(new ListExternalAlertsQuery(
             "España", null, "Benimàmet", "46035"));
         // The Valencia alert does not cover locality Benimàmet by
-        // name; asking by region finds it, Madrid never answers.
+        // name. Asking with every level the alert names (country,
+        // region and locality) finds it; the expired Madrid alert
+        // never answers an active-only query.
         Assert.Empty(valencia.Value);
-        var byRegion = await list.HandleAsync(new ListExternalAlertsQuery(
-            "España", "Comunitat Valenciana"));
-        var alert = Assert.Single(byRegion.Value);
+        var byTerritory = await list.HandleAsync(
+            new ListExternalAlertsQuery(
+                "España", "Comunitat Valenciana", "Valencia"));
+        var alert = Assert.Single(byTerritory.Value);
         Assert.Equal("AEMET", alert.SourceName);
 
         var all = await list.HandleAsync(
@@ -492,6 +499,58 @@ public class CatastropheLayerTests
         Assert.Equal(1, result.Value.Registered);
         Assert.Equal(1, result.Value.Duplicates);
         Assert.Equal(1, result.Value.Rejected);
+        Assert.Single(_alerts.Store);
+    }
+
+    private sealed class BlockingUnitOfWork : IUnitOfWork
+    {
+        public TaskCompletionSource SaveStarted { get; } = new();
+        public TaskCompletionSource ReleaseSave { get; } = new();
+        public async Task SaveChangesAsync(
+            CancellationToken cancellationToken = default)
+        {
+            SaveStarted.TrySetResult();
+            await ReleaseSave.Task;
+        }
+        public Task<T> ExecuteInTransactionAsync<T>(
+            Func<Task<T>> work,
+            CancellationToken cancellationToken = default) => work();
+    }
+
+    [Fact]
+    public async Task Import_GateHeldThroughSave_ConcurrentRegisterDedupes()
+    {
+        // Copilot review, PR #70: the import gate must not be
+        // released before persisting, or a concurrent register
+        // of the same alert misses it and fails on the index.
+        var blocking = new BlockingUnitOfWork();
+        var coordinator = new FakeCurrentActor(
+            Guid.NewGuid(), ActorRole.EleosCoordinador,
+            Scopes.CoordinationManage);
+        var import = new ImportExternalAlertsHandler(
+            [new FakePredictionSource("AEMET", [DanaAlert()])],
+            _alerts, blocking, _clock, coordinator);
+        var importTask = import.HandleAsync();
+        await blocking.SaveStarted.Task.WaitAsync(
+            TimeSpan.FromSeconds(5));
+
+        var register = new RegisterExternalAlertHandler(
+            _alerts, _providers, new FakeUnitOfWork(), _clock,
+            coordinator);
+        var registerTask = register.HandleAsync(
+            new RegisterExternalAlertCommand(DanaAlert()));
+        // Still gated: registration cannot complete mid-save.
+        var finishedFirst = await Task.WhenAny(
+            registerTask, Task.Delay(200));
+        Assert.NotSame(registerTask, finishedFirst);
+
+        blocking.ReleaseSave.TrySetResult();
+        var imported = await importTask;
+        var registered = await registerTask;
+        Assert.True(imported.IsSuccess);
+        Assert.Equal(1, imported.Value.Registered);
+        Assert.True(registered.IsSuccess);
+        Assert.True(registered.Value.Duplicate);
         Assert.Single(_alerts.Store);
     }
 
