@@ -452,3 +452,37 @@ por capas y puertos de entrada para predicción:
   serializados; duplicados concurrentes devuelven el registro
   vigente. Timestamps de alerta normalizados a UTC.
   `Territory.Empty` es instancia nueva, nunca compartida en EF.
+
+## Vínculo monitor-familia (2027-01-01, spec v4.0, C-25)
+
+- Al reportar un evento de capa familia, el agente pregunta
+  siempre el vínculo del monitor con la familia —miembro del
+  hogar, familiar, vecino o monitor externo— y lo pasa en
+  `familyLink`; sin vínculo, Eleos rechaza el reporte familiar
+  con la pregunta a hacer. Declararse miembro no verifica a
+  nadie: unifica con acceso solo el reportero ya vinculado al
+  reporte vigente del hogar.
+- Si miembros de la familia ya reportaron el mismo evento
+  (mismo hogar, mismo tipo, sin contradicción de tamaño) y el
+  monitor no está verificado como vinculado, Eleos suma sus
+  requerimientos —necesidades y recursos en sitio— directo al
+  reporte de la familia, sin abrir una incidencia duplicada, y
+  le informa de que su reporte se sumó
+  (`addedToFamilyReport=true`, `contributionId`). Esto sustituye
+  el «se sostiene solo y marcado» de la v3.9 para la coincidencia
+  fuerte con vínculo declarado; la relación dudosa (cerca pero
+  no el mismo hogar, otro tipo, tamaño contradictorio) sigue sin
+  fusionar y marcada.
+- El monitor externo no gana acceso: la respuesta no lleva el id
+  del caso de la familia, ni punto exacto, ni variables del
+  hogar; solo eco de lo que él envió. Sus variables, descripción
+  y conteo de personas no reescriben los datos del hogar. Solo
+  se le informa del resultado de su reporte con
+  `get_my_family_contribution_result` —en curso o cerrado, sin
+  texto de resultado que pueda describir a la familia— y solo
+  al propio contribuyente.
+- Auditoría: decisión `ExternalContributionAdded` en el log de
+  unificación, con vínculo declarado en la evidencia.
+  Migración `20270101085155_FamilyLinkExternalContribution`:
+  tabla `case_external_contributions` y vínculo declarado en
+  `case_reporters`.

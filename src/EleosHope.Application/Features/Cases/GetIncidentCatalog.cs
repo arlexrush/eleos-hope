@@ -233,10 +233,18 @@ public sealed class GetIncidentCatalogHandler(ICurrentActor current)
             case IncidentEventType.ConflictWithThirdParty:
             case IncidentEventType.CaregiverOverwhelmed:
                 guidance.Add(
-                    "A household can self-report through one " +
-                    "member; if several members report the same " +
-                    "event, report what each tells you and the " +
-                    "server unifies the needs in one report.");
+                    "Always ask the monitor their link with the " +
+                    "family — household member, relative, " +
+                    "neighbour or external monitor — and pass it " +
+                    "as familyLink in create_case; Eleos refuses " +
+                    "a family report without it. A household can " +
+                    "self-report through one member. If family " +
+                    "members already reported the same event and " +
+                    "this monitor is not verified as bound to " +
+                    "that report, Eleos sums their requirements " +
+                    "directly into the family's report and " +
+                    "informs them only of the outcome of their " +
+                    "own report, never family details.");
                 break;
         }
         return guidance;

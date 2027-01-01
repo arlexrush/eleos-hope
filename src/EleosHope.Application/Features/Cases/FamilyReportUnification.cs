@@ -14,7 +14,12 @@ public enum FamilyReportRelation
     SameHouseholdEvent,
     /// <summary>Possibly the same event, possibly another household:
     /// do not merge, flag for human follow-up.</summary>
-    Doubtful
+    Doubtful,
+    /// <summary>Same household event, reporter not verified as bound
+    /// to it: their requirements are summed into the family's
+    /// report from outside, with no access granted (Arlex,
+    /// 2027-01-01).</summary>
+    ExternalContribution
 }
 
 public sealed record FamilyReportMatch(
@@ -54,7 +59,8 @@ public static class FamilyReportUnification
         IncidentLayer layer, IncidentEventType eventType,
         string publicArea, double latitude, double longitude,
         IReadOnlyList<IncidentVariableInput>? variables,
-        DateTimeOffset now, Guid reporterActorId = default)
+        DateTimeOffset now, Guid reporterActorId = default,
+        FamilyLink? link = null)
     {
         if (layer != IncidentLayer.Family)
             return new(FamilyReportRelation.None, null, "not family layer");
@@ -89,15 +95,26 @@ public static class FamilyReportUnification
                 $"reported {(now - candidate.ReportedAt).TotalHours:F1} h ago" +
                 (sizeConflict ? ", contradictory household size" : "");
 
-            // Verified association required (Copilot review, PR #64):
-            // proximity alone never grants access to another
-            // household's report. Only a reporter already bound to
-            // the standing case unifies into it; anyone else stands
-            // alone, flagged, with no access to the other household.
+            // Verified association required for access (Copilot
+            // review, PR #64): proximity alone never grants access
+            // to another household's report. Only a reporter already
+            // bound to the standing case unifies into it as a
+            // reporter. Anyone else who declared their link with
+            // the family (Arlex, 2027-01-01) contributes their
+            // requirements from outside: summed into the family's
+            // report, no second incident, and no access to the
+            // case, its exact point or its household variables —
+            // only the outcome of their own report. Declaring
+            // HouseholdMember without verification changes nothing:
+            // declaration is a statement, never proof.
             var verifiedReporter = reporterActorId != Guid.Empty
                 && candidate.IsReporter(reporterActorId);
             if (sameHome && sameType && !sizeConflict && verifiedReporter)
                 return new(FamilyReportRelation.SameHouseholdEvent, candidate, evidence);
+            if (sameHome && sameType && !sizeConflict && link is { } declared)
+                return new(FamilyReportRelation.ExternalContribution, candidate,
+                    evidence + $", declared link {declared}, unverified: " +
+                    "requirements added from outside, no access granted");
             if (sameHome && sameType && !sizeConflict)
                 evidence += ", unverified household association: no merge, no access granted";
             doubtful ??= new FamilyReportMatch(FamilyReportRelation.Doubtful, candidate, evidence);

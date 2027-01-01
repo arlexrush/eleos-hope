@@ -97,7 +97,9 @@ public class GuidedReportTests
         var household = Assert.Single(result.Value.Types,
             t => t.EventType == IncidentEventType.HouseholdWithoutFood);
         Assert.Contains(household.Guidance,
-            g => g.Contains("server unifies"));
+            g => g.Contains("ask the monitor their link"));
+        Assert.Contains(household.Guidance,
+            g => g.Contains("sums their requirements"));
 
         var loneliness = await Catalog(Scopes.CasesReport).HandleAsync(
             new GetIncidentCatalogQuery(

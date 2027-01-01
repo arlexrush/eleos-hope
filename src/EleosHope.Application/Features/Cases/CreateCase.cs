@@ -45,7 +45,12 @@ public sealed record CreateCaseCommand(
     string? TerritoryCountry = null,
     string? TerritoryRegion = null,
     string? TerritoryLocality = null,
-    string? TerritoryPostalCode = null);
+    string? TerritoryPostalCode = null,
+    // Link with the family (Arlex, 2027-01-01): the agent always
+    // asks it for a family-layer event — household member,
+    // relative, neighbour or external monitor. Required for the
+    // family layer; declaration alone never verifies anyone.
+    FamilyLink? FamilyLink = null);
 
 /// <summary>
 /// Case id, public view and the logistics confirmation the agent relays
@@ -69,7 +74,17 @@ public sealed record CreateCaseResponse(
     // emergency service comes first, before any Eleos wave. The
     // guidance is the first next step, never buried.
     bool OfficialReferralRequired = false,
-    string? OfficialReferralGuidance = null);
+    string? OfficialReferralGuidance = null,
+    // External contribution (Arlex, 2027-01-01): true when the
+    // monitor's requirements were summed into the family's
+    // standing report from outside. CaseId is then the
+    // contribution id — the family's case id, exact point and
+    // household variables never travel to the contributor, who
+    // may only ask for the outcome of their own report with
+    // get_my_family_contribution_result.
+    bool AddedToFamilyReport = false,
+    Guid? ContributionId = null,
+    FamilyLink? FamilyLink = null);
 
 public sealed class CreateCaseHandler(
     ICareCaseRepository cases,
@@ -133,11 +148,24 @@ public sealed class CreateCaseHandler(
         var now = clock.UtcNow;
         var eventType = command.EventType
             ?? IncidentCatalog.InferFromNeeds(command.Needs.Select(n => n.Type));
+        // Family layer: the agent must have asked the monitor
+        // their link with the family (Arlex, 2027-01-01). Without
+        // it Eleos cannot tell a member self-report from an
+        // external monitor, so the report is refused with the
+        // question to ask, never guessed.
+        if (IncidentCatalog.Of(eventType).Layer == IncidentLayer.Family
+            && command.FamilyLink is null)
+            return Result.Failure<CreateCaseResponse>(new Error(
+                "case.family_link_required",
+                "Ask the monitor their link with the family " +
+                "(HouseholdMember, Relative, Neighbor or " +
+                "ExternalMonitor) and report it as familyLink."));
+
         var reported = CareCase.Report(
             current.ActorId, exactLocation.Value, publicLocation.Value, command.PeopleCount,
             Urgency.Of(command.Urgency, command.UrgencyReason), consent, now,
             eventType, command.Layer, command.Language, command.Variables,
-            territory.Value);
+            territory.Value, command.FamilyLink);
         if (reported.IsFailure)
             return Result.Failure<CreateCaseResponse>(reported.Error);
 
@@ -156,7 +184,7 @@ public sealed class CreateCaseHandler(
                 : [],
             careCase.Layer, careCase.EventType, careCase.PublicLocation.Area,
             command.Latitude, command.Longitude, command.Variables, now,
-            current.ActorId);
+            current.ActorId, command.FamilyLink);
         if (match is { Relation: FamilyReportRelation.SameHouseholdEvent, Related: { } standing })
         {
             var absorption = standing.AbsorbFamilyReport(
@@ -165,7 +193,8 @@ public sealed class CreateCaseHandler(
                 command.Needs.Select(n => (n.Type, n.Quantity, n.Note)).ToList(),
                 command.ResourcesAtScene
                     .Select(r => (r.Type, r.Quantity, r.Note)).ToList(),
-                command.Variables ?? [], command.Description);
+                command.Variables ?? [], command.Description,
+                command.FamilyLink);
             if (unificationAudit is not null)
                 await unificationAudit.AppendAsync(
                     CaseUnificationAuditEntry.Record(
@@ -209,7 +238,71 @@ public sealed class CreateCaseHandler(
                     standing.RequiresImmediateOfficialReferral(),
                 OfficialReferralGuidance:
                     standing.RequiresImmediateOfficialReferral()
-                        ? OfficialReferral.Guidance : null));
+                        ? OfficialReferral.Guidance : null,
+                FamilyLink: command.FamilyLink));
+        }
+
+
+        if (match is { Relation: FamilyReportRelation.ExternalContribution, Related: { } family })
+        {
+            // External monitor (Arlex, 2027-01-01): the family
+            // already reported this event, so the monitor's
+            // requirements are summed into the family's report and
+            // no duplicate incident opens. The contributor gains
+            // no access: the response echoes only what they sent,
+            // names no family case, point or household variable,
+            // and carries the contribution id for the outcome of
+            // their own report.
+            var (contribution, absorption) = family.AbsorbExternalRequirements(
+                current.ActorId, command.FamilyLink!.Value, now,
+                Urgency.Of(command.Urgency, command.UrgencyReason),
+                command.Needs.Select(n => (n.Type, n.Quantity, n.Note)).ToList(),
+                command.ResourcesAtScene
+                    .Select(r => (r.Type, r.Quantity, r.Note)).ToList());
+            if (unificationAudit is not null)
+                await unificationAudit.AppendAsync(
+                    CaseUnificationAuditEntry.Record(
+                        CaseUnificationDecision.ExternalContributionAdded,
+                        family.Id, null, current.ActorId, family.EventType,
+                        match.Evidence, absorption.AddedNeeds,
+                        absorption.UpdatedNeeds, 0, [], now),
+                    cancellationToken);
+            await events.PublishAsync(new CaseReported(
+                Guid.NewGuid(), now, family.Id, current.ActorId,
+                family.PublicLocation.Area, command.Urgency,
+                family.PeopleCount), cancellationToken);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+            var redactedView = new PublicCaseView(
+                contribution.Id, command.PublicArea, family.Status,
+                command.Urgency, command.PeopleCount, now,
+                careCase.Layer, careCase.EventType,
+                IncidentCatalog.LayerLabel(careCase.Layer),
+                IncidentCatalog.Of(careCase.EventType).Label,
+                careCase.Language, careCase.AttendingLayers());
+            return Result.Success(new CreateCaseResponse(
+                contribution.Id, redactedView,
+                command.Needs.ToList(),
+                new LogisticsConfirmation(
+                    "added_to_family_report",
+                    "Your report was added directly to the family " +
+                    "report already open: Eleos summed your " +
+                    "requirements into it and opened no duplicate. " +
+                    "For the family's privacy you receive no details " +
+                    "or information about them.",
+                    [
+                        "Tell the monitor their report joined the " +
+                        "family's report; help is being arranged " +
+                        "for all of it together.",
+                        "Eleos will only inform you of the outcome " +
+                        "of your own report: ask with " +
+                        "get_my_family_contribution_result and the " +
+                        "contribution id."
+                    ],
+                    []),
+                (command.Variables ?? []).ToList(),
+                AddedToFamilyReport: true,
+                ContributionId: contribution.Id,
+                FamilyLink: command.FamilyLink));
         }
 
         foreach (var need in command.Needs)
@@ -303,6 +396,7 @@ public sealed class CreateCaseHandler(
             PossibleDuplicateOfCaseId: careCase.PossibleDuplicateOfCaseId,
             OfficialReferralRequired: referralRequired,
             OfficialReferralGuidance:
-                referralRequired ? OfficialReferral.Guidance : null));
+                referralRequired ? OfficialReferral.Guidance : null,
+            FamilyLink: command.FamilyLink));
     }
 }

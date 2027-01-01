@@ -22,6 +22,7 @@ public static class DependencyInjection
         services.AddScoped<ImportExternalAlertsHandler>();
         services.AddScoped<AddObservationHandler>();
         services.AddScoped<GetCaseStatusHandler>();
+        services.AddScoped<GetFamilyContributionResultHandler>();
         services.AddScoped<ListMyIncidentsHandler>();
         services.AddScoped<TrackCaseResourcesHandler>();
         services.AddScoped<RecordOutcomeHandler>();

@@ -326,6 +326,10 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("CareCaseId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Link")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
                     b.Property<DateTimeOffset>("ReportedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -337,6 +341,34 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("case_reporters", "eleos");
+                });
+
+            modelBuilder.Entity("EleosHope.Domain.Cases.Entities.ExternalFamilyContribution", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("CareCaseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Link")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTimeOffset>("ReportedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("CareCaseId");
+
+                    b.ToTable("case_external_contributions", "eleos");
                 });
 
             modelBuilder.Entity("EleosHope.Domain.Cases.Entities.IncidentVariable", b =>
@@ -1144,6 +1176,14 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade);
                 });
 
+            modelBuilder.Entity("EleosHope.Domain.Cases.Entities.ExternalFamilyContribution", b =>
+                {
+                    b.HasOne("EleosHope.Domain.Cases.Aggregates.CareCase", null)
+                        .WithMany("ExternalContributions")
+                        .HasForeignKey("CareCaseId")
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
             modelBuilder.Entity("EleosHope.Domain.Cases.Entities.IncidentVariable", b =>
                 {
                     b.HasOne("EleosHope.Domain.Cases.Aggregates.CareCase", null)
@@ -1403,6 +1443,8 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("EleosHope.Domain.Cases.Aggregates.CareCase", b =>
                 {
+                    b.Navigation("ExternalContributions");
+
                     b.Navigation("Needs");
 
                     b.Navigation("Observations");

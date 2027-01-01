@@ -23,6 +23,7 @@ public sealed class CareCaseRepository(EleosHopeDbContext db) : ICareCaseReposit
             .Include(c => c.ResourcesAtScene)
             .Include(c => c.Variables)
             .Include(c => c.Reporters)
+            .Include(c => c.ExternalContributions)
             .AsSplitQuery()
             .FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
 
@@ -33,6 +34,7 @@ public sealed class CareCaseRepository(EleosHopeDbContext db) : ICareCaseReposit
             .Include(c => c.ResourcesAtScene)
             .Include(c => c.Variables)
             .Include(c => c.Reporters)
+            .Include(c => c.ExternalContributions)
             .AsSplitQuery()
             .Where(c => c.Status != CaseStatus.Closed)
             .ToListAsync(cancellationToken);
@@ -44,11 +46,21 @@ public sealed class CareCaseRepository(EleosHopeDbContext db) : ICareCaseReposit
             .Include(c => c.ResourcesAtScene)
             .Include(c => c.Variables)
             .Include(c => c.Reporters)
+            .Include(c => c.ExternalContributions)
             .AsSplitQuery()
             .ToListAsync(cancellationToken);
 
     public async Task AddAsync(CareCase careCase, CancellationToken cancellationToken = default) =>
         await db.CareCases.AddAsync(careCase, cancellationToken);
+
+    public Task<CareCase?> GetByExternalContributionIdAsync(
+        Guid contributionId, CancellationToken cancellationToken = default) =>
+        db.CareCases
+            .Include(c => c.ExternalContributions)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(
+                c => c.ExternalContributions.Any(x => x.Id == contributionId),
+                cancellationToken);
 }
 
 public sealed class ProviderRepository(EleosHopeDbContext db) : IProviderRepository

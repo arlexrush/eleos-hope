@@ -29,6 +29,10 @@ internal sealed class FakeCareCaseRepository : ICareCaseRepository
         Store[careCase.Id] = careCase;
         return Task.CompletedTask;
     }
+    public Task<CareCase?> GetByExternalContributionIdAsync(
+        Guid contributionId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Store.Values.FirstOrDefault(
+            c => c.Contribution(contributionId) is not null));
 }
 
 internal sealed class FakeProviderRepository : IProviderRepository
