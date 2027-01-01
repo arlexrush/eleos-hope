@@ -229,13 +229,17 @@ public class FamilyMemberVerificationTests
         Assert.Equal("rejected", result.Value.VerificationState);
         Assert.Null(result.Value.CaseId);
 
-        // Reporting again sums again but asks nothing new.
+        // Reporting again sums again but asks nothing new, and
+        // the answer keeps the rejected state instead of
+        // resetting to not_requested (Copilot PR #80).
         var again = await world.CreateFor(son.Id).HandleAsync(FamilyReport(
             FamilyLink.HouseholdMember,
             needs: [new NeedInput(NeedType.Transport, 1)], lat: 39.50283));
         Assert.True(again.IsSuccess);
         Assert.True(again.Value.AddedToFamilyReport);
         Assert.False(again.Value.FamilyVerificationPending);
+        Assert.Equal("rejected", again.Value.FamilyVerificationState);
+        Assert.Equal(contributionId, again.Value.ContributionId);
         Assert.Single(
             world.Events.Published.OfType<FamilyMemberVerificationRequested>());
     }
@@ -315,19 +319,80 @@ public class FamilyMemberVerificationTests
     [Fact]
     public async Task RepeatReportWhilePending_OneQuestionOnly()
     {
-        var (world, mother, son, _, _) = await PendingWorld();
+        var (world, mother, son, _, contributionId) = await PendingWorld();
 
         var again = await world.CreateFor(son.Id).HandleAsync(FamilyReport(
             FamilyLink.HouseholdMember,
             needs: [new NeedInput(NeedType.Transport, 1)], lat: 39.50283));
         Assert.True(again.IsSuccess);
         Assert.True(again.Value.AddedToFamilyReport);
-        Assert.False(again.Value.FamilyVerificationPending);
+        // Still pending, not reset to not_requested (Copilot PR #80).
+        Assert.True(again.Value.FamilyVerificationPending);
+        Assert.Equal("pending", again.Value.FamilyVerificationState);
+        Assert.Equal(contributionId, again.Value.ContributionId);
         Assert.Single(
             world.Events.Published.OfType<FamilyMemberVerificationRequested>());
         var pending = await world.ListFor(mother.Id)
             .HandleAsync(new ListPendingFamilyVerificationsQuery());
         Assert.Single(pending.Value.Pending);
+    }
+
+    [Fact]
+    public async Task RepeatReport_KeepsVerificationStateAndResult()
+    {
+        // Copilot PR #80: reporting again while the question is
+        // pending, and again after rejection, must keep the real
+        // state and the contribution outcome — never fall back
+        // to not_requested.
+        var (world, mother, son, caseId, contributionId) =
+            await PendingWorld();
+
+        var pendingAgain = await world.CreateFor(son.Id)
+            .HandleAsync(FamilyReport(
+                FamilyLink.HouseholdMember,
+                needs: [new NeedInput(NeedType.Transport, 1)],
+                lat: 39.50283));
+        Assert.True(pendingAgain.IsSuccess);
+        Assert.Equal(contributionId, pendingAgain.Value.ContributionId);
+        Assert.True(pendingAgain.Value.FamilyVerificationPending);
+        Assert.Equal("pending", pendingAgain.Value.FamilyVerificationState);
+        var pendingResult = await world.ResultFor(son.Id).HandleAsync(
+            new GetFamilyContributionResultQuery(
+                pendingAgain.Value.ContributionId!.Value));
+        Assert.Equal("verification_pending", pendingResult.Value.ResultState);
+        Assert.Equal("pending", pendingResult.Value.VerificationState);
+        Assert.Null(pendingResult.Value.CaseId);
+        // One contribution, one question, one audit request.
+        Assert.Single(world.Cases.Store[caseId].ExternalContributions);
+        Assert.Single(
+            world.Events.Published.OfType<FamilyMemberVerificationRequested>());
+        Assert.Single(world.Audit.Store, e => e.Decision
+            == CaseUnificationDecision.FamilyMemberVerificationRequested);
+
+        var decided = await world.DecideFor(mother.Id).HandleAsync(
+            new DecideFamilyMemberVerificationCommand(contributionId, false));
+        Assert.True(decided.IsSuccess);
+
+        var rejectedAgain = await world.CreateFor(son.Id)
+            .HandleAsync(FamilyReport(
+                FamilyLink.HouseholdMember,
+                needs: [new NeedInput(NeedType.Water, 3)],
+                lat: 39.50283));
+        Assert.True(rejectedAgain.IsSuccess);
+        Assert.Equal(contributionId, rejectedAgain.Value.ContributionId);
+        Assert.False(rejectedAgain.Value.FamilyVerificationPending);
+        Assert.Equal("rejected", rejectedAgain.Value.FamilyVerificationState);
+        var rejectedResult = await world.ResultFor(son.Id).HandleAsync(
+            new GetFamilyContributionResultQuery(
+                rejectedAgain.Value.ContributionId!.Value));
+        Assert.Equal(
+            "added_to_family_report", rejectedResult.Value.ResultState);
+        Assert.Equal("rejected", rejectedResult.Value.VerificationState);
+        Assert.Null(rejectedResult.Value.CaseId);
+        Assert.Single(world.Cases.Store[caseId].ExternalContributions);
+        Assert.Single(
+            world.Events.Published.OfType<FamilyMemberVerificationRequested>());
+        Assert.False(world.Cases.Store[caseId].IsReporter(son.Id));
     }
 
     [Fact]

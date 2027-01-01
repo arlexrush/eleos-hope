@@ -602,3 +602,17 @@ información privada de la familia a monitores externos.
   Ambas columnas se ensanchan a 64 —y la del mismo enum en la
   auditoría de confirmaciones, para que no desborde igual— con
   la migración `20270101174916_CopilotPr79VerificationColumns`.
+
+## Corrección Copilot PR #80 (2027-01-01, spec v4.6, C-31)
+
+- Si el segundo miembro reporta otra vez con la pregunta de
+  verificación pendiente o ya rechazada, el reporte repetido
+  reutiliza la misma contribución: no nace un registro nuevo en
+  `NotRequested` que tape el estado real. La respuesta de
+  `create_case` conserva `familyVerificationPending` y lleva
+  `familyVerificationState` (`pending` o `rejected`), y
+  `get_my_family_contribution_result` sigue devolviendo el
+  resultado de su contribución (`verification_pending` o el
+  resultado externo con `rejected`), nunca `not_requested`.
+- No se pregunta otra vez ni se repiten auditoría de solicitud
+  ni aviso: una sola pregunta por persona y reporte, como antes.

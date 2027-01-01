@@ -58,7 +58,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "4.5";
+    public const string ConsoleSpecVersion = "4.6";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -319,6 +319,15 @@ public static class OnboardingEndpoints
             a la vez, solo uno queda y el otro recibe la
             decisión vigente, sin que un rechazo deje el
             acceso que un sí simultáneo habría dado.
+            La v4.6 (Arlex, 2027-01-01, corrección
+            Copilot PR #80) conserva el estado real de
+            la verificación cuando el segundo miembro
+            reporta otra vez: con la pregunta pendiente
+            la respuesta sigue diciendo pendiente, y
+            tras un rechazo sigue diciendo rechazada,
+            con el resultado de su contribución; nunca
+            vuelve a «no solicitado» ni se pregunta otra
+            vez.
             **Si algo no está en la especificación, no se
             inventa, se pregunta.**
 
@@ -1075,6 +1084,12 @@ public static class OnboardingEndpoints
                   conserva su alcance territorial real y
                   el agente lo lee antes de afirmar
                   cobertura.
+            - [ ] C-31 Corrección Copilot PR #80: si el
+                  segundo miembro reporta otra vez con la
+                  verificación pendiente o ya rechazada,
+                  la respuesta conserva ese estado real y
+                  el resultado de su contribución, sin
+                  volver a «no solicitado» ni repreguntar.
             - [ ] C-30 Correcciones Copilot PR #79:
                   decidir la verificación exige
                   `cases:report` y listar sigue de
