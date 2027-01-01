@@ -54,7 +54,7 @@ public static class FamilyReportUnification
         IncidentLayer layer, IncidentEventType eventType,
         string publicArea, double latitude, double longitude,
         IReadOnlyList<IncidentVariableInput>? variables,
-        DateTimeOffset now)
+        DateTimeOffset now, Guid reporterActorId = default)
     {
         if (layer != IncidentLayer.Family)
             return new(FamilyReportRelation.None, null, "not family layer");
@@ -89,8 +89,17 @@ public static class FamilyReportUnification
                 $"reported {(now - candidate.ReportedAt).TotalHours:F1} h ago" +
                 (sizeConflict ? ", contradictory household size" : "");
 
-            if (sameHome && sameType && !sizeConflict)
+            // Verified association required (Copilot review, PR #64):
+            // proximity alone never grants access to another
+            // household's report. Only a reporter already bound to
+            // the standing case unifies into it; anyone else stands
+            // alone, flagged, with no access to the other household.
+            var verifiedReporter = reporterActorId != Guid.Empty
+                && candidate.IsReporter(reporterActorId);
+            if (sameHome && sameType && !sizeConflict && verifiedReporter)
                 return new(FamilyReportRelation.SameHouseholdEvent, candidate, evidence);
+            if (sameHome && sameType && !sizeConflict)
+                evidence += ", unverified household association: no merge, no access granted";
             doubtful ??= new FamilyReportMatch(FamilyReportRelation.Doubtful, candidate, evidence);
         }
         return doubtful ?? new(FamilyReportRelation.None, null, "no related active family report");

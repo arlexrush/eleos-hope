@@ -40,11 +40,13 @@ public sealed class ExternalPredictionAlert : AggregateRoot<Guid>
         Guidance = guidance;
         Severity = severity;
         _territory = territory;
-        IssuedAt = issuedAt;
-        ValidFrom = validFrom;
-        ValidUntil = validUntil;
+        // Normalize to UTC before persistence: non-UTC offsets
+        // break timestamptz comparisons/imports (PR #67/#68).
+        IssuedAt = issuedAt.ToUniversalTime();
+        ValidFrom = validFrom?.ToUniversalTime();
+        ValidUntil = validUntil?.ToUniversalTime();
         RegisteredByActorId = registeredByActorId;
-        ReceivedAt = receivedAt;
+        ReceivedAt = receivedAt.ToUniversalTime();
     }
 
     public ExternalAlertSourceKind SourceKind { get; private set; }

@@ -92,7 +92,7 @@ public sealed class RegisterExternalAlertHandler(
             if (provider is null || !provider.IsVerifiedInstitution
                 || !provider.EffectiveAttendingLayers.Contains(
                     IncidentLayer.Catastrophe)
-                || !provider.Territory.Covers(territory.Value))
+                || !provider.Territory.StrictlyCovers(territory.Value))
                 return Result.Failure<ExternalAlertView>(
                     ApplicationErrors.Forbidden(
                         "Only Eleos_Coordinador/Administrator or a " +
@@ -149,7 +149,7 @@ public sealed class ListExternalAlertsHandler(
             // a Valencia alert answers a Benimàmet question, a
             // Madrid alert does not.
             .Where(a => territory.Value.IsEmpty
-                || a.Territory.Covers(territory.Value))
+                || a.Territory.StrictlyCovers(territory.Value))
             .Where(a => !query.ActiveOnly || a.IsActiveAt(now))
             .OrderByDescending(a => a.Severity)
             .ThenByDescending(a => a.IssuedAt)
@@ -223,6 +223,11 @@ public sealed class ImportExternalAlertsHandler(
 
 internal static class ExternalAlertRegistration
 {
+    // Serializes check-then-register in-process so concurrent
+    // duplicates return the standing record instead of failing on
+    // the unique index (Copilot review, PR #67/#68).
+    private static readonly SemaphoreSlim Gate = new(1, 1);
+
     public static async Task<Result<ExternalAlertView>> RegisterAsync(
         IExternalPredictionAlertRepository alerts,
         IUnitOfWork unitOfWork,
@@ -233,7 +238,30 @@ internal static class ExternalAlertRegistration
         CancellationToken cancellationToken,
         bool save = true)
     {
-        var now = clock.UtcNow;
+        await Gate.WaitAsync(cancellationToken);
+        try
+        {
+            return await RegisterCoreAsync(
+                alerts, unitOfWork, clock, registeredByActorId, input,
+                territory, cancellationToken, save);
+        }
+        finally
+        {
+            Gate.Release();
+        }
+    }
+
+    private static async Task<Result<ExternalAlertView>> RegisterCoreAsync(
+        IExternalPredictionAlertRepository alerts,
+        IUnitOfWork unitOfWork,
+        IClock clock,
+        Guid registeredByActorId,
+        ExternalAlertInput input,
+        Territory territory,
+        CancellationToken cancellationToken,
+        bool save)
+    {
+        var now = clock.UtcNow.ToUniversalTime();
         // Dedupe by source and reference: re-importing or
         // re-registering the same published alert returns the
         // standing record and creates nothing.

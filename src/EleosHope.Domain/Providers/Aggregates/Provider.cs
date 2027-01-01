@@ -175,13 +175,15 @@ public sealed class Provider : AggregateRoot<Guid>
             .Intersect(incidentAttendingLayers).ToList();
         if (matched.Count == 0)
             return false;
-        if (!Territory.Covers(incidentTerritory))
-            return false;
         var communityMatch = matched.Any(layer =>
             layer is IncidentLayer.Individual or IncidentLayer.Family);
         if (communityMatch)
-            return true;
+            return Territory.Covers(incidentTerritory);
+        // Official-only match: strict directional containment —
+        // missing incident geography never proves competence
+        // (Copilot review, PR #65).
         return IsVerifiedInstitution
+            && Territory.StrictlyCovers(incidentTerritory)
             && OfficialKindCanAttend(OfficialKind!.Value, eventType);
     }
 

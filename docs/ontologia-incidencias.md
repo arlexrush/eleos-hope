@@ -436,3 +436,19 @@ por capas y puertos de entrada para predicción:
   comunitarios de post-impacto; los adaptadores de predicción
   reales y el directorio oficial precargado llegan con el
   territorio piloto.
+
+## Revisión Copilot PR #62-#68 (2027-01-01, spec v3.9, C-24)
+
+- Unificación familiar solo con asociación verificada: la cercanía
+  nunca fusiona ni concede acceso a datos de otro hogar; el reporte
+  relacionado sin verificar se sostiene solo y marcado.
+- Competencia territorial oficial: contención direccional estricta;
+  la geografía ausente nunca prueba cobertura, en coordinación,
+  reserva, registro y listado de alertas.
+- Las capas que atienden no confirman recepción oficial: solo un
+  compromiso real la confirma, y solo donde exista actor
+  institucional verificado de ese territorio en la red.
+- Carreras: emparejamiento familiar y registro de alertas
+  serializados; duplicados concurrentes devuelven el registro
+  vigente. Timestamps de alerta normalizados a UTC.
+  `Territory.Empty` es instancia nueva, nunca compartida en EF.

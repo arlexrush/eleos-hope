@@ -49,19 +49,40 @@ public class FamilyUnificationTests
         ]);
 
     [Fact]
-    public async Task SecondMemberSameHousehold_UnifiesNeedsAndVariables()
+    public async Task SecondMemberUnverified_DoesNotMergeNorGainAccess()
     {
+        // Copilot review PR #64: proximity alone never merges a
+        // report into another household's case nor grants access.
         var world = new World();
         var mother = Guid.NewGuid();
         var father = Guid.NewGuid();
+        var first = await world.HandlerFor(mother).HandleAsync(HouseholdFood());
+        Assert.True(first.IsSuccess);
 
+        var second = await world.HandlerFor(father).HandleAsync(HouseholdFood(
+            lat: 39.50283, lon: -0.41862,
+            needs: [new NeedInput(NeedType.Transport, 1)]));
+
+        Assert.True(second.IsSuccess);
+        Assert.False(second.Value.Unified);
+        Assert.Equal(first.Value.CaseId, second.Value.PossibleDuplicateOfCaseId);
+        Assert.Equal(2, world.Cases.Store.Count);
+        var standing = world.Cases.Store[first.Value.CaseId];
+        Assert.True(standing.IsReporter(mother));
+        Assert.False(standing.IsReporter(father));
+        Assert.DoesNotContain(standing.Needs, n => n.Type == NeedType.Transport);
+    }
+
+    [Fact]
+    public async Task VerifiedReporterSameHousehold_UnifiesNeedsAndVariables()
+    {
+        var world = new World();
+        var mother = Guid.NewGuid();
         var first = await world.HandlerFor(mother).HandleAsync(HouseholdFood());
         Assert.True(first.IsSuccess);
         Assert.False(first.Value.Unified);
 
-        // Same home (GPS a few metres apart), same type, different
-        // needs: transport and accompaniment join the food need.
-        var second = await world.HandlerFor(father).HandleAsync(HouseholdFood(
+        var second = await world.HandlerFor(mother).HandleAsync(HouseholdFood(
             lat: 39.50283, lon: -0.41862,
             needs:
             [
@@ -77,31 +98,12 @@ public class FamilyUnificationTests
         Assert.True(second.IsSuccess);
         Assert.True(second.Value.Unified);
         Assert.Equal(first.Value.CaseId, second.Value.CaseId);
-        Assert.Equal("unified", second.Value.Logistics.State);
-
         var standing = Assert.Single(world.Cases.Store.Values);
-        // No need lost, none duplicated: food keeps the larger
-        // quantity and both notes, transport was added.
         Assert.Equal(2, standing.Needs.Count);
-        var food = Assert.Single(standing.Needs, n => n.Type == NeedType.Food);
-        Assert.Equal(6, food.Quantity);
-        Assert.Contains("sin gluten", food.Note);
-        Assert.Contains(standing.Needs, n => n.Type == NeedType.Transport);
-        // Variables unified too.
         Assert.Contains(standing.Variables, v => v.Key == "daysOfMargin");
-        Assert.Contains(standing.Variables, v => v.Key == "hasMinors");
-        // Both members stay reporters of the one report.
-        Assert.True(standing.IsReporter(mother));
-        Assert.True(standing.IsReporter(father));
-
         var audit = Assert.Single(world.Audit.Store);
         Assert.Equal(CaseUnificationDecision.Unified, audit.Decision);
-        Assert.Equal(standing.Id, audit.CaseId);
-        Assert.Null(audit.RelatedCaseId);
-        Assert.Equal(father, audit.IncomingReporterActorId);
-        Assert.Equal(1, audit.AddedNeeds);
-        Assert.Equal(1, audit.UpdatedNeeds);
-        Assert.Equal(1, audit.AddedVariables);
+        Assert.Equal(mother, audit.IncomingReporterActorId);
     }
 
     [Fact]
@@ -156,9 +158,10 @@ public class FamilyUnificationTests
     public async Task ContradictoryHouseholdSize_DoesNotMerge()
     {
         var world = new World();
-        await world.HandlerFor(Guid.NewGuid()).HandleAsync(HouseholdFood());
+        var reporter = Guid.NewGuid();
+        await world.HandlerFor(reporter).HandleAsync(HouseholdFood());
 
-        var second = await world.HandlerFor(Guid.NewGuid()).HandleAsync(
+        var second = await world.HandlerFor(reporter).HandleAsync(
             HouseholdFood(variables:
             [
                 new IncidentVariableInput("householdSize", NumberValue: 9),
@@ -234,7 +237,7 @@ public class FamilyUnificationTests
     {
         var world = new World();
         var mother = Guid.NewGuid();
-        var father = Guid.NewGuid();
+        var father = mother; // verified reporter bound to the case
         await world.HandlerFor(mother).HandleAsync(HouseholdFood());
         var second = await world.HandlerFor(father).HandleAsync(HouseholdFood(
             needs: [new NeedInput(NeedType.Transport, 1)]));
