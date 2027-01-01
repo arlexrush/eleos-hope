@@ -422,10 +422,17 @@ public class CatastropheLayerTests
         var valencia = await list.HandleAsync(new ListExternalAlertsQuery(
             "España", null, "Benimàmet", "46035"));
         // The Valencia alert does not cover locality Benimàmet by
-        // name. Asking with every level the alert names (country,
-        // region and locality) finds it; the expired Madrid alert
-        // never answers an active-only query.
+        // name: a conflicting locality still excludes it.
         Assert.Empty(valencia.Value);
+        // Listing is a partial search (Copilot review, PR #73):
+        // a region-only query finds the alert even though the
+        // alert also names its locality, and the expired Madrid
+        // alert never answers an active-only query.
+        var byRegion = await list.HandleAsync(
+            new ListExternalAlertsQuery(
+                TerritoryRegion: "Comunitat Valenciana"));
+        var regionAlert = Assert.Single(byRegion.Value);
+        Assert.Equal("AEMET", regionAlert.SourceName);
         var byTerritory = await list.HandleAsync(
             new ListExternalAlertsQuery(
                 "España", "Comunitat Valenciana", "Valencia"));
@@ -500,6 +507,36 @@ public class CatastropheLayerTests
         Assert.Equal(1, result.Value.Duplicates);
         Assert.Equal(1, result.Value.Rejected);
         Assert.Single(_alerts.Store);
+    }
+
+    [Fact]
+    public async Task Import_RejectedEntry_DoesNotSuppressValidSameKey()
+    {
+        // Copilot review, PR #73: the batch key was marked seen
+        // before validation, so a blank-headline entry rejected
+        // first suppressed the valid entry with the same
+        // source/reference and neither was persisted.
+        var source = new FakePredictionSource("AEMET",
+        [
+            DanaAlert() with { Headline = " " },
+            DanaAlert(),
+            DanaAlert(),
+        ]);
+        var handler = new ImportExternalAlertsHandler(
+            [source], _alerts, new FakeUnitOfWork(), _clock,
+            new FakeCurrentActor(Guid.NewGuid(), ActorRole.EleosCoordinador,
+                Scopes.CoordinationManage));
+
+        var result = await handler.HandleAsync();
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(1, result.Value.Registered);
+        Assert.Equal(1, result.Value.Duplicates);
+        Assert.Equal(1, result.Value.Rejected);
+        var stored = Assert.Single(_alerts.Store);
+        Assert.Equal(
+            "Aviso rojo por lluvias torrenciales en Valencia",
+            stored.Headline);
     }
 
     private sealed class BlockingUnitOfWork : IUnitOfWork

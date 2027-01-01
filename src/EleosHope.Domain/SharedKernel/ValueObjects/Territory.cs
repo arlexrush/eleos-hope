@@ -128,6 +128,47 @@ public sealed class Territory : ValueObject
         return true;
     }
 
+    /// <summary>
+    /// Partial-query matching for listing only (Copilot review,
+    /// PR #73): this territory (an alert's) answers a search
+    /// that names only some levels — a region-only query finds
+    /// an alert that also names its locality, and a regional
+    /// alert answers a locality query that also names its
+    /// region. No level both sides name may conflict, and the
+    /// two sides must share a matching level (beyond country
+    /// whenever the query names one), so disjoint partial
+    /// territories never connect through the country alone.
+    /// This is search, never authorization: competence and
+    /// alert registration keep <see cref="StrictlyCovers"/>.
+    /// </summary>
+    public bool MatchesPartialQuery(Territory query)
+    {
+        if (IsEmpty || query.IsEmpty)
+            return false;
+        if (!LevelMatches(Country, query.Country)
+            || !LevelMatches(Region, query.Region)
+            || !LevelMatches(Locality, query.Locality))
+            return false;
+        var postalShared = PostalCode is not null
+            && query.PostalCode is not null;
+        if (postalShared
+            && !Normalize(PostalCode!).StartsWith(
+                Normalize(query.PostalCode!), StringComparison.Ordinal)
+            && !Normalize(query.PostalCode!).StartsWith(
+                Normalize(PostalCode!), StringComparison.Ordinal))
+            return false;
+        var sharedBeyondCountry =
+            (Region is not null && query.Region is not null)
+            || (Locality is not null && query.Locality is not null)
+            || postalShared;
+        var queryBeyondCountry = query.Region is not null
+            || query.Locality is not null
+            || query.PostalCode is not null;
+        if (queryBeyondCountry)
+            return sharedBeyondCountry;
+        return Country is not null && query.Country is not null;
+    }
+
     private static bool StrictLevelMatches(
         string? competence, string? reported) =>
         competence is null
