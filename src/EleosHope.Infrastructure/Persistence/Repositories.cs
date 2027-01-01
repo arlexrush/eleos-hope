@@ -21,6 +21,7 @@ public sealed class CareCaseRepository(EleosHopeDbContext db) : ICareCaseReposit
             .Include(c => c.Needs)
             .Include(c => c.ResourcesAtScene)
             .Include(c => c.Variables)
+            .Include(c => c.Reporters)
             .AsSplitQuery()
             .FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
 
@@ -30,6 +31,7 @@ public sealed class CareCaseRepository(EleosHopeDbContext db) : ICareCaseReposit
             .Include(c => c.Needs)
             .Include(c => c.ResourcesAtScene)
             .Include(c => c.Variables)
+            .Include(c => c.Reporters)
             .AsSplitQuery()
             .Where(c => c.Status != CaseStatus.Closed)
             .ToListAsync(cancellationToken);
@@ -40,6 +42,7 @@ public sealed class CareCaseRepository(EleosHopeDbContext db) : ICareCaseReposit
             .Include(c => c.Needs)
             .Include(c => c.ResourcesAtScene)
             .Include(c => c.Variables)
+            .Include(c => c.Reporters)
             .AsSplitQuery()
             .ToListAsync(cancellationToken);
 
@@ -303,4 +306,23 @@ public sealed class ConsoleEmbedPassRepository(EleosHopeDbContext db)
             .AsNoTracking()
             .FirstOrDefaultAsync(p => p.TokenHash == tokenHash, cancellationToken);
     }
+}
+
+/// <summary>
+/// Append-only family-unification audit: insert and read, nothing
+/// else, like the confirmation audit.
+/// </summary>
+public sealed class EfCaseUnificationAuditLog(EleosHopeDbContext db)
+    : ICaseUnificationAuditLog
+{
+    public async Task AppendAsync(
+        CaseUnificationAuditEntry entry, CancellationToken cancellationToken = default) =>
+        await db.CaseUnificationAuditEntries.AddAsync(entry, cancellationToken);
+
+    public async Task<IReadOnlyList<CaseUnificationAuditEntry>> ListByCaseIdAsync(
+        Guid caseId, CancellationToken cancellationToken = default) =>
+        await db.CaseUnificationAuditEntries
+            .Where(e => e.CaseId == caseId || e.RelatedCaseId == caseId)
+            .OrderBy(e => e.OccurredAt)
+            .ToListAsync(cancellationToken);
 }

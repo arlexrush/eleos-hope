@@ -33,6 +33,7 @@ public sealed class CareCase : AggregateRoot<Guid>
     private readonly List<CaseNeed> _needs = [];
     private readonly List<ResourceAtScene> _resourcesAtScene = [];
     private readonly List<IncidentVariable> _variables = [];
+    private readonly List<CaseReporter> _reporters = [];
 
     // For EF Core materialisation.
     private CareCase() { }
@@ -81,6 +82,10 @@ public sealed class CareCase : AggregateRoot<Guid>
     /// e.g. "es", "pt-BR"); information travels in that language so
     /// the flow never waits on translation (Arlex, 2026-12-31).</summary>
     public string Language { get; private set; } = "es";
+    /// <summary>Set when this report may duplicate an active family
+    /// report but the relation was doubtful (Slice 3): nothing was
+    /// merged and a human can follow up. Never set on a unified case.</summary>
+    public Guid? PossibleDuplicateOfCaseId { get; private set; }
     public string? Outcome { get; private set; }
     public string? ClosureReason { get; private set; }
 
@@ -88,6 +93,14 @@ public sealed class CareCase : AggregateRoot<Guid>
     public IReadOnlyCollection<CaseNeed> Needs => _needs.AsReadOnly();
     public IReadOnlyCollection<ResourceAtScene> ResourcesAtScene => _resourcesAtScene.AsReadOnly();
     public IReadOnlyCollection<IncidentVariable> Variables => _variables.AsReadOnly();
+    /// <summary>Everyone who reported this incident; several members
+    /// of one household after a unification (Slice 3).</summary>
+    public IReadOnlyCollection<CaseReporter> Reporters => _reporters.AsReadOnly();
+
+    /// <summary>True for the first reporter and for every member whose
+    /// report was unified into this case.</summary>
+    public bool IsReporter(Guid actorId) =>
+        ReportedByActorId == actorId || _reporters.Any(r => r.ActorId == actorId);
 
     /// <summary>
     /// Actor layers that attend this incident: the catalog layers of
@@ -145,9 +158,86 @@ public sealed class CareCase : AggregateRoot<Guid>
             peopleCount, urgency, consent, reportedAt,
             definition.Layer, type, normalizedLanguage);
         careCase._variables.AddRange(validated.Value);
+        careCase._reporters.Add(new CaseReporter(
+            Guid.NewGuid(), reportedByActorId, reportedAt));
         careCase.Raise(new CaseReported(careCase.Id, reportedByActorId, publicLocation.Area));
         return Result.Success(careCase);
     }
+
+
+    /// <summary>Flags this report as a possible duplicate of an active
+    /// family report whose relation was doubtful (Slice 3). The report
+    /// stands on its own; nothing is merged on a guess.</summary>
+    public void FlagPossibleDuplicateOf(Guid relatedCaseId) =>
+        PossibleDuplicateOfCaseId = relatedCaseId;
+
+    /// <summary>
+    /// Unifies another member's report of the same household event into
+    /// this case (Slice 3): every need and variable is captured, none
+    /// duplicated and none lost. A need already present keeps the
+    /// larger quantity (the same household need reported twice is not
+    /// two needs) and both notes; a variable already present keeps the
+    /// standing value and the conflict is returned for the audit, never
+    /// silently overwritten. The incoming reporter stays attached.
+    /// </summary>
+    public FamilyReportAbsorption AbsorbFamilyReport(
+        Guid reporterActorId, DateTimeOffset reportedAt, int peopleCount,
+        Urgency urgency, IReadOnlyList<(NeedType Type, int Quantity, string? Note)> needs,
+        IReadOnlyList<(NeedType Type, int Quantity, string? Note)> resourcesAtScene,
+        IReadOnlyList<IncidentVariableInput> variables, string? description)
+    {
+        var addedNeeds = 0; var updatedNeeds = 0;
+        foreach (var need in needs)
+        {
+            var existing = _needs.FirstOrDefault(n => n.Type == need.Type && !n.IsCovered);
+            if (existing is null)
+            {
+                _needs.Add(new CaseNeed(Guid.NewGuid(), need.Type, need.Quantity, need.Note));
+                addedNeeds++;
+            }
+            else if (existing.Absorb(need.Quantity, need.Note))
+                updatedNeeds++;
+        }
+        foreach (var resource in resourcesAtScene)
+        {
+            if (!_resourcesAtScene.Any(r => r.ProviderActorId == reporterActorId
+                    && r.Type == resource.Type))
+                _resourcesAtScene.Add(new ResourceAtScene(
+                    Guid.NewGuid(), reporterActorId, resource.Type,
+                    resource.Quantity, resource.Note));
+        }
+        var addedVariables = 0; var conflicts = new List<string>();
+        foreach (var input in variables)
+        {
+            var existing = _variables.FirstOrDefault(v => v.Key == input.Key);
+            if (existing is null)
+            {
+                var definition = IncidentCatalog.Of(EventType).Variables
+                    .FirstOrDefault(v => v.Key == input.Key);
+                if (definition is null) { conflicts.Add(input.Key); continue; }
+                _variables.Add(new IncidentVariable(Guid.NewGuid(), input.Key,
+                    definition.Kind, input.TextValue?.Trim(),
+                    input.NumberValue, input.BoolValue));
+                addedVariables++;
+            }
+            else if (!SameValue(existing, input))
+                conflicts.Add(input.Key);
+        }
+        if (peopleCount > PeopleCount) PeopleCount = peopleCount;
+        if (urgency.Level > Urgency.Level) Urgency = urgency;
+        if (!IsReporter(reporterActorId))
+            _reporters.Add(new CaseReporter(Guid.NewGuid(), reporterActorId, reportedAt));
+        if (!string.IsNullOrWhiteSpace(description))
+            _observations.Add(new Observation(
+                Guid.NewGuid(), reporterActorId, reportedAt, description.Trim()));
+        return new FamilyReportAbsorption(
+            addedNeeds, updatedNeeds, addedVariables, conflicts);
+    }
+
+    private static bool SameValue(IncidentVariable existing, IncidentVariableInput input) =>
+        string.Equals(existing.TextValue, input.TextValue?.Trim(), StringComparison.Ordinal)
+        && existing.NumberValue == input.NumberValue
+        && existing.BoolValue == input.BoolValue;
 
     public Result AddObservation(Guid actorId, DateTimeOffset observedAt, string description)
     {
@@ -301,3 +391,10 @@ public sealed class CareCase : AggregateRoot<Guid>
         return Result.Success(validated);
     }
 }
+
+/// <summary>What a unification absorbed, for the audit and the
+/// logistics confirmation. Conflicting variable keys kept the
+/// standing value; nothing was overwritten in silence.</summary>
+public sealed record FamilyReportAbsorption(
+    int AddedNeeds, int UpdatedNeeds, int AddedVariables,
+    IReadOnlyList<string> ConflictingVariableKeys);

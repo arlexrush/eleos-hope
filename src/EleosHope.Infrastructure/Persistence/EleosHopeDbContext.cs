@@ -23,6 +23,7 @@ public sealed class EleosHopeDbContext(DbContextOptions<EleosHopeDbContext> opti
     public DbSet<Actor> Actors => Set<Actor>();
     public DbSet<ActorNotification> ActorNotifications => Set<ActorNotification>();
     public DbSet<ConfirmationAuditEntry> ConfirmationAuditEntries => Set<ConfirmationAuditEntry>();
+    public DbSet<CaseUnificationAuditEntry> CaseUnificationAuditEntries => Set<CaseUnificationAuditEntry>();
     public DbSet<ConsoleEmbedPass> ConsoleEmbedPasses => Set<ConsoleEmbedPass>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
     public DbSet<ProcessedMessage> ProcessedMessages => Set<ProcessedMessage>();
@@ -47,10 +48,12 @@ public sealed class EleosHopeDbContext(DbContextOptions<EleosHopeDbContext> opti
     private void GuardAuditEntries()
     {
         var tampered = ChangeTracker.Entries<ConfirmationAuditEntry>()
-            .Any(e => e.State is EntityState.Modified or EntityState.Deleted);
+                .Any(e => e.State is EntityState.Modified or EntityState.Deleted)
+            || ChangeTracker.Entries<CaseUnificationAuditEntry>()
+                .Any(e => e.State is EntityState.Modified or EntityState.Deleted);
         if (tampered)
             throw new InvalidOperationException(
-                "Confirmation audit entries are append-only and cannot be modified or deleted.");
+                "Audit entries are append-only and cannot be modified or deleted.");
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

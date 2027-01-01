@@ -71,7 +71,7 @@ public sealed class GetCaseStatusHandler(
         // case and its meeting point to its provider.
         var iAccepted = caseCommitments.Any(c =>
             myProviderIds.Contains(c.ProviderId) && c.IsCovering);
-        var iReported = careCase.ReportedByActorId == current.ActorId;
+        var iReported = careCase.IsReporter(current.ActorId);
         if (!iReported && !iAccepted && !Authorization.IsEleosCoordinadorOrAdmin(current))
             return Result.Failure<CaseStatusResponse>(
                 ApplicationErrors.Forbidden(

@@ -72,6 +72,14 @@ public sealed class CaseTools(
         "layers attend the incident; official services attend inside the " +
         "network, and with immediate risk the territory emergency number " +
         "comes first. " +
+        "Family layer: a household can self-report through one member; if " +
+        "several members report the same household event with different " +
+        "needs, the server unifies them into one report (response " +
+        "unified=true, caseId is the standing household report) without " +
+        "duplicating or losing any need and without merging distinct " +
+        "households; a doubtful relation is not merged and comes back " +
+        "flagged as possibleDuplicateOfCaseId. Relay exactly what the " +
+        "response confirms, never assume a unification. " +
         "The response carries a logistics confirmation (state, summary, next steps): " +
         "relay it to your person; commitments appear later via get_case_status.")]
     public async Task<string> CreateCase(

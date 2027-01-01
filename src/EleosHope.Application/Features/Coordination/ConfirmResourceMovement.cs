@@ -134,7 +134,7 @@ public sealed class ConfirmResourceArrivalHandler(
         if (careCase is null)
             return Result.Failure<ResourceMovementResponse>(
                 ApplicationErrors.NotFound("Case"));
-        if (careCase.ReportedByActorId != current.ActorId
+        if (!careCase.IsReporter(current.ActorId)
             && !current.Role.Has(ActorRole.Administrator))
             return Result.Failure<ResourceMovementResponse>(
                 ApplicationErrors.Forbidden(
@@ -159,7 +159,7 @@ public sealed class ConfirmResourceArrivalHandler(
             await audit.AppendAsync(ConfirmationAuditEntry.Record(
                 ConfirmationKind.Arrival, commitment.Id, commitment.CaseId,
                 commitment.ProviderId, commitment.OfferId, current.ActorId,
-                careCase.ReportedByActorId == current.ActorId
+                careCase.IsReporter(current.ActorId)
                     ? ConfirmerRole.Monitor
                     : ConfirmerRole.Administrator,
                 previousStatus, commitment.Status, now, command.Channel,

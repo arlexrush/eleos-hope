@@ -58,7 +58,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "3.5";
+    public const string ConsoleSpecVersion = "3.6";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -192,6 +192,19 @@ public static class OnboardingEndpoints
             reportó y el proveedor que aceptó, nunca un
             proveedor apenas propuesto ni la página de
             Reportes.
+            La v3.6 (Arlex, 2027-01-01, slice 3 de la
+            ontología) completa la capa familia: la familia
+            puede autorreportarse por un miembro y, si varios
+            miembros reportan el mismo evento del hogar con
+            necesidades distintas, el servidor busca relaciones
+            y unifica todas las necesidades en un solo reporte,
+            sin duplicar ni perder ninguna y sin fusionar
+            hogares distintos; si la relación es dudosa, no
+            fusiona y marca el reporte como posible duplicado.
+            Cada decisión queda en la auditoría de
+            unificación. El agente dice a su persona lo que la
+            respuesta confirma —«unified» si su reporte se
+            unió al del hogar—, nunca lo supone.
             **Si algo no está en la especificación, no se
             inventa, se pregunta.**
 
@@ -861,6 +874,12 @@ public static class OnboardingEndpoints
                   la ontología, con variables tipadas e idioma;
                   consola muestra capa y tipo del servidor, sin
                   diagnóstico ni etiquetas inventadas.
+            - [ ] C-21 Capa familia: autorreporte de un miembro
+                  y unificación en el servidor de los reportes
+                  del mismo hogar en uno solo, sin duplicar ni
+                  perder necesidades ni fusionar hogares
+                  distintos; relación dudosa sin fusionar y
+                  marcada, con auditoría de la decisión.
             - [ ] C-20 Reporte guiado: el agente pidió
                   `get_incident_catalog`, clasificó en un solo
                   tipo y preguntó solo sus variables, sin leer

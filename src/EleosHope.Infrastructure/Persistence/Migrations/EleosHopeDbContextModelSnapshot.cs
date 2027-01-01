@@ -25,6 +25,62 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "postgis");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("EleosHope.Domain.Audit.Aggregates.CaseUnificationAuditEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("AddedNeeds")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("AddedVariables")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("CaseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ConflictingVariableKeys")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Decision")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Evidence")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid>("IncomingReporterActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("RelatedCaseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("UpdatedNeeds")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IncomingReporterActorId");
+
+                    b.HasIndex("RelatedCaseId");
+
+                    b.HasIndex("CaseId", "OccurredAt");
+
+                    b.ToTable("case_unification_audit_entries", "eleos");
+                });
+
             modelBuilder.Entity("EleosHope.Domain.Audit.Aggregates.ConfirmationAuditEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -137,6 +193,9 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
                     b.Property<int>("PeopleCount")
                         .HasColumnType("integer");
 
+                    b.Property<Guid?>("PossibleDuplicateOfCaseId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset>("ReportedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -149,6 +208,8 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(32)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("PossibleDuplicateOfCaseId");
 
                     b.HasIndex("ReportedByActorId");
 
@@ -185,6 +246,30 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
                     b.HasIndex("CareCaseId");
 
                     b.ToTable("case_needs", "eleos");
+                });
+
+            modelBuilder.Entity("EleosHope.Domain.Cases.Entities.CaseReporter", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("CareCaseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("ReportedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("CareCaseId", "ActorId")
+                        .IsUnique();
+
+                    b.ToTable("case_reporters", "eleos");
                 });
 
             modelBuilder.Entity("EleosHope.Domain.Cases.Entities.IncidentVariable", b =>
@@ -874,6 +959,14 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade);
                 });
 
+            modelBuilder.Entity("EleosHope.Domain.Cases.Entities.CaseReporter", b =>
+                {
+                    b.HasOne("EleosHope.Domain.Cases.Aggregates.CareCase", null)
+                        .WithMany("Reporters")
+                        .HasForeignKey("CareCaseId")
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
             modelBuilder.Entity("EleosHope.Domain.Cases.Entities.IncidentVariable", b =>
                 {
                     b.HasOne("EleosHope.Domain.Cases.Aggregates.CareCase", null)
@@ -1097,6 +1190,8 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
                     b.Navigation("Needs");
 
                     b.Navigation("Observations");
+
+                    b.Navigation("Reporters");
 
                     b.Navigation("ResourcesAtScene");
 
