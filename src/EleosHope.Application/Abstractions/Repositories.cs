@@ -16,6 +16,11 @@ public interface ICareCaseRepository
     /// <summary>Every case, closed included (Administrator dashboard history/impact).</summary>
     Task<IReadOnlyList<CareCase>> ListAllAsync(CancellationToken cancellationToken = default);
     Task AddAsync(CareCase careCase, CancellationToken cancellationToken = default);
+    /// <summary>Case holding this external family contribution
+    /// (Arlex, 2027-01-01), contributions included; the handler
+    /// checks the contributor and reveals only their outcome.</summary>
+    Task<CareCase?> GetByExternalContributionIdAsync(
+        Guid contributionId, CancellationToken cancellationToken = default);
 }
 
 public interface IProviderRepository

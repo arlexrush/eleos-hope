@@ -342,7 +342,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("3.9", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.0", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("get_incident_catalog", flat);
         Assert.Contains("reporte guiado por el agente", flat);
         Assert.Contains("pregunta solo las variables de ese tipo", flat);
@@ -361,7 +361,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("3.9", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.0", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("capa familia", flat);
         Assert.Contains("autorreportarse", flat);
         Assert.Contains("unifica todas las necesidades en un solo reporte", flat);
@@ -381,7 +381,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("3.9", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.0", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("capa emergencia y sanitaria", flat);
         Assert.Contains("servicios sociales de cada localidad", flat);
         Assert.Contains("perfil institucional verificado", flat);
@@ -403,7 +403,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("3.9", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.0", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("capa catástrofe", flat);
         Assert.Contains("reunificación solo por derivación", flat);
         Assert.Contains("nunca publica listas de personas", flat);
@@ -416,11 +416,32 @@ public sealed class OnboardingPromptTests
     }
 
     [Fact]
+    public void ConsoleSpec_V40_FamilyLinkExternalMonitor()
+    {
+        // Vínculo monitor-familia (Arlex, 2027-01-01): the agent
+        // asks the link, external requirements join the family's
+        // report, and the monitor learns only their own outcome.
+        var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
+        var flat = string.Join(" ", spec.Split(
+            (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+        Assert.Equal("4.0", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Contains("vínculo monitor-familia", flat);
+        Assert.Contains("¿cuál es tu vínculo con la familia?", flat);
+        Assert.Contains("familyLink", flat);
+        Assert.Contains("suma los requerimientos del monitor externo", flat);
+        Assert.Contains("solo le informará del resultado de su reporte", flat);
+        Assert.Contains("get_my_family_contribution_result", flat);
+        Assert.Contains("sin punto exacto y sin variables del hogar", flat);
+        Assert.Contains("C-25 Vínculo monitor-familia", flat);
+    }
+
+    [Fact]
     public void ConsoleSpec_CarriesDesignNorm()
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
 
-        Assert.Equal("3.9", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.0", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("app mínima", spec);
         Assert.Contains("Encabezado petróleo con", spec);
         Assert.Contains("logo y usuario", spec);

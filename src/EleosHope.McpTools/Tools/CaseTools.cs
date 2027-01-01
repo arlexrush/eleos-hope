@@ -13,6 +13,7 @@ public sealed class CaseTools(
     CreateCaseHandler createCase,
     AddObservationHandler addObservation,
     GetCaseStatusHandler getCaseStatus,
+    GetFamilyContributionResultHandler getFamilyContributionResult,
     ListMyIncidentsHandler listMyIncidents,
     TrackCaseResourcesHandler trackCaseResources,
     RecordOutcomeHandler recordOutcome)
@@ -75,14 +76,26 @@ public sealed class CaseTools(
         "official routing exists only where a verified institutional " +
         "actor of that territory is in the network. With immediate " +
         "risk the territory emergency number comes first. " +
-        "Family layer: a household can self-report through one member. " +
-        "Unification into a standing household report happens ONLY " +
-        "for a reporter already verified as bound to that report " +
-        "(response unified=true); proximity alone never merges " +
-        "reports nor grants access to another household's data — an " +
-        "unverified related report stands alone, flagged as " +
-        "possibleDuplicateOfCaseId. Relay exactly what the response " +
-        "confirms, never assume a unification. " +
+        "Family layer: ALWAYS ask the monitor their link with the " +
+        "family before reporting — household member, relative, " +
+        "neighbour or external monitor — and pass it as familyLink; " +
+        "Eleos refuses a family report without it. A household can " +
+        "self-report through one member. Unification with access " +
+        "into a standing household report happens ONLY for a " +
+        "reporter already verified as bound to that report " +
+        "(response unified=true); declaring HouseholdMember " +
+        "verifies nobody. If family members already reported the " +
+        "same event and this monitor is not verified as bound, " +
+        "Eleos sums their requirements directly into the family's " +
+        "report (response addedToFamilyReport=true with a " +
+        "contributionId, no duplicate incident): tell the monitor " +
+        "their report joined the family's, and that Eleos will " +
+        "only inform them of the outcome of their own report — " +
+        "never family details, exact point or household variables, " +
+        "which the response does not carry. A doubtful relation " +
+        "stands alone, flagged as possibleDuplicateOfCaseId. " +
+        "Relay exactly what the response confirms, never assume " +
+        "a unification. " +
         "The response carries a logistics confirmation (state, summary, next steps): " +
         "relay it to your person; commitments appear later via get_case_status.")]
     public async Task<string> CreateCase(
@@ -113,6 +126,8 @@ public sealed class CaseTools(
         [Description("Territory region/province, when known.")] string? territoryRegion = null,
         [Description("Territory locality/municipality, when known.")] string? territoryLocality = null,
         [Description("Territory postal code, when known.")] string? territoryPostalCode = null,
+        [Description("Family layer only, required there: the link the monitor declared when you asked — HouseholdMember, Relative, Neighbor or ExternalMonitor. Declaration verifies nobody.")]
+        string? familyLink = null,
         CancellationToken cancellationToken = default)
     {
         var command = new CreateCaseCommand(
@@ -132,9 +147,27 @@ public sealed class CaseTools(
             variables?.Select(v => new IncidentVariableInput(
                 v.Key, v.TextValue, v.NumberValue, v.BoolValue)).ToList(),
             territoryCountry, territoryRegion, territoryLocality,
-            territoryPostalCode);
+            territoryPostalCode,
+            familyLink is null
+                ? null
+                : ToolSupport.ParseEnum<FamilyLink>(familyLink, "family link"));
         return ToolSupport.Ok(await createCase.HandleAsync(command, cancellationToken));
     }
+
+    [McpServerTool(Name = "get_my_family_contribution_result"), Description(
+        "Outcome of your person's own external family report, and " +
+        "nothing else: when create_case answered " +
+        "addedToFamilyReport=true, their requirements were summed " +
+        "into the family's report and they hold a contributionId. " +
+        "This returns only whether that report is still in course " +
+        "or closed — never family details, household variables, " +
+        "exact point or outcome text. Relay it as the outcome of " +
+        "their own report.")]
+    public async Task<string> GetMyFamilyContributionResult(
+        [Description("Contribution id returned by create_case.")] Guid contributionId,
+        CancellationToken cancellationToken = default) =>
+        ToolSupport.Ok(await getFamilyContributionResult.HandleAsync(
+            new GetFamilyContributionResultQuery(contributionId), cancellationToken));
 
     [McpServerTool(Name = "add_observation"), Description(
         "Add a follow-up observation to a case you reported or coordinate.")]
