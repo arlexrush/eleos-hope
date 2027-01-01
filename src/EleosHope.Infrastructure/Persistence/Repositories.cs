@@ -2,6 +2,7 @@ using EleosHope.Application.Abstractions;
 using EleosHope.Domain.Alerts.Aggregates;
 using EleosHope.Domain.Audit.Aggregates;
 using EleosHope.Domain.Cases.Aggregates;
+using EleosHope.Domain.Cases.Entities;
 using EleosHope.Domain.Cases.Enums;
 using EleosHope.Domain.Coordination.Aggregates;
 using EleosHope.Domain.Coordination.Enums;
@@ -73,6 +74,45 @@ public sealed class CareCaseRepository(EleosHopeDbContext db) : ICareCaseReposit
                 && c.ExternalContributions.Any(x => x.VerificationStatus
                     == FamilyMemberVerificationStatus.Pending))
             .ToListAsync(cancellationToken);
+
+    public async Task<bool> TryClaimFamilyMemberVerificationDecisionAsync(
+        Guid contributionId, bool confirmed, Guid decidedByActorId,
+        DateTimeOffset now, CancellationToken cancellationToken = default)
+    {
+        // Atomic claim (Copilot PR #79): the UPDATE only matches
+        // while the verification is still Pending. A concurrent
+        // opposite answer blocks on the row lock, then
+        // re-evaluates the predicate against the committed row and
+        // matches 0 rows, so exactly one decision wins — a
+        // rejection that wins can never leave behind the reporter
+        // access a racing confirmation would have granted, because
+        // the loser never reaches the side effects.
+        var rows = await db.Set<ExternalFamilyContribution>()
+            .Where(c => c.Id == contributionId
+                        && c.VerificationStatus
+                            == FamilyMemberVerificationStatus.Pending)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(c => c.VerificationStatus, confirmed
+                        ? FamilyMemberVerificationStatus.Confirmed
+                        : FamilyMemberVerificationStatus.Rejected)
+                    .SetProperty(c => c.VerificationDecidedAt, now)
+                    .SetProperty(c => c.VerificationDecidedByActorId,
+                        decidedByActorId),
+                cancellationToken);
+        return rows == 1;
+    }
+
+    public async Task<FamilyMemberVerificationStatus?>
+        GetFamilyMemberVerificationStatusAsync(
+            Guid contributionId,
+            CancellationToken cancellationToken = default) =>
+        await db.Set<ExternalFamilyContribution>()
+            .AsNoTracking()
+            .Where(c => c.Id == contributionId)
+            .Select(c => (FamilyMemberVerificationStatus?)
+                c.VerificationStatus)
+            .FirstOrDefaultAsync(cancellationToken);
 }
 
 public sealed class ProviderRepository(EleosHopeDbContext db) : IProviderRepository

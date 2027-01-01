@@ -125,7 +125,11 @@ public sealed class DecideFamilyMemberVerificationHandler(
         DecideFamilyMemberVerificationCommand command,
         CancellationToken cancellationToken = default)
     {
-        var authorized = Authorization.Require(current, Scopes.CasesReadOwn,
+        // Deciding grants or withholds access to private household
+        // data, so it requires the report scope like every other
+        // own-case mutation (Copilot PR #79); listing the pending
+        // questions stays read-own.
+        var authorized = Authorization.Require(current, Scopes.CasesReport,
             ActorRole.Monitor, ActorRole.Provider, ActorRole.EleosCoordinador);
         if (authorized.IsFailure)
             return Result.Failure<DecideFamilyMemberVerificationResponse>(
@@ -172,34 +176,81 @@ public sealed class DecideFamilyMemberVerificationHandler(
                 ApplicationErrors.NotFound("Family verification"));
 
         var now = clock.UtcNow;
-        var decided = careCase.DecideFamilyMemberVerification(
-            contribution.Id, command.Confirm, now);
-        if (decided.IsFailure)
-            return Result.Failure<DecideFamilyMemberVerificationResponse>(
-                decided.Error);
+        // Single-winner decision (Copilot PR #79): the pending
+        // verification is claimed with an atomic conditional
+        // update inside one transaction with the reporter, audit
+        // and outbox side effects. A concurrent opposite answer
+        // loses the claim and never reaches the side effects, so
+        // a winning rejection cannot leave behind the access a
+        // racing confirmation would have granted (nor the reverse).
+        var won = await unitOfWork.ExecuteInTransactionAsync(async () =>
+        {
+            if (!await cases
+                    .TryClaimFamilyMemberVerificationDecisionAsync(
+                        contribution.Id, command.Confirm,
+                        current.ActorId, now, cancellationToken))
+                return false;
+            var decided = careCase.DecideFamilyMemberVerification(
+                contribution.Id, command.Confirm, now);
+            if (decided.IsFailure)
+                throw new InvalidOperationException(
+                    "Claimed verification was not pending in the " +
+                    $"aggregate: {decided.Error.Code}");
+            if (unificationAudit is not null)
+                await unificationAudit.AppendAsync(
+                    CaseUnificationAuditEntry.Record(
+                        command.Confirm
+                            ? CaseUnificationDecision.FamilyMemberVerified
+                            : CaseUnificationDecision
+                                .FamilyMemberVerificationRejected,
+                        careCase.Id, null, contribution.ActorId,
+                        careCase.EventType,
+                        command.Confirm
+                            ? "first household reporter confirmed the " +
+                              "second member; verified reporter with access"
+                            : "first household reporter said the pending " +
+                              "contributor is not of their house; " +
+                              "stays external, no access",
+                        0, 0, 0, [], now),
+                    cancellationToken);
+            await events.PublishAsync(new FamilyMemberVerificationDecided(
+                Guid.NewGuid(), now, careCase.Id, contribution.Id,
+                contribution.ActorId, command.Confirm,
+                careCase.PublicLocation.Area), cancellationToken);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+            return true;
+        }, cancellationToken);
 
-        if (unificationAudit is not null)
-            await unificationAudit.AppendAsync(
-                CaseUnificationAuditEntry.Record(
-                    command.Confirm
-                        ? CaseUnificationDecision.FamilyMemberVerified
-                        : CaseUnificationDecision
-                            .FamilyMemberVerificationRejected,
-                    careCase.Id, null, contribution.ActorId,
-                    careCase.EventType,
-                    command.Confirm
-                        ? "first household reporter confirmed the " +
-                          "second member; verified reporter with access"
-                        : "first household reporter said the pending " +
-                          "contributor is not of their house; " +
-                          "stays external, no access",
-                    0, 0, 0, [], now),
-                cancellationToken);
-        await events.PublishAsync(new FamilyMemberVerificationDecided(
-            Guid.NewGuid(), now, careCase.Id, contribution.Id,
-            contribution.ActorId, command.Confirm,
-            careCase.PublicLocation.Area), cancellationToken);
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+        if (!won)
+        {
+            // Lost a concurrent decision: report the decision that
+            // actually stands, read fresh — the tracked copy still
+            // shows the pending state this request loaded.
+            var standing = await cases
+                .GetFamilyMemberVerificationStatusAsync(
+                    contribution.Id, cancellationToken);
+            if (standing is FamilyMemberVerificationStatus.Confirmed
+                or FamilyMemberVerificationStatus.Rejected)
+            {
+                var standingConfirmed = standing
+                    == FamilyMemberVerificationStatus.Confirmed;
+                if (standingConfirmed != command.Confirm)
+                    return Result.Failure<
+                        DecideFamilyMemberVerificationResponse>(
+                        new Error(
+                            "family_verification.already_decided",
+                            "This verification was already decided " +
+                            "and cannot be flipped."));
+                return Result.Success(Response(
+                    careCase.Id, contribution.Id, standingConfirmed,
+                    name, alreadyDecided: true));
+            }
+            return Result.Failure<DecideFamilyMemberVerificationResponse>(
+                new Error(
+                    "family_verification.conflict",
+                    "This verification was decided concurrently; " +
+                    "list the pending verifications again."));
+        }
 
         return Result.Success(Response(
             careCase.Id, contribution.Id, command.Confirm, name,
