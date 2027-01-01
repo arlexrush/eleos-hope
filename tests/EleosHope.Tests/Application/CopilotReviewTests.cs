@@ -1,0 +1,61 @@
+using EleosHope.Domain.Alerts.Aggregates;
+using EleosHope.Domain.Alerts.Enums;
+using EleosHope.Domain.SharedKernel.ValueObjects;
+using Xunit;
+
+namespace EleosHope.Tests.Application;
+
+/// <summary>
+/// Copilot review of PR #62-#68 (Arlex, 2027-01-01), spec v3.9:
+/// strict directional territory containment, no shared EF-owned
+/// Territory.Empty, alert timestamps normalized to UTC.
+/// </summary>
+public class CopilotReviewTests
+{
+    [Fact]
+    public void Territory_Empty_IsNeverShared()
+    {
+        Assert.NotSame(Territory.Empty, Territory.Empty);
+    }
+
+    [Fact]
+    public void Territory_StrictlyCovers_MissingGeographyIsNotProof()
+    {
+        var competence = Territory.Create(
+            "España", "Comunitat Valenciana", "Valencia", "460").Value;
+        Assert.True(competence.StrictlyCovers(Territory.Create(
+            "España", "Comunitat Valenciana", "València", "46035").Value));
+        // Country alone is no proof of local competence.
+        Assert.False(competence.StrictlyCovers(Territory.Create(
+            "España").Value));
+        Assert.False(competence.StrictlyCovers(Territory.Empty));
+        Assert.False(Territory.Empty.StrictlyCovers(competence));
+        // Directional postal prefix: narrow never covers wider.
+        var narrow = Territory.Create("España", null, null, "46035").Value;
+        Assert.False(narrow.StrictlyCovers(Territory.Create(
+            "España", null, null, "460").Value));
+        Assert.False(narrow.Covers(Territory.Create(
+            "España", null, null, "460").Value));
+        // Other locality excluded.
+        Assert.False(competence.StrictlyCovers(Territory.Create(
+            "España", "Comunitat Valenciana", "Torrent", "46900").Value));
+    }
+
+    [Fact]
+    public void ExternalAlert_TimestampsNormalizedToUtc()
+    {
+        var issued = new DateTimeOffset(2027, 1, 1, 12, 0, 0,
+            TimeSpan.FromHours(2));
+        var alert = ExternalPredictionAlert.Register(
+            ExternalAlertSourceKind.Climatological, "AEMET", "ref-1",
+            "DANA", "Aviso", null, ExternalAlertSeverity.Warning,
+            Territory.Create("España", null, "Valencia").Value,
+            issued, issued, issued.AddHours(6),
+            Guid.NewGuid(), issued);
+        Assert.True(alert.IsSuccess);
+        Assert.Equal(TimeSpan.Zero, alert.Value.IssuedAt.Offset);
+        Assert.Equal(10, alert.Value.IssuedAt.Hour);
+        Assert.Equal(TimeSpan.Zero, alert.Value.ValidUntil!.Value.Offset);
+        Assert.Equal(TimeSpan.Zero, alert.Value.ReceivedAt.Offset);
+    }
+}

@@ -58,7 +58,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "3.8";
+    public const string ConsoleSpecVersion = "3.9";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -234,6 +234,17 @@ public static class OnboardingEndpoints
             con `list_external_alerts`; Eleos nunca inventa,
             repuntúa ni extiende una alerta, y sin fuente
             conectada la importación no simula nada.
+            La v3.9 (Arlex, 2027-01-01, revisión Copilot
+            PR #62-#68) endurece lo anterior: la unificación
+            familiar exige asociación verificada —la cercanía
+            nunca fusiona ni concede acceso a datos de otro
+            hogar—, la competencia territorial oficial es
+            contención direccional estricta —la geografía
+            ausente nunca prueba cobertura—, y las capas que
+            atienden no confirman recepción oficial: solo un
+            compromiso real la confirma, y solo donde exista
+            un actor institucional verificado de ese
+            territorio en la red.
             **Si algo no está en la especificación, no se
             inventa, se pregunta.**
 
@@ -950,6 +961,11 @@ public static class OnboardingEndpoints
                   perder necesidades ni fusionar hogares
                   distintos; relación dudosa sin fusionar y
                   marcada, con auditoría de la decisión.
+            - [ ] C-24 Revisión Copilot: unificación solo
+                  con asociación verificada, territorio
+                  oficial estricto y direccional, y ninguna
+                  promesa de recepción oficial sin compromiso
+                  real que la respalde.
             - [ ] C-20 Reporte guiado: el agente pidió
                   `get_incident_catalog`, clasificó en un solo
                   tipo y preguntó solo sus variables, sin leer

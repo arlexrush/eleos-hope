@@ -79,8 +79,30 @@ public sealed class CreateCaseHandler(
     ICurrentActor current,
     ICaseUnificationAuditLog? unificationAudit = null)
 {
+    // Serializes family matching + absorption in-process so two
+    // concurrent reports cannot both miss the standing case or race
+    // its updates (Copilot review, PR #64). The database unique
+    // constraints remain the cross-instance backstop.
+    private static readonly SemaphoreSlim FamilyGate = new(1, 1);
+
     public async Task<Result<CreateCaseResponse>> HandleAsync(
         CreateCaseCommand command, CancellationToken cancellationToken = default)
+    {
+        if (command.Layer != IncidentLayer.Family)
+            return await HandleCoreAsync(command, cancellationToken);
+        await FamilyGate.WaitAsync(cancellationToken);
+        try
+        {
+            return await HandleCoreAsync(command, cancellationToken);
+        }
+        finally
+        {
+            FamilyGate.Release();
+        }
+    }
+
+    private async Task<Result<CreateCaseResponse>> HandleCoreAsync(
+        CreateCaseCommand command, CancellationToken cancellationToken)
     {
         var authorized = Authorization.Require(current, Scopes.CasesReport,
             ActorRole.Monitor, ActorRole.Provider, ActorRole.EleosCoordinador);
@@ -129,9 +151,12 @@ public sealed class CreateCaseHandler(
         // flagged. The incoming report is validated first (above), so
         // nothing unvalidated ever enters the standing case.
         var match = FamilyReportUnification.Match(
-            await cases.ListActiveAsync(cancellationToken),
+            careCase.Layer == IncidentLayer.Family
+                ? await cases.ListActiveAsync(cancellationToken)
+                : [],
             careCase.Layer, careCase.EventType, careCase.PublicLocation.Area,
-            command.Latitude, command.Longitude, command.Variables, now);
+            command.Latitude, command.Longitude, command.Variables, now,
+            current.ActorId);
         if (match is { Relation: FamilyReportRelation.SameHouseholdEvent, Related: { } standing })
         {
             var absorption = standing.AbsorbFamilyReport(

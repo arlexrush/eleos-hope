@@ -40,7 +40,9 @@ public sealed class Territory : ValueObject
     public bool IsEmpty =>
         Country is null && Region is null && Locality is null && PostalCode is null;
 
-    public static Territory Empty { get; } = new(null, null, null, null);
+    // Fresh instance every time: EF owned entities must never share
+    // one tracked instance across aggregates (Copilot review, PR #65).
+    public static Territory Empty => new(null, null, null, null);
 
     public static Result<Territory> Create(
         string? country = null, string? region = null,
@@ -83,10 +85,43 @@ public sealed class Territory : ValueObject
         {
             var competence = Normalize(PostalCode);
             var reported = Normalize(incident.PostalCode);
-            if (!reported.StartsWith(competence, StringComparison.Ordinal)
-                && !competence.StartsWith(reported, StringComparison.Ordinal))
+            // Directional: competence 460 covers 46001, never the
+            // reverse — a narrow competence does not cover a wider
+            // reported territory (Copilot review, PR #67/#68).
+            if (!reported.StartsWith(competence, StringComparison.Ordinal))
                 return false;
         }
+        return true;
+    }
+
+    /// <summary>
+    /// Strict directional containment for official competence and
+    /// alert authorization: this territory must be non-empty and
+    /// every level it names must be named and matched by
+    /// <paramref name="target"/>; missing geography is never proof
+    /// of coverage (Copilot review, PR #65/#67/#68).
+    /// </summary>
+    public bool StrictlyCovers(Territory target)
+    {
+        if (IsEmpty || target.IsEmpty)
+            return false;
+        // Every level both sides name must agree, and at least one
+        // level beyond country must be named by both and match:
+        // shared geography is the proof, missing geography is not.
+        if (!LevelMatches(Country, target.Country)
+            || !LevelMatches(Region, target.Region)
+            || !LevelMatches(Locality, target.Locality))
+            return false;
+        var sharedBeyondCountry =
+            (Region is not null && target.Region is not null)
+            || (Locality is not null && target.Locality is not null)
+            || (PostalCode is not null && target.PostalCode is not null);
+        if (!sharedBeyondCountry)
+            return false;
+        if (PostalCode is not null && target.PostalCode is not null
+            && !Normalize(target.PostalCode).StartsWith(
+                Normalize(PostalCode), StringComparison.Ordinal))
+            return false;
         return true;
     }
 

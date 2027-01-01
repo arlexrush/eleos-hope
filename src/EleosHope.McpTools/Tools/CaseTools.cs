@@ -69,17 +69,20 @@ public sealed class CaseTools(
         "and riskToSelfOrOthers only: never a diagnosis or evaluation. If " +
         "you omit the classification, Eleos records layer Individual and " +
         "infers the type from the needs. The layers declare which actor " +
-        "layers attend the incident; official services attend inside the " +
-        "network, and with immediate risk the territory emergency number " +
-        "comes first. " +
-        "Family layer: a household can self-report through one member; if " +
-        "several members report the same household event with different " +
-        "needs, the server unifies them into one report (response " +
-        "unified=true, caseId is the standing household report) without " +
-        "duplicating or losing any need and without merging distinct " +
-        "households; a doubtful relation is not merged and comes back " +
-        "flagged as possibleDuplicateOfCaseId. Relay exactly what the " +
-        "response confirms, never assume a unification. " +
+        "layers attend the incident; attending layers do NOT confirm " +
+        "that any official service received or accepted it — only a " +
+        "real commitment in get_case_status confirms receipt, and " +
+        "official routing exists only where a verified institutional " +
+        "actor of that territory is in the network. With immediate " +
+        "risk the territory emergency number comes first. " +
+        "Family layer: a household can self-report through one member. " +
+        "Unification into a standing household report happens ONLY " +
+        "for a reporter already verified as bound to that report " +
+        "(response unified=true); proximity alone never merges " +
+        "reports nor grants access to another household's data — an " +
+        "unverified related report stands alone, flagged as " +
+        "possibleDuplicateOfCaseId. Relay exactly what the response " +
+        "confirms, never assume a unification. " +
         "The response carries a logistics confirmation (state, summary, next steps): " +
         "relay it to your person; commitments appear later via get_case_status.")]
     public async Task<string> CreateCase(
