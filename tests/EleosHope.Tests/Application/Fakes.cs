@@ -39,6 +39,31 @@ internal sealed class FakeCareCaseRepository : ICareCaseRepository
             .Where(c => c.ReportedByActorId == firstReporterActorId
                 && c.PendingFamilyVerifications.Count > 0)
             .ToList());
+    private readonly HashSet<Guid> _claimedVerifications = [];
+    public Task<bool> TryClaimFamilyMemberVerificationDecisionAsync(
+        Guid contributionId, bool confirmed, Guid decidedByActorId,
+        DateTimeOffset now, CancellationToken cancellationToken = default)
+    {
+        // Mirrors the atomic conditional update: only a still-
+        // pending verification can be claimed, and only once.
+        // The domain decision that follows applies the state.
+        var contribution = Store.Values
+            .Select(c => c.Contribution(contributionId))
+            .FirstOrDefault(c => c is not null);
+        if (contribution is null
+            || contribution.VerificationStatus
+                != FamilyMemberVerificationStatus.Pending
+            || !_claimedVerifications.Add(contributionId))
+            return Task.FromResult(false);
+        return Task.FromResult(true);
+    }
+    public Task<FamilyMemberVerificationStatus?>
+        GetFamilyMemberVerificationStatusAsync(
+            Guid contributionId,
+            CancellationToken cancellationToken = default) =>
+        Task.FromResult(Store.Values
+            .Select(c => c.Contribution(contributionId))
+            .FirstOrDefault(c => c is not null)?.VerificationStatus);
 }
 
 internal sealed class FakeProviderRepository : IProviderRepository

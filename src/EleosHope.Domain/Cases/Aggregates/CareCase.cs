@@ -290,7 +290,8 @@ public sealed class CareCase : AggregateRoot<Guid>
     /// its variables is granted; they may only ask for the outcome
     /// of their own report by contribution id.
     /// </summary>
-    public (ExternalFamilyContribution Contribution, FamilyReportAbsorption Absorption)
+    public (ExternalFamilyContribution Contribution,
+        FamilyReportAbsorption Absorption, bool VerificationRequested)
         AbsorbExternalRequirements(
             Guid actorId, FamilyLink link, DateTimeOffset reportedAt,
             Urgency urgency,
@@ -299,8 +300,6 @@ public sealed class CareCase : AggregateRoot<Guid>
     {
         var (addedNeeds, updatedNeeds) = AbsorbNeeds(actorId, needs, resourcesAtScene);
         if (urgency.Level > Urgency.Level) Urgency = urgency;
-        var contribution = new ExternalFamilyContribution(
-            Guid.NewGuid(), actorId, link, reportedAt);
         // Second household member (Arlex, 2027-01-01, option 2):
         // requirements sum at once with no access, and the first
         // household reporter is asked whether this person is of
@@ -312,18 +311,35 @@ public sealed class CareCase : AggregateRoot<Guid>
         // relative, neighbour or external monitor is never put to
         // the question. One question per person per report: a
         // repeat report while pending asks nothing new, and a
-        // rejected person is not asked about again.
-        if (link == FamilyLink.HouseholdMember
-            && !IsReporter(actorId)
-            && FirstReporterDeclaredHouseholdMember()
-            && !_externalContributions.Any(c => c.ActorId == actorId
+        // rejected person is not asked about again. The repeat
+        // report reuses that same contribution (Copilot PR #80):
+        // a fresh NotRequested record would shadow the pending or
+        // rejected verification, and the contributor would be
+        // told not_requested, losing the real state and the
+        // outcome of their own report.
+        var standing = link == FamilyLink.HouseholdMember
+            ? _externalContributions.FirstOrDefault(c =>
+                c.ActorId == actorId
                 && c.VerificationStatus is
                     FamilyMemberVerificationStatus.Pending
-                    or FamilyMemberVerificationStatus.Rejected))
+                    or FamilyMemberVerificationStatus.Rejected)
+            : null;
+        if (standing is not null)
+            return (standing, new FamilyReportAbsorption(
+                addedNeeds, updatedNeeds, 0, []), false);
+        var contribution = new ExternalFamilyContribution(
+            Guid.NewGuid(), actorId, link, reportedAt);
+        var verificationRequested = false;
+        if (link == FamilyLink.HouseholdMember
+            && !IsReporter(actorId)
+            && FirstReporterDeclaredHouseholdMember())
+        {
             contribution.RequestVerification(reportedAt);
+            verificationRequested = true;
+        }
         _externalContributions.Add(contribution);
         return (contribution, new FamilyReportAbsorption(
-            addedNeeds, updatedNeeds, 0, []));
+            addedNeeds, updatedNeeds, 0, []), verificationRequested);
     }
 
     /// <summary>Contributions waiting for the first household

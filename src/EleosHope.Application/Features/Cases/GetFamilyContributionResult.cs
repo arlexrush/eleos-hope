@@ -67,9 +67,29 @@ public sealed class GetFamilyContributionResultHandler(
             || (contribution.Link == FamilyLink.HouseholdMember
                 && careCase.IsReporter(contribution.ActorId)
                 && careCase.ReportedByActorId != contribution.ActorId);
+        // A repeat report must not shadow the real verification
+        // state (Copilot PR #80): when this contribution itself
+        // was never put to the question, the contributor's other
+        // contributions on the same report still carry the
+        // pending or rejected decision, and that is the state
+        // their result keeps.
+        var effectiveStatus = contribution.VerificationStatus;
+        if (effectiveStatus == FamilyMemberVerificationStatus.NotRequested)
+        {
+            var siblings = careCase.ExternalContributions
+                .Where(c => c.ActorId == contribution.ActorId
+                    && c.Id != contribution.Id)
+                .Select(c => c.VerificationStatus)
+                .ToList();
+            if (siblings.Contains(FamilyMemberVerificationStatus.Pending))
+                effectiveStatus = FamilyMemberVerificationStatus.Pending;
+            else if (siblings.Contains(
+                         FamilyMemberVerificationStatus.Rejected))
+                effectiveStatus = FamilyMemberVerificationStatus.Rejected;
+        }
         var verificationState = verified
             ? "confirmed"
-            : contribution.VerificationStatus switch
+            : effectiveStatus switch
             {
                 FamilyMemberVerificationStatus.Pending => "pending",
                 FamilyMemberVerificationStatus.Rejected => "rejected",
@@ -85,7 +105,7 @@ public sealed class GetFamilyContributionResultHandler(
                 "get_case_status" +
                 (closed ? "; that report has closed." : "."),
                 verificationState, careCase.Id));
-        if (contribution.VerificationStatus
+        if (effectiveStatus
             == FamilyMemberVerificationStatus.Pending && !closed)
             return Result.Success(new FamilyContributionResultResponse(
                 contribution.Id, contribution.Link, contribution.ReportedAt,
@@ -103,9 +123,18 @@ public sealed class GetFamilyContributionResultHandler(
                 ? "The report your requirements joined has closed. " +
                   "Thank you for reporting; Eleos shares no family " +
                   "details with external monitors."
-                : "Your report was added to the family report " +
-                  "already open and help is in course. Eleos will " +
-                  "only inform you of the outcome of your own report.",
+                : effectiveStatus
+                    == FamilyMemberVerificationStatus.Rejected
+                    ? "Your report was added to the family report " +
+                      "already open and help is in course. The " +
+                      "first household reporter did not confirm " +
+                      "you are of their house, so you remain an " +
+                      "external monitor with no access; Eleos " +
+                      "only informs you of the outcome of your " +
+                      "own report."
+                    : "Your report was added to the family report " +
+                      "already open and help is in course. Eleos will " +
+                      "only inform you of the outcome of your own report.",
             verificationState));
     }
 }
