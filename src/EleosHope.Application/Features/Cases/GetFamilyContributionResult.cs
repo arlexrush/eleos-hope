@@ -25,11 +25,13 @@ public sealed record FamilyContributionResultResponse(
     /// <summary>added_to_family_report while help is in course;
     /// verification_pending while the first household reporter
     /// has not answered; verified_household_member once they
-    /// confirmed; closed when the family's report closed.</summary>
+    /// confirmed; annulled when no answer came within half an
+    /// hour and the report was annulled entirely; closed when
+    /// the family's report closed.</summary>
     string ResultState,
     string Message,
-    /// <summary>not_requested, pending, confirmed or rejected
-    /// (Arlex, 2027-01-01, option 2).</summary>
+    /// <summary>not_requested, pending, confirmed, rejected or
+    /// annulled (Arlex, 2027-01-01, option 2).</summary>
     string VerificationState = "not_requested",
     /// <summary>The household report id, only once verified as a
     /// member with access; never before.</summary>
@@ -62,11 +64,18 @@ public sealed class GetFamilyContributionResultHandler(
         // is a reporter of the household report and may follow it
         // with get_case_status. Also true when an earlier
         // contribution of theirs was the confirmed one.
-        var verified = contribution.VerificationStatus
+        // The queried contribution's own annulment is permanent
+        // (Copilot PR #83): even if a fresh report from the same
+        // person was later confirmed, this contribution's
+        // outcome stays annulled, never verified.
+        var annulled = contribution.VerificationStatus
+            == FamilyMemberVerificationStatus.Annulled;
+        var verified = !annulled
+            && (contribution.VerificationStatus
                 == FamilyMemberVerificationStatus.Confirmed
             || (contribution.Link == FamilyLink.HouseholdMember
                 && careCase.IsReporter(contribution.ActorId)
-                && careCase.ReportedByActorId != contribution.ActorId);
+                && careCase.ReportedByActorId != contribution.ActorId));
         // A repeat report must not shadow the real verification
         // state (Copilot PR #80): when this contribution itself
         // was never put to the question, the contributor's other
@@ -83,6 +92,10 @@ public sealed class GetFamilyContributionResultHandler(
                 .ToList();
             if (siblings.Contains(FamilyMemberVerificationStatus.Pending))
                 effectiveStatus = FamilyMemberVerificationStatus.Pending;
+            // An annulled sibling is never inherited (Copilot
+            // PR #83): a fresh report after annulment — as
+            // neighbour, external, or household member asking
+            // anew — keeps its own state and summed result.
             else if (siblings.Contains(
                          FamilyMemberVerificationStatus.Rejected))
                 effectiveStatus = FamilyMemberVerificationStatus.Rejected;
@@ -93,8 +106,25 @@ public sealed class GetFamilyContributionResultHandler(
             {
                 FamilyMemberVerificationStatus.Pending => "pending",
                 FamilyMemberVerificationStatus.Rejected => "rejected",
+                FamilyMemberVerificationStatus.Annulled => "annulled",
                 _ => "not_requested"
             };
+        // Annulled for lack of an answer within half an hour
+        // (Arlex, 2027-01-01): their report no longer stands,
+        // summed requirements included, and that outcome is
+        // theirs to know — still no family detail, no case id.
+        if (annulled)
+            return Result.Success(new FamilyContributionResultResponse(
+                contribution.Id, contribution.Link, contribution.ReportedAt,
+                "annulled",
+                "The first household reporter did not answer " +
+                "within half an hour whether you are of their " +
+                "house, so your report was annulled entirely, " +
+                "including the requirements it had summed into " +
+                "the household report. You never had access to " +
+                "that report; if the need stands, report it " +
+                "again and Eleos will ask anew.",
+                verificationState));
         if (verified)
             return Result.Success(new FamilyContributionResultResponse(
                 contribution.Id, contribution.Link, contribution.ReportedAt,

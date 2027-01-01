@@ -15,6 +15,11 @@ public sealed class CareCaseConfiguration : IEntityTypeConfiguration<CareCase>
         builder.Ignore(c => c.DomainEvents);
 
         builder.Property(c => c.ReportedByActorId).IsRequired();
+        // Optimistic concurrency (Copilot PR #83): a writer that
+        // loaded the case before a household update fails its
+        // save instead of overwriting that update; the sweep
+        // reloads and recomputes on its next tick.
+        builder.Property(c => c.Version).IsConcurrencyToken();
         builder.HasIndex(c => c.ReportedByActorId);
         builder.Property(c => c.PeopleCount).IsRequired();
         builder.Property(c => c.ReportedAt).IsRequired();
@@ -78,12 +83,18 @@ public sealed class CareCaseConfiguration : IEntityTypeConfiguration<CareCase>
             .HasForeignKey("CareCaseId").OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(c => c.Observations).UsePropertyAccessMode(PropertyAccessMode.Field);
 
+        // Required FK: removing a need from the aggregate (an
+        // annulled report reverting its summed requirements,
+        // Arlex, 2027-01-01) deletes the row instead of
+        // orphaning it with a null case.
         builder.HasMany(c => c.Needs).WithOne()
-            .HasForeignKey("CareCaseId").OnDelete(DeleteBehavior.Cascade);
+            .HasForeignKey("CareCaseId").IsRequired()
+            .OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(c => c.Needs).UsePropertyAccessMode(PropertyAccessMode.Field);
 
         builder.HasMany(c => c.ResourcesAtScene).WithOne()
-            .HasForeignKey("CareCaseId").OnDelete(DeleteBehavior.Cascade);
+            .HasForeignKey("CareCaseId").IsRequired()
+            .OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(c => c.ResourcesAtScene).UsePropertyAccessMode(PropertyAccessMode.Field);
 
         builder.HasMany(c => c.Variables).WithOne()
@@ -108,6 +119,15 @@ public sealed class CareCaseConfiguration : IEntityTypeConfiguration<CareCase>
         // Computed filter over ExternalContributions, not a
         // second navigation (Arlex, 2027-01-01).
         builder.Ignore(c => c.PendingFamilyVerifications);
+
+        // Household baseline declarations (Copilot PR #83):
+        // annulment recomputes from these plus surviving
+        // contributions, never from intermediate snapshots.
+        builder.HasMany(c => c.HouseholdDeclarations).WithOne()
+            .HasForeignKey("CareCaseId").IsRequired()
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(c => c.HouseholdDeclarations)
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }
 
@@ -202,5 +222,55 @@ public sealed class ExternalFamilyContributionConfiguration
         builder.Property(c => c.VerificationDecidedAt);
         builder.Property(c => c.VerificationDecidedByActorId);
         builder.HasIndex(c => c.VerificationStatus);
+        // Summed requirements recorded as they landed, so a
+        // report annulled for lack of an answer within half an
+        // hour reverts exactly them (Arlex, 2027-01-01).
+        builder.Property(c => c.UrgencyBeforeContribution)
+            .HasConversion<string>().HasMaxLength(32);
+        builder.Property(c => c.UrgencyReasonBeforeContribution)
+            .HasMaxLength(1000);
+        builder.Property(c => c.ContributedUrgencyLevel)
+            .HasConversion<string>().HasMaxLength(32);
+        builder.HasMany(c => c.Effects).WithOne()
+            .HasForeignKey("ExternalFamilyContributionId").IsRequired()
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(c => c.Effects)
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+public sealed class ExternalContributionEffectConfiguration
+    : IEntityTypeConfiguration<ExternalContributionEffect>
+{
+    public void Configure(
+        EntityTypeBuilder<ExternalContributionEffect> builder)
+    {
+        builder.ToTable("case_external_contribution_effects");
+        builder.HasKey(e => e.Id);
+        builder.Property(e => e.Id).ValueGeneratedNever();
+        builder.Property(e => e.Type).HasConversion<string>()
+            .HasMaxLength(32).IsRequired();
+        builder.Property(e => e.DeclaredNote).HasMaxLength(1000);
+        builder.HasIndex(e => e.NeedId);
+    }
+}
+
+public sealed class HouseholdDeclarationConfiguration
+    : IEntityTypeConfiguration<HouseholdDeclaration>
+{
+    public void Configure(EntityTypeBuilder<HouseholdDeclaration> builder)
+    {
+        builder.ToTable("case_household_declarations");
+        builder.HasKey(d => d.Id);
+        builder.Property(d => d.Id).ValueGeneratedNever();
+        builder.Property(d => d.ActorId).IsRequired();
+        builder.Property(d => d.DeclaredAt).IsRequired();
+        builder.Property(d => d.Type).HasConversion<string>()
+            .HasMaxLength(32);
+        builder.Property(d => d.Note).HasMaxLength(1000);
+        builder.Property(d => d.UrgencyLevel).HasConversion<string>()
+            .HasMaxLength(32);
+        builder.Property(d => d.UrgencyReason).HasMaxLength(1000);
+        builder.HasIndex("CareCaseId", nameof(HouseholdDeclaration.Type));
     }
 }

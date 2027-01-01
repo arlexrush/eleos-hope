@@ -51,6 +51,30 @@ public interface ICareCaseRepository
         GetFamilyMemberVerificationStatusAsync(
             Guid contributionId,
             CancellationToken cancellationToken = default);
+    /// <summary>Household reports with a second-member
+    /// verification still pending since at or before
+    /// <paramref name="requestedBefore"/> — the half-hour answer
+    /// window elapsed with no answer (Arlex, 2027-01-01) —
+    /// whole aggregate included, contribution effects too, so
+    /// the sweep can annul the report and revert its summed
+    /// requirements.</summary>
+    Task<IReadOnlyList<CareCase>>
+        ListExpiredPendingFamilyVerificationsAsync(
+            DateTimeOffset requestedBefore, int limit,
+            CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Atomically claims a still-pending verification for
+    /// annulment (conditional update Pending -&gt; Annulled).
+    /// Returns true only for the caller that won; a first
+    /// reporter's answer racing the sweep loses or wins by the
+    /// same claim, never both. Call inside
+    /// <see cref="IUnitOfWork.ExecuteInTransactionAsync{T}"/> so
+    /// the claim commits or rolls back together with the
+    /// reverted requirements, audit and outbox.
+    /// </summary>
+    Task<bool> TryClaimFamilyMemberVerificationAnnulmentAsync(
+        Guid contributionId, DateTimeOffset now,
+        CancellationToken cancellationToken = default);
 }
 
 public interface IProviderRepository

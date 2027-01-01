@@ -19,5 +19,9 @@ public enum NotificationKind
     FamilyMemberVerificationRequested,
     /// <summary>The first household reporter decided; the second
     /// member is told the outcome for their own report.</summary>
-    FamilyMemberVerificationDecided
+    FamilyMemberVerificationDecided,
+    /// <summary>No answer within half an hour: the second
+    /// member's report was annulled entirely and they are told
+    /// so, with no family details (Arlex, 2027-01-01).</summary>
+    FamilyMemberVerificationAnnulled
 }

@@ -25,6 +25,8 @@ public sealed class CareCaseRepository(EleosHopeDbContext db) : ICareCaseReposit
             .Include(c => c.Variables)
             .Include(c => c.Reporters)
             .Include(c => c.ExternalContributions)
+            .ThenInclude(x => x.Effects)
+            .Include(c => c.HouseholdDeclarations)
             .AsSplitQuery()
             .FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
 
@@ -36,6 +38,8 @@ public sealed class CareCaseRepository(EleosHopeDbContext db) : ICareCaseReposit
             .Include(c => c.Variables)
             .Include(c => c.Reporters)
             .Include(c => c.ExternalContributions)
+            .ThenInclude(x => x.Effects)
+            .Include(c => c.HouseholdDeclarations)
             .AsSplitQuery()
             .Where(c => c.Status != CaseStatus.Closed)
             .ToListAsync(cancellationToken);
@@ -48,6 +52,8 @@ public sealed class CareCaseRepository(EleosHopeDbContext db) : ICareCaseReposit
             .Include(c => c.Variables)
             .Include(c => c.Reporters)
             .Include(c => c.ExternalContributions)
+            .ThenInclude(x => x.Effects)
+            .Include(c => c.HouseholdDeclarations)
             .AsSplitQuery()
             .ToListAsync(cancellationToken);
 
@@ -58,6 +64,8 @@ public sealed class CareCaseRepository(EleosHopeDbContext db) : ICareCaseReposit
         Guid contributionId, CancellationToken cancellationToken = default) =>
         db.CareCases
             .Include(c => c.ExternalContributions)
+            .ThenInclude(x => x.Effects)
+            .Include(c => c.HouseholdDeclarations)
             .Include(c => c.Reporters)
             .AsSplitQuery()
             .FirstOrDefaultAsync(
@@ -68,6 +76,8 @@ public sealed class CareCaseRepository(EleosHopeDbContext db) : ICareCaseReposit
         Guid firstReporterActorId, CancellationToken cancellationToken = default) =>
         await db.CareCases
             .Include(c => c.ExternalContributions)
+            .ThenInclude(x => x.Effects)
+            .Include(c => c.HouseholdDeclarations)
             .Include(c => c.Reporters)
             .AsSplitQuery()
             .Where(c => c.ReportedByActorId == firstReporterActorId
@@ -113,6 +123,52 @@ public sealed class CareCaseRepository(EleosHopeDbContext db) : ICareCaseReposit
             .Select(c => (FamilyMemberVerificationStatus?)
                 c.VerificationStatus)
             .FirstOrDefaultAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<CareCase>>
+        ListExpiredPendingFamilyVerificationsAsync(
+            DateTimeOffset requestedBefore, int limit,
+            CancellationToken cancellationToken = default) =>
+        await db.CareCases
+            .Include(c => c.Needs)
+            .Include(c => c.ResourcesAtScene)
+            .Include(c => c.Reporters)
+            .Include(c => c.ExternalContributions)
+            .ThenInclude(x => x.Effects)
+            .Include(c => c.HouseholdDeclarations)
+            .AsSplitQuery()
+            .Where(c => c.ExternalContributions.Any(x =>
+                x.VerificationStatus
+                    == FamilyMemberVerificationStatus.Pending
+                && x.VerificationRequestedAt != null
+                && x.VerificationRequestedAt <= requestedBefore))
+            .Take(limit)
+            .ToListAsync(cancellationToken);
+
+    public async Task<bool>
+        TryClaimFamilyMemberVerificationAnnulmentAsync(
+            Guid contributionId, DateTimeOffset now,
+            CancellationToken cancellationToken = default)
+    {
+        // Atomic claim, same single-winner rule as the decision
+        // claim (Copilot PR #79): the UPDATE only matches while
+        // the verification is still Pending, so an answer racing
+        // the annulment sweep wins or loses exactly once — a
+        // confirmed member is never annulled afterwards, and an
+        // annulled report never grants access afterwards.
+        var rows = await db.Set<ExternalFamilyContribution>()
+            .Where(c => c.Id == contributionId
+                        && c.VerificationStatus
+                            == FamilyMemberVerificationStatus.Pending)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(c => c.VerificationStatus,
+                        FamilyMemberVerificationStatus.Annulled)
+                    .SetProperty(c => c.VerificationDecidedAt, now)
+                    .SetProperty(c => c.VerificationDecidedByActorId,
+                        (Guid?)null),
+                cancellationToken);
+        return rows == 1;
+    }
 }
 
 public sealed class ProviderRepository(EleosHopeDbContext db) : IProviderRepository

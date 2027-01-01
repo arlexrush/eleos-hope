@@ -98,8 +98,10 @@ public sealed class CaseTools(
         "declared HouseholdMember, Eleos asks the first household " +
         "reporter whether this person is of their house " +
         "(response familyVerificationPending=true): requirements " +
-        "already summed, no access until that confirmation, and " +
-        "rejection or silence keeps them external. Reporting " +
+        "already summed, no access until that confirmation; " +
+        "rejection keeps them external, and no answer within " +
+        "half an hour annuls their report entirely, summed " +
+        "requirements included. Reporting " +
         "again while pending or after rejection asks nothing " +
         "new and keeps the real state in " +
         "familyVerificationState (pending or rejected), never " +
@@ -177,7 +179,10 @@ public sealed class CaseTools(
         "reporter already confirmed them as a member " +
         "(verified_household_member, with the caseId to follow " +
         "with get_case_status), whether the question is still " +
-        "pending, or whether it was rejected. Relay it as the " +
+        "pending, whether it was rejected, or whether it was " +
+        "annulled because no answer came within half an hour " +
+        "(resultState annulled: that report no longer stands). " +
+        "Relay it as the " +
         "outcome of their own report; never assume a confirmation " +
         "that is not in the response.")]
     public async Task<string> GetMyFamilyContributionResult(
@@ -197,7 +202,9 @@ public sealed class CaseTools(
         "by one, and relay only their explicit answer with " +
         "confirm_family_member or reject_family_member. Never " +
         "decide for them, never confirm on a guess: confirmation " +
-        "grants that person access to the household report.")]
+        "grants that person access to the household report. The " +
+        "answer window is half an hour; with no answer that " +
+        "report is annulled entirely.")]
     public async Task<string> ListPendingFamilyVerifications(
         CancellationToken cancellationToken = default) =>
         ToolSupport.Ok(await listPendingFamilyVerifications.HandleAsync(

@@ -67,6 +67,7 @@ builder.UseWolverine(opts =>
     opts.PublishMessage<OutcomeRecorded>().ToRabbitQueue(queue);
     opts.PublishMessage<FamilyMemberVerificationRequested>().ToRabbitQueue(queue);
     opts.PublishMessage<FamilyMemberVerificationDecided>().ToRabbitQueue(queue);
+    opts.PublishMessage<FamilyMemberVerificationAnnulled>().ToRabbitQueue(queue);
     opts.ListenToRabbitQueue(queue);
 
     // Permanent failures: straight to the dead-letter queue, no retries.

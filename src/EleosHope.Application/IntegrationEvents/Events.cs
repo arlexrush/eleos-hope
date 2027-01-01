@@ -167,6 +167,21 @@ public sealed record FamilyMemberVerificationDecided(
     bool Confirmed,
     string PublicArea) : IIntegrationEvent;
 
+/// <summary>
+/// The first household reporter did not answer within half an
+/// hour, so the second member's report was annulled entirely,
+/// summed requirements included (Arlex, 2027-01-01). The second
+/// member is notified of the outcome for their own report only;
+/// no case id travels, because no access was ever granted.
+/// </summary>
+public sealed record FamilyMemberVerificationAnnulled(
+    Guid EventId,
+    DateTimeOffset OccurredAt,
+    Guid CaseId,
+    Guid ContributionId,
+    Guid PendingActorId,
+    string PublicArea) : IIntegrationEvent;
+
 public sealed record CommitmentExpired(
     Guid EventId,
     DateTimeOffset OccurredAt,

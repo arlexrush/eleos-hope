@@ -243,7 +243,9 @@ public static class IntegrationEventHandler
                 "explícita: confirm_family_member si es de tu casa " +
                 "(quedará verificado con acceso al reporte del hogar) o " +
                 "reject_family_member si no lo es (seguirá externo, sin " +
-                $"ver nada de la familia). contributionId: {message.ContributionId}. " +
+                $"ver nada de la familia). Si no respondes en media hora, " +
+                "su reporte se anulará por completo, incluidos los " +
+                $"requerimientos sumados. contributionId: {message.ContributionId}. " +
                 "También puedes verlo con list_pending_family_verifications. " +
                 "Nunca decidas por tu persona.",
                 null, null, clock.UtcNow, null),
@@ -275,6 +277,32 @@ public static class IntegrationEventHandler
                       "requerimientos siguen sumados al reporte y Eleos " +
                       "solo te informará del resultado de tu propio " +
                       "reporte, sin detalles de la familia.",
+                null, null, clock.UtcNow, null),
+                cancellationToken));
+
+    /// <summary>Annulment notice for the second member: no
+    /// answer within half an hour annulled their report
+    /// entirely; only their own outcome, no family details and
+    /// no case id (Arlex, 2027-01-01).</summary>
+    public static Task HandleAsync(
+        FamilyMemberVerificationAnnulled message, IInboxStore inbox,
+        INotificationChannel notifications,
+        IClock clock, IOptions<WorkerOptions> options,
+        ILogger<FamilyMemberVerificationAnnulled> logger,
+        CancellationToken cancellationToken) =>
+        OnceAsync(inbox, message, clock, Lease(options), logger, cancellationToken, () =>
+            notifications.NotifyAsync(ActorNotification.Create(
+                message.PendingActorId,
+                NotificationKind.FamilyMemberVerificationAnnulled,
+                message.EventId, null, null, message.PublicArea,
+                "El primer miembro del hogar no respondió en " +
+                "media hora si eres de su casa, así que tu " +
+                "reporte quedó anulado por completo, incluidos " +
+                "los requerimientos que se habían sumado al " +
+                "reporte familiar. Nunca tuviste acceso a ese " +
+                "reporte. Si la necesidad sigue, repórtala otra " +
+                "vez y Eleos preguntará de nuevo. " +
+                $"contributionId: {message.ContributionId}.",
                 null, null, clock.UtcNow, null),
                 cancellationToken));
 

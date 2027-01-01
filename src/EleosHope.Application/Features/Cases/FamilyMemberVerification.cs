@@ -1,5 +1,6 @@
 using EleosHope.Application.Abstractions;
 using EleosHope.Application.Common;
+using EleosHope.Application.Features.Coordination;
 using EleosHope.Application.IntegrationEvents;
 using EleosHope.Domain.Audit.Aggregates;
 using EleosHope.Domain.Audit.Enums;
@@ -19,11 +20,23 @@ namespace EleosHope.Application.Features.Cases;
 /// whether that person is of their house, with the minimum to
 /// recognise them: their name. Only the first reporter's explicit
 /// confirmation verifies the second member, who then unifies with
-/// access as a reporter of the household report. Rejection, or no
-/// answer, leaves them external: nothing of the family visible,
-/// only the outcome of their own report. The agent never decides
-/// for its person: it asks, and relays the explicit answer.
+/// access as a reporter of the household report. Rejection
+/// leaves them external: nothing of the family visible, only
+/// the outcome of their own report. No answer within half an
+/// hour annuls the second report entirely, summed requirements
+/// included (Arlex, 2027-01-01). The agent never decides for
+/// its person: it asks, and relays the explicit answer.
 /// </summary>
+public static class FamilyMemberVerificationPolicy
+{
+    /// <summary>How long the first household reporter has to
+    /// answer before the second report is annulled entirely
+    /// (Arlex, 2027-01-01: media hora). Counted from when the
+    /// question was first asked; a repeat report does not
+    /// extend it.</summary>
+    public static readonly TimeSpan AnswerWindow =
+        TimeSpan.FromMinutes(30);
+}
 public sealed record ListPendingFamilyVerificationsQuery;
 
 public sealed record PendingFamilyVerification(
@@ -86,7 +99,10 @@ public sealed class ListPendingFamilyVerificationsHandler(
                 "sumaron sin acceso. Si confirmas, quedará " +
                 "verificado como miembro y verá el reporte del " +
                 "hogar; si no es de tu casa, rechaza y seguirá " +
-                "como monitor externo sin ver nada de la familia.");
+                "como monitor externo sin ver nada de la familia. " +
+                "Si no respondes en media hora, su reporte se " +
+                "anulará por completo, incluidos los " +
+                "requerimientos sumados.");
         }).ToList();
 
         return Result.Success(new ListPendingFamilyVerificationsResponse(
@@ -171,11 +187,31 @@ public sealed class DecideFamilyMemberVerificationHandler(
                 alreadyDecided: true));
         }
         if (contribution.VerificationStatus
+            == FamilyMemberVerificationStatus.Annulled)
+            return Result.Failure<DecideFamilyMemberVerificationResponse>(
+                new Error(
+                    "family_verification.annulled",
+                    "No answer arrived within half an hour, so " +
+                    "that report was annulled entirely; it cannot " +
+                    "be confirmed or rejected now."));
+        if (contribution.VerificationStatus
             != FamilyMemberVerificationStatus.Pending)
             return Result.Failure<DecideFamilyMemberVerificationResponse>(
                 ApplicationErrors.NotFound("Family verification"));
 
         var now = clock.UtcNow;
+        // The answer window is half an hour (Arlex, 2027-01-01):
+        // a late answer does not revive the report — the sweep
+        // annuls it entirely, summed requirements included.
+        if (contribution.VerificationRequestedAt is { } requestedAt
+            && now >= requestedAt
+                + FamilyMemberVerificationPolicy.AnswerWindow)
+            return Result.Failure<DecideFamilyMemberVerificationResponse>(
+                new Error(
+                    "family_verification.annulled",
+                    "The half-hour answer window elapsed with no " +
+                    "answer, so that report is annulled entirely; " +
+                    "it cannot be confirmed or rejected now."));
         // Single-winner decision (Copilot PR #79): the pending
         // verification is claimed with an atomic conditional
         // update inside one transaction with the reporter, audit
@@ -229,6 +265,14 @@ public sealed class DecideFamilyMemberVerificationHandler(
             var standing = await cases
                 .GetFamilyMemberVerificationStatusAsync(
                     contribution.Id, cancellationToken);
+            if (standing == FamilyMemberVerificationStatus.Annulled)
+                return Result.Failure<
+                    DecideFamilyMemberVerificationResponse>(
+                    new Error(
+                        "family_verification.annulled",
+                        "No answer arrived within half an hour, " +
+                        "so that report was annulled entirely; " +
+                        "it cannot be confirmed or rejected now."));
             if (standing is FamilyMemberVerificationStatus.Confirmed
                 or FamilyMemberVerificationStatus.Rejected)
             {
@@ -270,4 +314,122 @@ public sealed class DecideFamilyMemberVerificationHandler(
               "externo, sus requerimientos ya sumados se quedan y " +
               "solo conocerá el resultado de su propio reporte, " +
               "sin ver nada de la familia.");
+}
+
+public sealed record AnnulExpiredFamilyVerificationsCommand(int Limit = 100);
+
+public sealed record AnnulExpiredFamilyVerificationsResult(int Annulled);
+
+/// <summary>
+/// System sweep run by the Worker's deadline watcher (Arlex,
+/// 2027-01-01): a second member's verification the first
+/// household reporter did not answer within half an hour annuls
+/// the second report entirely, including the requirements it had
+/// summed into the household report. Each annulment is claimed
+/// with the same atomic conditional transition as a decision,
+/// inside one transaction with the reverted requirements, the
+/// audit entry and the notice event — an answer racing the
+/// sweep wins or loses exactly once, and a failure rolls the
+/// whole unit back for the next tick. The second member is
+/// notified through the outbox; no access was ever granted and
+/// no family detail travels in the notice.
+/// </summary>
+public sealed class AnnulExpiredFamilyVerificationsHandler(
+    ICareCaseRepository cases,
+    IUnitOfWork unitOfWork,
+    IEventPublisher events,
+    IClock clock,
+    ICaseUnificationAuditLog? unificationAudit = null,
+    ICommitmentRepository? commitments = null,
+    IProviderRepository? providers = null)
+{
+    public async Task<Result<AnnulExpiredFamilyVerificationsResult>>
+        HandleAsync(
+            AnnulExpiredFamilyVerificationsCommand command,
+            CancellationToken cancellationToken = default)
+    {
+        var now = clock.UtcNow;
+        var due = await cases
+            .ListExpiredPendingFamilyVerificationsAsync(
+                now - FamilyMemberVerificationPolicy.AnswerWindow,
+                Math.Clamp(command.Limit, 1, 500), cancellationToken);
+
+        var annulled = 0;
+        foreach (var careCase in due)
+        {
+            // Snapshot: annulling mutates the aggregate, and one
+            // household report may hold several expired questions.
+            var expired = careCase.PendingFamilyVerifications
+                .Where(c => c.VerificationRequestedAt is { } requestedAt
+                    && requestedAt
+                        + FamilyMemberVerificationPolicy.AnswerWindow
+                        <= now)
+                .ToList();
+            foreach (var contribution in expired)
+            {
+                var won = await unitOfWork.ExecuteInTransactionAsync(
+                    async () =>
+                    {
+                        if (!await cases
+                                .TryClaimFamilyMemberVerificationAnnulmentAsync(
+                                    contribution.Id, now,
+                                    cancellationToken))
+                            return false;
+                        var annulment = careCase
+                            .AnnulPendingFamilyVerification(
+                                contribution.Id, now);
+                        if (annulment.IsFailure)
+                            throw new InvalidOperationException(
+                                "Claimed verification was not pending " +
+                                $"in the aggregate: {annulment.Error.Code}");
+                        if (unificationAudit is not null)
+                            await unificationAudit.AppendAsync(
+                                CaseUnificationAuditEntry.Record(
+                                    CaseUnificationDecision
+                                        .FamilyMemberVerificationAnnulled,
+                                    careCase.Id, null,
+                                    contribution.ActorId,
+                                    careCase.EventType,
+                                    "no answer from the first " +
+                                    "household reporter within half " +
+                                    "an hour; second report annulled " +
+                                    "entirely, summed requirements " +
+                                    $"reverted (removed needs " +
+                                    $"{annulment.Value.RemovedNeeds}, " +
+                                    $"reverted needs " +
+                                    $"{annulment.Value.RevertedNeeds}, " +
+                                    $"withdrawn resources " +
+                                    $"{annulment.Value.WithdrawnResources})",
+                                    0, 0, 0, [], now),
+                                cancellationToken);
+                        // Proposals for the cancelled
+                        // requirements are withdrawn and their
+                        // capacity released in the same
+                        // transaction (Copilot PR #83): nobody
+                        // may accept delivery instructions for
+                        // a requirement that no longer stands.
+                        if (commitments is not null
+                            && providers is not null)
+                            await SurplusProposals.WithdrawAsync(
+                                careCase, commitments, providers,
+                                keepCommitmentId: null,
+                                cancellationToken);
+                        await events.PublishAsync(
+                            new FamilyMemberVerificationAnnulled(
+                                Guid.NewGuid(), now, careCase.Id,
+                                contribution.Id, contribution.ActorId,
+                                careCase.PublicLocation.Area),
+                            cancellationToken);
+                        await unitOfWork.SaveChangesAsync(
+                            cancellationToken);
+                        return true;
+                    }, cancellationToken);
+                if (won)
+                    annulled++;
+            }
+        }
+
+        return Result.Success(
+            new AnnulExpiredFamilyVerificationsResult(annulled));
+    }
 }
