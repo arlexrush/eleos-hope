@@ -329,6 +329,14 @@ app.UseAuthentication();
 // pass tied to the owner's mandate. Console paths only.
 app.UseConsoleEmbedSession();
 app.UseAuthorization();
+// Blazor console frontend (Arlex, 2027-01-01): WebAssembly
+// components + MudBlazor, served by Eleos itself. Framework files
+// live under /consola so the embed cookie path and the Gateway
+// route cover them; _content/css/js are public static assets with
+// no session data. The console data itself still comes only from
+// the authenticated /consola endpoints.
+app.UseBlazorFrameworkFiles("/consola");
+app.UseStaticFiles();
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "EleosHope.Api" }));
 // Human service status behind «Estado del servicio» (Arlex,

@@ -1,0 +1,154 @@
+@inject ConsoleState State
+
+@* One incident in course, keyed by case in the list so the
+   silent poll reuses this component: local state (open accept
+   panel, busy button, error) survives data updates. Buttons map
+   to the real commitment endpoints; the server re-checks scope,
+   role and ownership. *@
+<MudCard Class="pa-4 mb-4">
+    <MudText Typo="Typo.h6">
+        @(Incident.MyRole == "proveedor" ? "Solicitud de ayuda" : "Tu reporte")
+    </MudText>
+    <p class="eleos-zone">
+        @Incident.PublicArea
+        @if (!string.IsNullOrWhiteSpace(Incident.EventTypeLabel))
+        {
+            <text> · @Incident.EventTypeLabel</text>
+        }
+        @if (!string.IsNullOrWhiteSpace(Incident.LayerLabel))
+        {
+            <text> · Capa @Incident.LayerLabel.ToLowerInvariant()</text>
+        }
+    </p>
+    <IncidentMap Incident="Incident" />
+    <IncidentSteps Incident="Incident" />
+    @foreach (var variable in Incident.Variables ?? [])
+    {
+        @if (!string.IsNullOrWhiteSpace(variable.Label)
+            && !string.IsNullOrWhiteSpace(variable.DisplayValue))
+        {
+            <p class="eleos-zone">
+                <b>@variable.Label:</b> @variable.DisplayValue
+            </p>
+        }
+    }
+    @foreach (var resource in Incident.Resources)
+    {
+        <p class="eleos-zone">
+            Recurso en camino: @resource.ReservedQuantity ×
+            @Labels.Resource(resource.Resource)
+            @if (!string.IsNullOrWhiteSpace(resource.ProviderName))
+            {
+                <text> · @resource.ProviderName</text>
+            }
+        </p>
+        @if (!string.IsNullOrWhiteSpace(resource.OriginName)
+            || !string.IsNullOrWhiteSpace(resource.OriginAddress))
+        {
+            <p class="eleos-zone">
+                <b>Desde:</b>
+                @string.Join(", ", new[] { resource.OriginName, resource.OriginAddress }
+                    .Where(s => !string.IsNullOrWhiteSpace(s)))
+            </p>
+        }
+        @if (!string.IsNullOrWhiteSpace(resource.Vehicle))
+        {
+            <p class="eleos-zone">
+                <b>Vehículo:</b> @Labels.Vehicle(resource.Vehicle)
+            </p>
+        }
+        @if (resource.Status == "Proposed" && resource.ExpiresAt is { } expires)
+        {
+            <p class="eleos-zone">
+                Responde antes de las
+                @expires.ToLocalTime().ToString("HH:mm")
+            </p>
+        }
+    }
+    @if (Incident.DeliveryPoint is { } point)
+    {
+        <p class="eleos-zone">
+            <b>Hasta:</b> @point.PublicArea ·
+            @point.Latitude.ToString("0.00000",
+                System.Globalization.CultureInfo.InvariantCulture),
+            @point.Longitude.ToString("0.00000",
+                System.Globalization.CultureInfo.InvariantCulture)
+        </p>
+    }
+    <div class="eleos-actions">
+        @foreach (var action in Actions)
+        {
+            <MudButton Variant="Variant.Filled"
+                       Color="@(action.Ghost ? Color.Secondary : Color.Primary)"
+                       Disabled="_busy is not null"
+                       OnClick="() => RunAsync(action)">
+                @action.Label
+            </MudButton>
+        }
+    </div>
+    @if (_accepting is { } commitmentId)
+    {
+        <AcceptPanel CommitmentId="commitmentId"
+                     OnAccepted="() => _accepting = null" />
+    }
+    @if (_error is not null)
+    {
+        <p class="eleos-error" role="alert">@_error</p>
+    }
+</MudCard>
+
+@code {
+    [Parameter, EditorRequired] public Incident Incident { get; set; } = default!;
+
+    private sealed record CardAction(
+        Guid CommitmentId, string Verb, string Label, bool Ghost);
+
+    private Guid? _accepting;
+    private Guid? _busy;
+    private string? _error;
+
+    private List<CardAction> Actions
+    {
+        get
+        {
+            var actions = new List<CardAction>();
+            foreach (var resource in Incident.Resources)
+            {
+                if (resource.IsMine && resource.Status == "Proposed")
+                {
+                    actions.Add(new(resource.CommitmentId,
+                        "aceptar", "Aceptar", false));
+                    actions.Add(new(resource.CommitmentId,
+                        "rechazar", "No puedo", true));
+                }
+                else if (resource.IsMine && resource.Status == "Accepted")
+                {
+                    actions.Add(new(resource.CommitmentId,
+                        "salida", "Confirmar salida", false));
+                }
+                else if (Incident.MyRole != "proveedor"
+                    && resource.Status is "DepartureConfirmed" or "Accepted")
+                {
+                    actions.Add(new(resource.CommitmentId,
+                        "llegada", "Confirmar llegada", false));
+                }
+            }
+            return actions;
+        }
+    }
+
+    private async Task RunAsync(CardAction action)
+    {
+        _error = null;
+        if (action.Verb == "aceptar")
+        {
+            _accepting = _accepting == action.CommitmentId
+                ? null
+                : action.CommitmentId;
+            return;
+        }
+        _busy = action.CommitmentId;
+        _error = await State.ActAsync(action.CommitmentId, action.Verb);
+        _busy = null;
+    }
+}

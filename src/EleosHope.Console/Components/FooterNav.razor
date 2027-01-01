@@ -1,0 +1,34 @@
+@* Footer navigation (Arlex, 2026-12-31): Consola | Recursos |
+   Reportes | Página. The first three switch the app view through
+   the shared state; Página returns to /unirse. *@
+<nav class="eleos-footnav" aria-label="Páginas de tu consola">
+    @if (SignedIn)
+    {
+        <button type="button" data-view="consola"
+                aria-current="@Current(ConsoleView.Consola)"
+                @onclick="() => Show(ConsoleView.Consola)">Consola</button>
+        <button type="button" data-view="recursos"
+                aria-current="@Current(ConsoleView.Recursos)"
+                @onclick="() => Show(ConsoleView.Recursos)">Recursos</button>
+        <button type="button" data-view="reportes"
+                aria-current="@Current(ConsoleView.Reportes)"
+                @onclick="() => Show(ConsoleView.Reportes)">Reportes</button>
+        <a href="/unirse">Página</a>
+    }
+    else
+    {
+        <a href="/consola" aria-current="page">Consola</a>
+        <a href="/unirse">Página</a>
+    }
+</nav>
+
+@code {
+    [Parameter] public bool SignedIn { get; set; }
+    [Parameter] public ConsoleView View { get; set; }
+    [Parameter] public EventCallback<ConsoleView> OnShow { get; set; }
+
+    private string? Current(ConsoleView view) =>
+        View == view ? "page" : null;
+
+    private Task Show(ConsoleView view) => OnShow.InvokeAsync(view);
+}

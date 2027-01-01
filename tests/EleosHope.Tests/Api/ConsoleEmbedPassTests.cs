@@ -117,8 +117,10 @@ public sealed class ConsoleEmbedPassTests
     {
         var page = ConsoleEndpoints.BuildConsolePage(
             false, null, null, null, passRejected: true);
-        Assert.Contains("Ese pase ya no vale", page);
-        Assert.Contains("un solo uso", page);
+        // The Blazor host carries the rejection in meta; the
+        // component paints «Ese pase ya no vale» (spec C-18).
+        Assert.Contains("name=\"eleos-pass-rejected\" content=\"1\"", page);
+        Assert.Contains("name=\"eleos-signed-in\" content=\"0\"", page);
         Assert.Contains("href=\"/consola\" target=\"_top\"", page);
         Assert.Contains("Abrir mi consola", page);
         Assert.DoesNotContain("type=\"password\"", page);
@@ -129,7 +131,7 @@ public sealed class ConsoleEmbedPassTests
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(
             "https://mcp.eleoshope.org/mcp", "https://auth.eleoshope.org");
-        Assert.Equal("4.8", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.9", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("pase de un solo uso", spec);
         Assert.Contains("get_console_embed_link", spec);
         Assert.Contains("caduca en minutos, se canjea", spec);
