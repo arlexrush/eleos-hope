@@ -342,7 +342,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("3.8", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("3.9", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("get_incident_catalog", flat);
         Assert.Contains("reporte guiado por el agente", flat);
         Assert.Contains("pregunta solo las variables de ese tipo", flat);
@@ -361,7 +361,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("3.8", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("3.9", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("capa familia", flat);
         Assert.Contains("autorreportarse", flat);
         Assert.Contains("unifica todas las necesidades en un solo reporte", flat);
@@ -381,7 +381,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("3.8", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("3.9", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("capa emergencia y sanitaria", flat);
         Assert.Contains("servicios sociales de cada localidad", flat);
         Assert.Contains("perfil institucional verificado", flat);
@@ -403,7 +403,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("3.8", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("3.9", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("capa catástrofe", flat);
         Assert.Contains("reunificación solo por derivación", flat);
         Assert.Contains("nunca publica listas de personas", flat);
@@ -420,7 +420,7 @@ public sealed class OnboardingPromptTests
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
 
-        Assert.Equal("3.8", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("3.9", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("app mínima", spec);
         Assert.Contains("Encabezado petróleo con", spec);
         Assert.Contains("logo y usuario", spec);

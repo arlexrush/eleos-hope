@@ -114,7 +114,10 @@ public sealed class GetIncidentCatalogHandler(ICurrentActor current)
                 "you know it (country, region, locality, postal " +
                 "code): it sectorises the official actors of that " +
                 "zone inside the network. Unknown stays unknown; " +
-                "never invent it.",
+                "never invent it. Attending layers never confirm " +
+                "official receipt: only a real commitment does, " +
+                "and only where a verified institutional actor " +
+                "of that territory exists in the network.",
             ],
             layers,
             definitions.Select(ToType).ToList())));
