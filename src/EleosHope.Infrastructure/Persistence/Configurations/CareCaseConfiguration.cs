@@ -105,6 +105,9 @@ public sealed class CareCaseConfiguration : IEntityTypeConfiguration<CareCase>
             .HasForeignKey("CareCaseId").OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(c => c.ExternalContributions)
             .UsePropertyAccessMode(PropertyAccessMode.Field);
+        // Computed filter over ExternalContributions, not a
+        // second navigation (Arlex, 2027-01-01).
+        builder.Ignore(c => c.PendingFamilyVerifications);
     }
 }
 
@@ -188,5 +191,16 @@ public sealed class ExternalFamilyContributionConfiguration
         builder.Property(c => c.Link).HasConversion<string>()
             .HasMaxLength(32).IsRequired();
         builder.Property(c => c.ReportedAt).IsRequired();
+        // Second-member verification by confirmation of the first
+        // household reporter (Arlex, 2027-01-01). Existing rows
+        // were never asked: NotRequested.
+        builder.Property(c => c.VerificationStatus).HasConversion<string>()
+            .HasMaxLength(32).IsRequired()
+            .HasDefaultValue(EleosHope.Domain.Cases.Enums
+                .FamilyMemberVerificationStatus.NotRequested);
+        builder.Property(c => c.VerificationRequestedAt);
+        builder.Property(c => c.VerificationDecidedAt);
+        builder.Property(c => c.VerificationDecidedByActorId);
+        builder.HasIndex(c => c.VerificationStatus);
     }
 }

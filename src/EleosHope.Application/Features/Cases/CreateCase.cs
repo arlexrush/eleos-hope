@@ -84,7 +84,13 @@ public sealed record CreateCaseResponse(
     // get_my_family_contribution_result.
     bool AddedToFamilyReport = false,
     Guid? ContributionId = null,
-    FamilyLink? FamilyLink = null);
+    FamilyLink? FamilyLink = null,
+    // Second household member (Arlex, 2027-01-01, option 2):
+    // true when the contributor declared HouseholdMember and the
+    // first household reporter was asked whether this person is
+    // of their house. Requirements already summed; no access
+    // until that confirmation arrives.
+    bool FamilyVerificationPending = false);
 
 public sealed class CreateCaseHandler(
     ICareCaseRepository cases,
@@ -92,7 +98,8 @@ public sealed class CreateCaseHandler(
     IEventPublisher events,
     IClock clock,
     ICurrentActor current,
-    ICaseUnificationAuditLog? unificationAudit = null)
+    ICaseUnificationAuditLog? unificationAudit = null,
+    IActorRepository? actors = null)
 {
     // Serializes family matching + absorption in-process so two
     // concurrent reports cannot both miss the standing case or race
@@ -276,6 +283,41 @@ public sealed class CreateCaseHandler(
                         match.Evidence, absorption.AddedNeeds,
                         absorption.UpdatedNeeds, 0, [], now),
                     cancellationToken);
+            // Second household member (Arlex, 2027-01-01, option
+            // 2): ask the first household reporter, through their
+            // agent's inbox, whether this person is of their
+            // house — with the minimum to recognise them, their
+            // name. Until they confirm, the contributor stays
+            // external with no access; rejection or silence keeps
+            // them external.
+            var verificationPending = contribution.VerificationStatus
+                == FamilyMemberVerificationStatus.Pending;
+            if (verificationPending)
+            {
+                if (unificationAudit is not null)
+                    await unificationAudit.AppendAsync(
+                        CaseUnificationAuditEntry.Record(
+                            CaseUnificationDecision
+                                .FamilyMemberVerificationRequested,
+                            family.Id, null, current.ActorId,
+                            family.EventType,
+                            "declared household member summed with " +
+                            "no access; first household reporter " +
+                            "asked to confirm the link",
+                            0, 0, 0, [], now),
+                        cancellationToken);
+                var pendingActor = actors is null
+                    ? null
+                    : await actors.GetByIdAsync(
+                        current.ActorId, cancellationToken);
+                await events.PublishAsync(
+                    new FamilyMemberVerificationRequested(
+                        Guid.NewGuid(), now, family.Id, contribution.Id,
+                        family.ReportedByActorId, current.ActorId,
+                        pendingActor?.DisplayName ?? "Una persona",
+                        family.PublicLocation.Area),
+                    cancellationToken);
+            }
             await events.PublishAsync(new CaseReported(
                 Guid.NewGuid(), now, family.Id, current.ActorId,
                 family.PublicLocation.Area, command.Urgency,
@@ -297,21 +339,45 @@ public sealed class CreateCaseHandler(
                     "report already open: Eleos summed your " +
                     "requirements into it and opened no duplicate. " +
                     "For the family's privacy you receive no details " +
-                    "or information about them.",
-                    [
-                        "Tell the monitor their report joined the " +
-                        "family's report; help is being arranged " +
-                        "for all of it together.",
-                        "Eleos will only inform you of the outcome " +
-                        "of your own report: ask with " +
-                        "get_my_family_contribution_result and the " +
-                        "contribution id."
-                    ],
+                    "or information about them." +
+                    (verificationPending
+                        ? " Because you declared yourself a member " +
+                          "of the household, Eleos asked the first " +
+                          "household reporter whether you are of " +
+                          "their house; if they confirm, you become " +
+                          "a verified member with access to the " +
+                          "household report. Until then you have " +
+                          "no access."
+                        : ""),
+                    verificationPending
+                        ?
+                        [
+                            "Tell the person their report joined the " +
+                            "household report and Eleos asked the " +
+                            "first household reporter to confirm " +
+                            "their link; help is being arranged " +
+                            "for all of it together meanwhile.",
+                            "Ask with " +
+                            "get_my_family_contribution_result and " +
+                            "the contribution id whether the " +
+                            "confirmation arrived; never assume it."
+                        ]
+                        :
+                        [
+                            "Tell the monitor their report joined the " +
+                            "family's report; help is being arranged " +
+                            "for all of it together.",
+                            "Eleos will only inform you of the outcome " +
+                            "of your own report: ask with " +
+                            "get_my_family_contribution_result and the " +
+                            "contribution id."
+                        ],
                     []),
                 (command.Variables ?? []).ToList(),
                 AddedToFamilyReport: true,
                 ContributionId: contribution.Id,
-                FamilyLink: command.FamilyLink));
+                FamilyLink: command.FamilyLink,
+                FamilyVerificationPending: verificationPending));
         }
 
         foreach (var need in command.Needs)
