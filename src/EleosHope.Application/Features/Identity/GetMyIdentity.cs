@@ -28,7 +28,12 @@ public sealed record MyIdentityResponse(
     Guid? ProviderId,
     // "listo" | "creado ahora" (repaired on this read) | "no aplica"
     string ProviderProfileStatus,
-    DateTimeOffset ServerTimeUtc);
+    DateTimeOffset ServerTimeUtc,
+    // Institutional profile (Slice 4) when this actor declared one:
+    // kind, verification status, territory and effective layers, so
+    // the agent never claims official competence Eleos has not
+    // verified. Null for an ordinary community actor.
+    InstitutionalProfileView? InstitutionalProfile = null);
 
 public sealed class GetMyIdentityHandler(
     IActorRepository actors,
@@ -65,6 +70,7 @@ public sealed class GetMyIdentityHandler(
         // read so publishing never answers "provider not found".
         Guid? providerId = null;
         var providerProfileStatus = "no aplica";
+        InstitutionalProfileView? institutionalProfile = null;
         if (role.IsVolunteer() || role.Has(ActorRole.EleosCoordinador))
         {
             var profile = await ProviderProfile.EnsureOwnAsync(
@@ -73,6 +79,10 @@ public sealed class GetMyIdentityHandler(
                 return Result.Failure<MyIdentityResponse>(profile.Error);
             providerId = profile.Value.Provider.Id;
             providerProfileStatus = profile.Value.CreatedNow ? "creado ahora" : "listo";
+            if (profile.Value.Provider.InstitutionalStatus
+                != EleosHope.Domain.Providers.Enums.InstitutionalVerificationStatus.None)
+                institutionalProfile =
+                    InstitutionalProfileViews.Of(profile.Value.Provider);
             if (profile.Value.CreatedNow)
                 await unitOfWork.SaveChangesAsync(cancellationToken);
         }
@@ -80,6 +90,9 @@ public sealed class GetMyIdentityHandler(
         {
             providerId = own.Id;
             providerProfileStatus = "listo";
+            if (own.InstitutionalStatus
+                != EleosHope.Domain.Providers.Enums.InstitutionalVerificationStatus.None)
+                institutionalProfile = InstitutionalProfileViews.Of(own);
         }
 
         return Result.Success(new MyIdentityResponse(
@@ -93,6 +106,7 @@ public sealed class GetMyIdentityHandler(
             role.Has(ActorRole.EleosCoordinador),
             providerId,
             providerProfileStatus,
-            clock.UtcNow));
+            clock.UtcNow,
+            institutionalProfile));
     }
 }

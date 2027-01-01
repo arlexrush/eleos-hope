@@ -38,7 +38,14 @@ public sealed record CreateCaseCommand(
     IncidentLayer? Layer = null,
     IncidentEventType? EventType = null,
     string? Language = null,
-    IReadOnlyList<IncidentVariableInput>? Variables = null);
+    IReadOnlyList<IncidentVariableInput>? Variables = null,
+    // Territory the incident was born in (Slice 4), all optional:
+    // it sectorises official actors by geographic competence.
+    // Unknown stays unknown; never invent it.
+    string? TerritoryCountry = null,
+    string? TerritoryRegion = null,
+    string? TerritoryLocality = null,
+    string? TerritoryPostalCode = null);
 
 /// <summary>
 /// Case id, public view and the logistics confirmation the agent relays
@@ -57,7 +64,12 @@ public sealed record CreateCaseResponse(
     // second case exists); PossibleDuplicateOfCaseId is set when the
     // relation was doubtful and nothing was merged.
     bool Unified = false,
-    Guid? PossibleDuplicateOfCaseId = null);
+    Guid? PossibleDuplicateOfCaseId = null,
+    // Immediate official referral (Slice 4): true when the territory
+    // emergency service comes first, before any Eleos wave. The
+    // guidance is the first next step, never buried.
+    bool OfficialReferralRequired = false,
+    string? OfficialReferralGuidance = null);
 
 public sealed class CreateCaseHandler(
     ICareCaseRepository cases,
@@ -90,13 +102,20 @@ public sealed class CreateCaseHandler(
             _ => Consent.Unknown(),
         };
 
+        var territory = Territory.Create(
+            command.TerritoryCountry, command.TerritoryRegion,
+            command.TerritoryLocality, command.TerritoryPostalCode);
+        if (territory.IsFailure)
+            return Result.Failure<CreateCaseResponse>(territory.Error);
+
         var now = clock.UtcNow;
         var eventType = command.EventType
             ?? IncidentCatalog.InferFromNeeds(command.Needs.Select(n => n.Type));
         var reported = CareCase.Report(
             current.ActorId, exactLocation.Value, publicLocation.Value, command.PeopleCount,
             Urgency.Of(command.Urgency, command.UrgencyReason), consent, now,
-            eventType, command.Layer, command.Language, command.Variables);
+            eventType, command.Layer, command.Language, command.Variables,
+            territory.Value);
         if (reported.IsFailure)
             return Result.Failure<CreateCaseResponse>(reported.Error);
 
@@ -160,7 +179,12 @@ public sealed class CreateCaseHandler(
                     .Select(v => new IncidentVariableInput(
                         v.Key, v.TextValue, v.NumberValue, v.BoolValue))
                     .ToList(),
-                Unified: true));
+                Unified: true,
+                OfficialReferralRequired:
+                    standing.RequiresImmediateOfficialReferral(),
+                OfficialReferralGuidance:
+                    standing.RequiresImmediateOfficialReferral()
+                        ? OfficialReferral.Guidance : null));
         }
 
         foreach (var need in command.Needs)
@@ -205,22 +229,28 @@ public sealed class CreateCaseHandler(
             .Select(n => new NeedInput(n.Type, n.Quantity, n.Note))
             .ToList();
         var attending = careCase.AttendingLayers();
-        var officialFirst = careCase.Layer is IncidentLayer.Emergency
+        // Immediate risk (Slice 4): the official referral of the
+        // territory comes first, without delaying it for questions
+        // or waves; other emergency/catastrophe incidents still
+        // name the official services of their layer and zone.
+        var referralRequired = careCase.RequiresImmediateOfficialReferral();
+        var officialFirst = referralRequired
+            || careCase.Layer is IncidentLayer.Emergency
                 or IncidentLayer.Catastrophe
-            || (careCase.EventType == IncidentEventType.EmotionalDistressSignal
-                && attending.Contains(IncidentLayer.Emergency));
+            || attending.Contains(IncidentLayer.Emergency);
         var nextSteps = new List<string>
         {
             "Tell the person the report arrived and help is being arranged.",
             "Stay with the person if it is safe and they consent.",
             "Check get_case_status for commitments, who brings what and by when."
         };
-        if (officialFirst)
+        if (referralRequired)
+            nextSteps.Insert(0, OfficialReferral.Guidance);
+        else if (officialFirst)
             nextSteps.Insert(0,
                 "This incident is attended by official services of the " +
-                "territory: if there is immediate risk, contact the " +
-                "territory emergency number first; Eleos accompanies and " +
-                "never replaces them.");
+                "territory inside the network, by layer and zone; Eleos " +
+                "accompanies and never replaces them.");
         var logistics = new LogisticsConfirmation(
             "received",
             "Report received by Eleos. Resources already at the scene are " +
@@ -234,6 +264,9 @@ public sealed class CreateCaseHandler(
                 .Select(v => new IncidentVariableInput(
                     v.Key, v.TextValue, v.NumberValue, v.BoolValue))
                 .ToList(),
-            PossibleDuplicateOfCaseId: careCase.PossibleDuplicateOfCaseId));
+            PossibleDuplicateOfCaseId: careCase.PossibleDuplicateOfCaseId,
+            OfficialReferralRequired: referralRequired,
+            OfficialReferralGuidance:
+                referralRequired ? OfficialReferral.Guidance : null));
     }
 }

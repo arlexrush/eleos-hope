@@ -1,4 +1,5 @@
 using EleosHope.Domain.Providers.ValueObjects;
+using EleosHope.Domain.SharedKernel.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -19,6 +20,22 @@ internal static class OwnedValueObjects
         area.Property(a => a.RadiusKm)
             .HasColumnName($"{columnPrefix}_radius_km")
             .IsRequired();
+    }
+
+    /// <summary>Territory as data (ontology Slice 4): four nullable
+    /// zone-level columns; an all-null territory is the empty one.</summary>
+    public static void ConfigureTerritory<T>(
+        OwnedNavigationBuilder<T, Territory> territory, string columnPrefix)
+        where T : class
+    {
+        territory.Property(t => t.Country)
+            .HasColumnName($"{columnPrefix}_country").HasMaxLength(100);
+        territory.Property(t => t.Region)
+            .HasColumnName($"{columnPrefix}_region").HasMaxLength(100);
+        territory.Property(t => t.Locality)
+            .HasColumnName($"{columnPrefix}_locality").HasMaxLength(100);
+        territory.Property(t => t.PostalCode)
+            .HasColumnName($"{columnPrefix}_postal_code").HasMaxLength(20);
     }
 
     public static void ConfigureSchedule<T>(

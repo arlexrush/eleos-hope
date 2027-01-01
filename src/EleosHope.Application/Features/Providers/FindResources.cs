@@ -1,5 +1,6 @@
 using EleosHope.Application.Abstractions;
 using EleosHope.Application.Common;
+using EleosHope.Domain.Cases.Enums;
 using EleosHope.Domain.Identity.Enums;
 using EleosHope.Domain.Providers.Aggregates;
 using EleosHope.Domain.Providers.Entities;
@@ -15,7 +16,16 @@ public sealed record FindResourcesQuery(
     double Latitude,
     double Longitude,
     int MinQuantity = 1,
-    int Limit = 10);
+    int Limit = 10,
+    // Layer/territory context (ontology Slice 4): when the search
+    // serves an incident, only providers attending its layers and
+    // territory are candidates. Without context, plain capacity.
+    IncidentEventType? EventType = null,
+    IReadOnlyList<IncidentLayer>? AttendingLayers = null,
+    string? TerritoryCountry = null,
+    string? TerritoryRegion = null,
+    string? TerritoryLocality = null,
+    string? TerritoryPostalCode = null);
 
 public sealed record ResourceCandidate(
     Guid ProviderId,
@@ -64,6 +74,11 @@ public sealed class FindResourcesHandler(
                 ApplicationErrors.Validation("MinQuantity and Limit must be at least 1."));
 
         var now = clock.UtcNow;
+        var territory = Territory.Create(
+            query.TerritoryCountry, query.TerritoryRegion,
+            query.TerritoryLocality, query.TerritoryPostalCode);
+        if (territory.IsFailure)
+            return Result.Failure<IReadOnlyList<ResourceCandidate>>(territory.Error);
         var specification = new AvailableCapacitySpecification(query.Resource, query.MinQuantity, now);
         var all = await providers.ListAsync(cancellationToken);
 
@@ -82,6 +97,10 @@ public sealed class FindResourcesHandler(
             // A node with a declared service area only serves inside it;
             // offers without a node have no declared area and stay eligible.
             if (distance is { } km && NodeOf(provider, offer) is { } node && km > node.Area.RadiusKm)
+                continue;
+            if (query.EventType is { } eventType
+                && query.AttendingLayers is { Count: > 0 } attendingLayers
+                && !provider.CanAttend(eventType, attendingLayers, territory.Value))
                 continue;
             candidates.Add(new ResourceCandidate(
                 provider.Id, provider.DisplayName, offer.Id, offer.Resource,

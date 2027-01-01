@@ -22,6 +22,8 @@ public static class DependencyInjection
         services.AddScoped<TrackCaseResourcesHandler>();
         services.AddScoped<RecordOutcomeHandler>();
         services.AddScoped<PublishCapacityHandler>();
+        services.AddScoped<DeclareInstitutionalProfileHandler>();
+        services.AddScoped<VerifyInstitutionalProfileHandler>();
         services.AddScoped<PublishTransportHandler>();
         services.AddScoped<FindResourcesHandler>();
         services.AddScoped<ResourceCatalogHandler>();

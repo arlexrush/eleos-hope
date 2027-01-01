@@ -36,7 +36,11 @@ public sealed record CaseStatusResponse(
     DeliveryPoint? DeliveryPoint = null,
     // Typed ontology variables as captured (Slice 1); classification
     // itself travels in PublicView.
-    IReadOnlyList<IncidentVariableInput>? Variables = null);
+    IReadOnlyList<IncidentVariableInput>? Variables = null,
+    // Immediate official referral (Slice 4), same truth as
+    // create_case: first, never buried under logistics.
+    bool OfficialReferralRequired = false,
+    string? OfficialReferralGuidance = null);
 
 public sealed class GetCaseStatusHandler(
     ICareCaseRepository cases,
@@ -100,6 +104,13 @@ public sealed class GetCaseStatusHandler(
                 .ToList();
         var logistics = LogisticsConfirmation.ForCase(
             careCase.Status == CaseStatus.Closed, summaries);
+        var referralRequired = careCase.Status != CaseStatus.Closed
+            && careCase.RequiresImmediateOfficialReferral();
+        if (referralRequired)
+            logistics = logistics with
+            {
+                NextSteps = [OfficialReferral.Guidance, .. logistics.NextSteps]
+            };
 
         return Result.Success(new CaseStatusResponse(
             careCase.Id, careCase.Status, careCase.ToPublicView(),
@@ -110,6 +121,8 @@ public sealed class GetCaseStatusHandler(
             careCase.Variables
                 .Select(v => new IncidentVariableInput(
                     v.Key, v.TextValue, v.NumberValue, v.BoolValue))
-                .ToList()));
+                .ToList(),
+            referralRequired,
+            referralRequired ? OfficialReferral.Guidance : null));
     }
 }

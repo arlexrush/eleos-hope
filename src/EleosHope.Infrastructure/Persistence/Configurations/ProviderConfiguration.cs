@@ -23,6 +23,32 @@ public sealed class ProviderConfiguration : IEntityTypeConfiguration<Provider>
         builder.Property(p => p.Kind).HasConversion<string>().HasMaxLength(32).IsRequired();
         builder.Property(p => p.DisplayName).HasMaxLength(200).IsRequired();
 
+        // Institutional profile (ontology Slice 4): official kind,
+        // verification status/decision, territory of competence and
+        // declared attending layers. Existing providers default to
+        // community layers Individual+Family and no institution.
+        builder.Property(p => p.OfficialKind)
+            .HasColumnName("OfficialServiceKind")
+            .HasConversion<string>().HasMaxLength(32);
+        builder.Property(p => p.InstitutionalStatus).HasConversion<string>()
+            .HasMaxLength(32).IsRequired()
+            .HasDefaultValue(
+                EleosHope.Domain.Providers.Enums.InstitutionalVerificationStatus.None);
+        builder.Property(p => p.InstitutionalDecidedByActorId);
+        builder.Property(p => p.InstitutionalDecidedAt);
+        builder.Property(p => p.InstitutionalDecisionNote).HasMaxLength(1000);
+        builder.HasIndex(p => p.InstitutionalStatus);
+        builder.Property<List<string>>("_attendingLayerNames")
+            .HasColumnName("AttendingLayers")
+            .HasColumnType("text[]")
+            .IsRequired()
+            .HasDefaultValueSql("ARRAY['Individual','Family']::text[]");
+        builder.OwnsOne(p => p.Territory,
+            territory => OwnedValueObjects.ConfigureTerritory(territory, "territory"));
+        builder.Navigation(p => p.Territory)
+            .UsePropertyAccessMode(PropertyAccessMode.Field)
+            .IsRequired();
+
         builder.HasMany(p => p.Nodes).WithOne()
             .HasForeignKey("ProviderId").OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(p => p.Nodes).UsePropertyAccessMode(PropertyAccessMode.Field);

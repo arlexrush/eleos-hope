@@ -34,6 +34,17 @@ public sealed class CareCaseConfiguration : IEntityTypeConfiguration<CareCase>
             .HasDefaultValue("es");
         builder.HasIndex(c => new { c.Layer, c.EventType });
 
+        // Territory the incident was born in (Slice 4): sectorises
+        // official actors by geographic competence.
+        builder.OwnsOne(c => c.Territory, territory =>
+        {
+            OwnedValueObjects.ConfigureTerritory(territory, "territory");
+            territory.HasIndex(t => t.Locality);
+        });
+        builder.Navigation(c => c.Territory)
+            .UsePropertyAccessMode(PropertyAccessMode.Field)
+            .IsRequired();
+
         // Sensitive: exact location, geography point, never in public views.
         builder.Property(c => c.ExactLocation)
             .HasConversion(GeoPointConversion.Converter)
