@@ -70,7 +70,12 @@ public sealed record ConsoleIncident(
     IncidentEventType EventType = IncidentEventType.FoodWater,
     string LayerLabel = "Individuo",
     string EventTypeLabel = "Comida / agua",
-    string Language = "es");
+    string Language = "es",
+    // Captured variables with server labels (Slice 2): only for the
+    // reporting monitor and a provider who accepted, like the exact
+    // meeting point. A merely proposed provider sees type and layer
+    // alone; variable values never travel on a proposal.
+    IReadOnlyList<IncidentVariableView>? Variables = null);
 
 public sealed record ListMyIncidentsResponse(
     DateTimeOffset ListedAt,
@@ -196,7 +201,13 @@ public sealed class ListMyIncidentsHandler(
                 careCase.Layer, careCase.EventType,
                 IncidentCatalog.LayerLabel(careCase.Layer),
                 IncidentCatalog.Of(careCase.EventType).Label,
-                careCase.Language);
+                careCase.Language,
+                iReported || iAccepted
+                    ? careCase.Variables
+                        .Select(v => IncidentVariableDisplay.Of(
+                            v, IncidentCatalog.Of(careCase.EventType)))
+                        .ToList()
+                    : null);
             (section == "activa" ? active : awaiting).Add(incident);
         }
 

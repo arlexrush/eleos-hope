@@ -333,11 +333,31 @@ public sealed class OnboardingPromptTests
     }
 
     [Fact]
+    public void ConsoleSpec_V35_GuidedReportByCatalog()
+    {
+        // Slice 2 (Arlex, 2027-01-01): the agent fetches the
+        // catalog, classifies into one type and asks only its
+        // variables; console variables only for reporter/accepted.
+        var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
+        var flat = string.Join(" ", spec.Split(
+            (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+        Assert.Equal("3.5", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Contains("get_incident_catalog", flat);
+        Assert.Contains("reporte guiado por el agente", flat);
+        Assert.Contains("pregunta solo las variables de ese tipo", flat);
+        Assert.Contains("sin leer el catálogo en voz alta", flat);
+        Assert.Contains("C-20 Reporte guiado", flat);
+        Assert.Contains("solo a quien reportó o aceptó", flat);
+        Assert.Contains("nunca las variables capturadas", flat);
+    }
+
+    [Fact]
     public void ConsoleSpec_CarriesDesignNorm()
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
 
-        Assert.Equal("3.4", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("3.5", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("app mínima", spec);
         Assert.Contains("Encabezado petróleo con", spec);
         Assert.Contains("logo y usuario", spec);

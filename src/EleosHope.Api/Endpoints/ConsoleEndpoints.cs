@@ -1105,6 +1105,9 @@ public static class ConsoleEndpoints
               li.appendChild(el("span","",label));
               card.steps.appendChild(li);});}
           var lines=[];
+          (inc.variables||[]).forEach(function(v){
+            if(v.label&&v.displayValue)
+              lines.push(v.label+": "+v.displayValue);});
           (inc.resources||[]).forEach(function(r){
             var name=RESOURCE[r.resource]||"recurso";
             lines.push("Recurso en camino: "+r.reservedQuantity+" × "+name+

@@ -15,6 +15,7 @@ public static class DependencyInjection
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
         services.AddScoped<CreateCaseHandler>();
+        services.AddScoped<GetIncidentCatalogHandler>();
         services.AddScoped<AddObservationHandler>();
         services.AddScoped<GetCaseStatusHandler>();
         services.AddScoped<ListMyIncidentsHandler>();
