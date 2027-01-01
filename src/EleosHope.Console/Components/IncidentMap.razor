@@ -28,12 +28,12 @@ else
              aria-hidden="true">
             @if (Departed && Origin is not null && Dest is not null)
             {
-                @if (Route is { Available: true, Geometry: { } geometry })
+                @if (Route is { Available: true } && _routePoints is not null)
                 {
-                    <polyline points="@Points(geometry)" fill="none"
+                    <polyline points="@_routePoints" fill="none"
                               stroke="#ffffff" stroke-width="9"
                               stroke-linecap="round" stroke-linejoin="round" />
-                    <polyline points="@Points(geometry)" fill="none"
+                    <polyline points="@_routePoints" fill="none"
                               stroke="#1f6f5c" stroke-width="5"
                               stroke-linecap="round" stroke-linejoin="round" />
                 }
@@ -77,6 +77,15 @@ else
     private int _tileFailures;
     private int _tileTotal;
 
+    // Projection computed once per parameter set / route load
+    // (Copilot PR #86): zoom and centre used to be rebuilt and
+    // rescanned for every route vertex, quadratic on detailed
+    // routes and able to stall the WebAssembly UI.
+    private int _zoom = 15;
+    private double _centerX;
+    private double _centerY;
+    private string? _routePoints;
+
     private List<Pin> Pins
     {
         get
@@ -114,18 +123,21 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
+        ComputeProjection();
         var signature = Signature;
         if (signature is null || signature == _routeSignature)
             return;
         _routeSignature = signature;
         _route = null;
         _routeLoading = true;
+        ComputeProjection();
         var (value, _) = await Api.RouteAsync(
             VehicleResource!.CommitmentId);
         if (_routeSignature != signature)
             return;
         _route = value is { Available: true } ? value : null;
         _routeLoading = false;
+        ComputeProjection();
     }
 
     private string Caption
@@ -174,38 +186,44 @@ else
     // Web-mercator projection, same fit as the hand-written map.
     private const double W = 640, H = 360, Pad = 56;
 
-    private List<(double Lat, double Lon)> Fit =>
-        Route is { Available: true, Geometry: { } geometry }
-            ? geometry.Select(g => (g[0], g[1])).ToList()
-            : Pins.Select(p => (p.Lat, p.Lon)).ToList();
-
-    private int Zoom
+    // Fit, zoom, centre and the route polyline are computed
+    // once here and reused by every vertex, pin and tile.
+    private void ComputeProjection()
     {
-        get
+        var geometry = Route is { Available: true, Geometry: { } g }
+            ? g : null;
+        var fit = geometry is not null
+            ? geometry.Select(v => (Lat: v[0], Lon: v[1])).ToList()
+            : Pins.Select(pin => (pin.Lat, pin.Lon)).ToList();
+        if (fit.Count == 0)
         {
-            var fit = Fit;
-            if (fit.Count <= 1)
-                return 15;
+            _routePoints = null;
+            return;
+        }
+        _zoom = 15;
+        if (fit.Count > 1)
+        {
+            _zoom = 12;
             for (var candidate = 17; candidate >= 12; candidate--)
             {
-                var pts = fit.Select(p =>
-                    Project(p.Lat, p.Lon, candidate)).ToList();
-                if (pts.Max(p => p.X) - pts.Min(p => p.X) <= W - 2 * Pad
-                    && pts.Max(p => p.Y) - pts.Min(p => p.Y) <= H - 2 * Pad)
-                    return candidate;
+                var pts = fit.Select(v =>
+                    Project(v.Lat, v.Lon, candidate)).ToList();
+                if (pts.Max(v => v.X) - pts.Min(v => v.X) <= W - 2 * Pad
+                    && pts.Max(v => v.Y) - pts.Min(v => v.Y) <= H - 2 * Pad)
+                {
+                    _zoom = candidate;
+                    break;
+                }
             }
-            return 12;
         }
-    }
-
-    private (double X, double Y) Center
-    {
-        get
-        {
-            var fit = Fit;
-            return Project(
-                fit.Average(p => p.Lat), fit.Average(p => p.Lon), Zoom);
-        }
+        var center = Project(
+            fit.Average(v => v.Lat), fit.Average(v => v.Lon), _zoom);
+        _centerX = center.X;
+        _centerY = center.Y;
+        _routePoints = geometry is null
+            ? null
+            : string.Join(" ", geometry.Select(v =>
+                $"{F(X(v[1]))},{F(Y(v[0]))}"));
     }
 
     private static (double X, double Y) Project(
@@ -220,26 +238,24 @@ else
     }
 
     private double X(double lon) =>
-        Project(0, lon, Zoom).X - Center.X + W / 2;
+        Project(0, lon, _zoom).X - _centerX + W / 2;
 
     private double Y(double lat) =>
-        Project(lat, 0, Zoom).Y - Center.Y + H / 2;
+        Project(lat, 0, _zoom).Y - _centerY + H / 2;
 
     private IEnumerable<Tile> Tiles()
     {
-        var zoom = Zoom;
-        var center = Center;
-        var tx0 = (int)Math.Floor((center.X - W / 2) / 256);
-        var tx1 = (int)Math.Floor((center.X + W / 2) / 256);
-        var ty0 = (int)Math.Floor((center.Y - H / 2) / 256);
-        var ty1 = (int)Math.Floor((center.Y + H / 2) / 256);
+        var tx0 = (int)Math.Floor((_centerX - W / 2) / 256);
+        var tx1 = (int)Math.Floor((_centerX + W / 2) / 256);
+        var ty0 = (int)Math.Floor((_centerY - H / 2) / 256);
+        var ty1 = (int)Math.Floor((_centerY + H / 2) / 256);
         _tileTotal = (tx1 - tx0 + 1) * (ty1 - ty0 + 1);
         for (var tx = tx0; tx <= tx1; tx++)
         for (var ty = ty0; ty <= ty1; ty++)
             yield return new Tile(
-                $"/consola/mapa/tesela/{zoom}/{tx}/{ty}.png",
-                (tx * 256 - (center.X - W / 2)) / W * 100,
-                (ty * 256 - (center.Y - H / 2)) / H * 100);
+                $"/consola/mapa/tesela/{_zoom}/{tx}/{ty}.png",
+                (tx * 256 - (_centerX - W / 2)) / W * 100,
+                (ty * 256 - (_centerY - H / 2)) / H * 100);
     }
 
     private void TileFailed() => _tileFailures++;
@@ -247,10 +263,6 @@ else
     private string LinePoints =>
         $"{F(X(Origin!.Lon))},{F(Y(Origin.Lat))} " +
         $"{F(X(Dest!.Lon))},{F(Y(Dest.Lat))}";
-
-    private string Points(List<double[]> geometry) =>
-        string.Join(" ", geometry.Select(g =>
-            $"{F(X(g[1]))},{F(Y(g[0]))}"));
 
     private static string F(double value) => value.ToString("0.0",
         System.Globalization.CultureInfo.InvariantCulture);

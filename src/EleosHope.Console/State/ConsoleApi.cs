@@ -72,8 +72,12 @@ public sealed class ConsoleApi(HttpClient http, IJSRuntime js)
                 ? null
                 : await ErrorMessageAsync(response);
         }
-        catch (HttpRequestException)
+        catch (Exception ex) when (
+            ex is HttpRequestException or TaskCanceledException)
         {
+            // Timeout included (Copilot PR #86): a recoverable
+            // failure with a human message, never an escaping
+            // exception that leaves buttons disabled.
             return "Eleos no responde ahora. Inténtalo otra vez.";
         }
     }
@@ -98,8 +102,12 @@ public sealed class ConsoleApi(HttpClient http, IJSRuntime js)
                 ? null
                 : await ErrorMessageAsync(response);
         }
-        catch (HttpRequestException)
+        catch (Exception ex) when (
+            ex is HttpRequestException or TaskCanceledException)
         {
+            // Timeout included (Copilot PR #86): a recoverable
+            // failure with a human message, never an escaping
+            // exception that leaves buttons disabled.
             return "Eleos no responde ahora. Inténtalo otra vez.";
         }
     }
@@ -147,8 +155,11 @@ public sealed class ConsoleApi(HttpClient http, IJSRuntime js)
                 .ReadFromJsonAsync<T>(Json);
             return (value, value is null ? "Eleos no responde ahora." : null);
         }
-        catch (Exception ex) when (ex is HttpRequestException or JsonException)
+        catch (Exception ex) when (ex is HttpRequestException
+            or JsonException or TaskCanceledException)
         {
+            // Timeout included (Copilot PR #86): the silent poll
+            // keeps its last real state and keeps polling.
             return (default, "Eleos no responde ahora.");
         }
     }
@@ -173,7 +184,8 @@ public sealed class ConsoleApi(HttpClient http, IJSRuntime js)
             if (!string.IsNullOrWhiteSpace(error?.Message))
                 return error.Message;
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException
+            or HttpRequestException or TaskCanceledException)
         {
             // Fall through to the honest generic message.
         }

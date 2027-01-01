@@ -58,7 +58,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "4.9";
+    public const string ConsoleSpecVersion = "4.10";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -372,6 +372,23 @@ public static class OnboardingEndpoints
             lectura. El agente sigue sin construir
             interfaz: presenta esta consola y queda para
             el chat.
+            La v4.10 (2027-01-02, correcciones Copilot
+            PR #86) endurece esa consola Blazor sin
+            cambiar contratos: Recursos y Reportes se
+            suscriben al estado general y se pintan al
+            llegar su primera respuesta, sin quedarse en
+            «Cargando…»; la foto del recurso se sube con
+            un componente por oferta y estado propio, y
+            una foto de más de 5 MB se rechaza con error
+            visible antes de abrirla, sin dejar botones
+            muertos; aceptar otro compromiso abre el
+            formulario limpio, sin dirección ni vehículo
+            del anterior; el mapa calcula zoom y centro
+            una sola vez por ruta; y un tiempo de espera
+            agotado de red es un fallo recuperable con
+            mensaje humano —el sondeo sigue, la acción
+            avisa y los botones se reactivan—, nunca una
+            consola colgada.
             **Si algo no está en la especificación, no se
             inventa, se pregunta.**
 
@@ -1128,6 +1145,15 @@ public static class OnboardingEndpoints
                   conserva su alcance territorial real y
                   el agente lo lee antes de afirmar
                   cobertura.
+            - [ ] C-35 Correcciones Copilot PR #86:
+                  Recursos y Reportes reaccionan al
+                  estado general, foto por oferta con
+                  estado propio y rechazo visible de
+                  más de 5 MB, formulario de aceptación
+                  limpio por compromiso, mapa sin
+                  recálculo por punto y tiempo de
+                  espera de red recuperable sin botones
+                  muertos ni sondeo detenido.
             - [ ] C-34 Consola Blazor: frontend por
                   componentes con MudBlazor y estado
                   reactivo general y por componente,

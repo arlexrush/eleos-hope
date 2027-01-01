@@ -1,0 +1,71 @@
+@inject ConsoleState State
+
+@* Photo upload for one own offer card. Each offer gets its own
+   component instance with its own selected file, busy flag and
+   error (Copilot PR #86): choosing a photo on offer A can never
+   enable or feed the upload button of offer B. An oversized
+   photo is rejected before the busy flag and before opening the
+   stream, with the error visible and the button alive. *@
+<MudText Typo="Typo.body2">Tu ficha</MudText>
+<InputFile OnChange="OnFileSelected"
+           accept="image/jpeg,image/png,image/webp"
+           aria-label="Foto del recurso" />
+<MudButton Variant="Variant.Filled"
+           Color="Color.Secondary"
+           Disabled="_busy || _file is null"
+           OnClick="UploadAsync">
+    Subir foto del recurso
+</MudButton>
+@if (_error is not null)
+{
+    <p class="eleos-error" role="alert">@_error</p>
+}
+
+@code {
+    [Parameter, EditorRequired] public Guid OfferId { get; set; }
+
+    private const long MaxPhotoBytes = 5 * 1024 * 1024;
+
+    private IBrowserFile? _file;
+    private bool _busy;
+    private string? _error;
+
+    private void OnFileSelected(InputFileChangeEventArgs e)
+    {
+        if (e.File.Size > MaxPhotoBytes)
+        {
+            _file = null;
+            _error = "La foto supera los 5 MB. Elige una más pequeña.";
+            return;
+        }
+        _file = e.File;
+        _error = null;
+    }
+
+    private async Task UploadAsync()
+    {
+        if (_file is null)
+            return;
+        if (_file.Size > MaxPhotoBytes)
+        {
+            _error = "La foto supera los 5 MB. Elige una más pequeña.";
+            return;
+        }
+        _busy = true;
+        _error = null;
+        try
+        {
+            await using var stream = _file.OpenReadStream(MaxPhotoBytes);
+            _error = await State.UploadOfferImageAsync(
+                OfferId, stream, _file.Name, _file.ContentType);
+        }
+        catch (IOException)
+        {
+            _error = "No se pudo leer la foto. Inténtalo otra vez.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}
