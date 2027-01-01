@@ -345,12 +345,16 @@ public class CatastropheLayerTests
     [Fact]
     public async Task RegisterExternalAlert_VolunteerRefused_VerifiedInstitutionOfTerritoryAllowed()
     {
+        // The institution's competence (Valencia()) names postal
+        // code 46035, so the alert must name it too: strict cover
+        // never treats a missing level as proof (PR #70).
+        var alert = DanaAlert() with { TerritoryPostalCode = "46035" };
         var volunteer = new RegisterExternalAlertHandler(
             _alerts, _providers, new FakeUnitOfWork(), _clock,
             new FakeCurrentActor(Guid.NewGuid(), ActorRole.Volunteer,
                 Scopes.CapacityPublish));
         var refused = await volunteer.HandleAsync(
-            new RegisterExternalAlertCommand(DanaAlert()));
+            new RegisterExternalAlertCommand(alert));
         Assert.True(refused.IsFailure);
         Assert.Empty(_alerts.Store);
 
@@ -364,7 +368,7 @@ public class CatastropheLayerTests
             new FakeCurrentActor(actorId, ActorRole.Volunteer,
                 Scopes.CapacityPublish));
         var allowed = await institution.HandleAsync(
-            new RegisterExternalAlertCommand(DanaAlert()));
+            new RegisterExternalAlertCommand(alert));
         Assert.True(allowed.IsSuccess);
         Assert.Single(_alerts.Store);
     }
@@ -418,11 +422,14 @@ public class CatastropheLayerTests
         var valencia = await list.HandleAsync(new ListExternalAlertsQuery(
             "España", null, "Benimàmet", "46035"));
         // The Valencia alert does not cover locality Benimàmet by
-        // name; asking by region finds it, Madrid never answers.
+        // name. Asking with every level the alert names (country,
+        // region and locality) finds it; the expired Madrid alert
+        // never answers an active-only query.
         Assert.Empty(valencia.Value);
-        var byRegion = await list.HandleAsync(new ListExternalAlertsQuery(
-            "España", "Comunitat Valenciana"));
-        var alert = Assert.Single(byRegion.Value);
+        var byTerritory = await list.HandleAsync(
+            new ListExternalAlertsQuery(
+                "España", "Comunitat Valenciana", "Valencia"));
+        var alert = Assert.Single(byTerritory.Value);
         Assert.Equal("AEMET", alert.SourceName);
 
         var all = await list.HandleAsync(

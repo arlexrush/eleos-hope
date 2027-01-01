@@ -442,11 +442,18 @@ public class EmergencyLayerTests
             new FakeCurrentActor(Guid.NewGuid(), ActorRole.EleosCoordinador,
                 Scopes.CoordinationManage));
 
+        // The health institution's competence (Valencia()) names
+        // region and postal code, so the incident territory must
+        // name them too: strict cover never treats a missing
+        // level as proof (PR #70).
         var result = await find.HandleAsync(new FindResourcesQuery(
             ResourceType.Healthcare, 39.5028, -0.4186,
             EventType: IncidentEventType.InjuredOrUnconscious,
             AttendingLayers: [IncidentLayer.Emergency],
-            TerritoryCountry: "España", TerritoryLocality: "Valencia"));
+            TerritoryCountry: "España",
+            TerritoryRegion: "Comunitat Valenciana",
+            TerritoryLocality: "Valencia",
+            TerritoryPostalCode: "46035"));
 
         Assert.True(result.IsSuccess);
         var candidate = Assert.Single(result.Value);
