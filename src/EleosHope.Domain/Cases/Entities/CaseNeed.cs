@@ -37,4 +37,14 @@ public sealed class CaseNeed : Entity<Guid>
         }
         return changed;
     }
+
+    /// <summary>Restores quantity and note when an annulled
+    /// contribution's sum is reverted (Arlex, 2027-01-01): back
+    /// to what stood before it, or to what other standing
+    /// contributions declared.</summary>
+    internal void Restore(int quantity, string? note)
+    {
+        Quantity = quantity;
+        Note = note;
+    }
 }

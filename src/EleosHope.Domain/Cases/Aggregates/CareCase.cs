@@ -247,7 +247,7 @@ public sealed class CareCase : AggregateRoot<Guid>
         IReadOnlyList<IncidentVariableInput> variables, string? description,
         FamilyLink? link = null)
     {
-        var (addedNeeds, updatedNeeds) = AbsorbNeeds(reporterActorId, needs, resourcesAtScene);
+        var (addedNeeds, updatedNeeds, _) = AbsorbNeeds(reporterActorId, needs, resourcesAtScene);
         var addedVariables = 0; var conflicts = new List<string>();
         foreach (var input in variables)
         {
@@ -298,8 +298,6 @@ public sealed class CareCase : AggregateRoot<Guid>
             IReadOnlyList<(NeedType Type, int Quantity, string? Note)> needs,
             IReadOnlyList<(NeedType Type, int Quantity, string? Note)> resourcesAtScene)
     {
-        var (addedNeeds, updatedNeeds) = AbsorbNeeds(actorId, needs, resourcesAtScene);
-        if (urgency.Level > Urgency.Level) Urgency = urgency;
         // Second household member (Arlex, 2027-01-01, option 2):
         // requirements sum at once with no access, and the first
         // household reporter is asked whether this person is of
@@ -316,7 +314,9 @@ public sealed class CareCase : AggregateRoot<Guid>
         // a fresh NotRequested record would shadow the pending or
         // rejected verification, and the contributor would be
         // told not_requested, losing the real state and the
-        // outcome of their own report.
+        // outcome of their own report. An annulled contribution
+        // is not reused: that report ended, and a fresh report
+        // asks anew.
         var standing = link == FamilyLink.HouseholdMember
             ? _externalContributions.FirstOrDefault(c =>
                 c.ActorId == actorId
@@ -324,20 +324,33 @@ public sealed class CareCase : AggregateRoot<Guid>
                     FamilyMemberVerificationStatus.Pending
                     or FamilyMemberVerificationStatus.Rejected)
             : null;
-        if (standing is not null)
-            return (standing, new FamilyReportAbsorption(
-                addedNeeds, updatedNeeds, 0, []), false);
-        var contribution = new ExternalFamilyContribution(
+        var contribution = standing ?? new ExternalFamilyContribution(
             Guid.NewGuid(), actorId, link, reportedAt);
         var verificationRequested = false;
-        if (link == FamilyLink.HouseholdMember
-            && !IsReporter(actorId)
-            && FirstReporterDeclaredHouseholdMember())
+        if (standing is null)
         {
-            contribution.RequestVerification(reportedAt);
-            verificationRequested = true;
+            if (link == FamilyLink.HouseholdMember
+                && !IsReporter(actorId)
+                && FirstReporterDeclaredHouseholdMember())
+            {
+                contribution.RequestVerification(reportedAt);
+                verificationRequested = true;
+            }
+            _externalContributions.Add(contribution);
         }
-        _externalContributions.Add(contribution);
+        // Effects are recorded as they land (Arlex, 2027-01-01):
+        // if the verification question goes unanswered for half
+        // an hour, the report is annulled entirely and exactly
+        // these summed requirements are reverted.
+        var (addedNeeds, updatedNeeds, effects) = AbsorbNeeds(
+            actorId, needs, resourcesAtScene, recordEffects: true);
+        contribution.RecordEffects(effects);
+        if (urgency.Level > Urgency.Level)
+        {
+            contribution.RecordUrgencyRaise(
+                Urgency.Level, Urgency.Reason, urgency.Level);
+            Urgency = urgency;
+        }
         return (contribution, new FamilyReportAbsorption(
             addedNeeds, updatedNeeds, 0, []), verificationRequested);
     }
@@ -390,32 +403,184 @@ public sealed class CareCase : AggregateRoot<Guid>
         return Result.Success(contribution);
     }
 
-    private (int AddedNeeds, int UpdatedNeeds) AbsorbNeeds(
+    /// <summary>
+    /// Annuls a second member's report whose verification went
+    /// unanswered for half an hour (Arlex, 2027-01-01): the
+    /// report is annulled entirely, including the requirements
+    /// it had already summed into the household report. Each
+    /// recorded effect is reverted — a need the contribution
+    /// created is removed unless another standing contribution
+    /// also declared it, a need it raised returns to what stood
+    /// before or to what other standing contributions declared
+    /// (whichever is larger), its note segment is withdrawn, a
+    /// resource at scene it declared is withdrawn, and an
+    /// urgency it raised returns to the previous level unless
+    /// someone else raised it further meanwhile. A need already
+    /// covered stays as history of help delivered; annulling a
+    /// report does not erase that. Contributions summed before
+    /// effects were recorded carry none, so only their state is
+    /// annulled — the previous quantities are unrecoverable and
+    /// are never invented. No access was ever granted, and none
+    /// is granted here.
+    /// </summary>
+    public Result<FamilyVerificationAnnulment>
+        AnnulPendingFamilyVerification(
+            Guid contributionId, DateTimeOffset now)
+    {
+        var contribution = Contribution(contributionId);
+        if (contribution is null)
+            return Result.Failure<FamilyVerificationAnnulment>(new Error(
+                "family_verification.not_found",
+                "No family contribution with that id on this report."));
+        if (!contribution.AnnulVerification(now))
+            return Result.Failure<FamilyVerificationAnnulment>(new Error(
+                "family_verification.not_pending",
+                "This verification is not pending: it was never " +
+                "requested or was already decided."));
+
+        var removedNeeds = 0; var revertedNeeds = 0;
+        var withdrawnResources = 0;
+        var otherEffects = _externalContributions
+            .Where(c => c.Id != contribution.Id
+                && c.VerificationStatus
+                    != FamilyMemberVerificationStatus.Annulled)
+            .SelectMany(c => c.Effects)
+            .ToList();
+        foreach (var group in contribution.Effects
+                     .Where(e => e.NeedId is not null)
+                     .GroupBy(e => e.NeedId!.Value))
+        {
+            var need = _needs.FirstOrDefault(n => n.Id == group.Key);
+            if (need is null || need.IsCovered)
+                continue;
+            var createdHere = group.Any(e => e.CreatedNeed);
+            var earliestPrevious = group
+                .Where(e => e.PreviousQuantity is not null)
+                .Select(e => e.PreviousQuantity!.Value)
+                .DefaultIfEmpty(0).Min();
+            var declaredHere = group.Max(e => e.DeclaredQuantity);
+            var declaredByOthers = otherEffects
+                .Where(e => e.NeedId == need.Id)
+                .Select(e => e.DeclaredQuantity)
+                .DefaultIfEmpty(0).Max();
+            var restoredQuantity = Math.Max(
+                createdHere ? 0 : earliestPrevious, declaredByOthers);
+            var restoredNote = need.Note;
+            foreach (var note in group
+                         .Where(e => e.NoteAdded
+                             && !string.IsNullOrWhiteSpace(e.DeclaredNote))
+                         .Select(e => e.DeclaredNote!.Trim())
+                         .Distinct())
+            {
+                var segments = (restoredNote ?? "")
+                    .Split(" | ", StringSplitOptions.RemoveEmptyEntries)
+                    .Where(s => s != note).ToList();
+                restoredNote = segments.Count == 0
+                    ? null : string.Join(" | ", segments);
+            }
+            if (restoredQuantity == 0)
+            {
+                _needs.Remove(need);
+                removedNeeds++;
+            }
+            else
+            {
+                // A quantity above everything this contribution
+                // declared was raised by someone else afterwards;
+                // annulling this report must not erase theirs.
+                need.Restore(
+                    need.Quantity > declaredHere
+                        ? need.Quantity : restoredQuantity,
+                    restoredNote);
+                revertedNeeds++;
+            }
+        }
+        foreach (var resourceId in contribution.Effects
+                     .Where(e => e.ResourceAtSceneId is not null)
+                     .Select(e => e.ResourceAtSceneId!.Value)
+                     .Distinct())
+        {
+            var resource = _resourcesAtScene
+                .FirstOrDefault(r => r.Id == resourceId);
+            if (resource is not null && _resourcesAtScene.Remove(resource))
+                withdrawnResources++;
+        }
+        if (contribution.UrgencyBeforeContribution is { } previousLevel
+            && contribution.ContributedUrgencyLevel is { } contributedLevel
+            && Urgency.Level == contributedLevel
+            && !_externalContributions.Any(c =>
+                c.Id != contribution.Id
+                && c.VerificationStatus
+                    != FamilyMemberVerificationStatus.Annulled
+                && c.ContributedUrgencyLevel == contributedLevel))
+            Urgency = Urgency.Of(previousLevel,
+                contribution.UrgencyReasonBeforeContribution);
+        return Result.Success(new FamilyVerificationAnnulment(
+            contribution, removedNeeds, revertedNeeds,
+            withdrawnResources));
+    }
+
+    private (int AddedNeeds, int UpdatedNeeds,
+        List<ExternalContributionEffect> Effects) AbsorbNeeds(
         Guid actorId,
         IReadOnlyList<(NeedType Type, int Quantity, string? Note)> needs,
-        IReadOnlyList<(NeedType Type, int Quantity, string? Note)> resourcesAtScene)
+        IReadOnlyList<(NeedType Type, int Quantity, string? Note)> resourcesAtScene,
+        bool recordEffects = false)
     {
         var addedNeeds = 0; var updatedNeeds = 0;
+        var effects = new List<ExternalContributionEffect>();
         foreach (var need in needs)
         {
             var existing = _needs.FirstOrDefault(n => n.Type == need.Type && !n.IsCovered);
             if (existing is null)
             {
-                _needs.Add(new CaseNeed(Guid.NewGuid(), need.Type, need.Quantity, need.Note));
+                var created = new CaseNeed(
+                    Guid.NewGuid(), need.Type, need.Quantity, need.Note);
+                _needs.Add(created);
                 addedNeeds++;
+                if (recordEffects)
+                    effects.Add(new ExternalContributionEffect(
+                        Guid.NewGuid(), created.Id, need.Type,
+                        need.Quantity, need.Note?.Trim(),
+                        createdNeed: true, previousQuantity: null,
+                        noteAdded: !string.IsNullOrWhiteSpace(need.Note),
+                        resourceAtSceneId: null));
             }
-            else if (existing.Absorb(need.Quantity, need.Note))
-                updatedNeeds++;
+            else
+            {
+                var previousQuantity = existing.Quantity;
+                var noteAdded = !string.IsNullOrWhiteSpace(need.Note)
+                    && !(existing.Note?.Contains(
+                        need.Note.Trim(), StringComparison.Ordinal)
+                        ?? false);
+                if (existing.Absorb(need.Quantity, need.Note))
+                    updatedNeeds++;
+                if (recordEffects)
+                    effects.Add(new ExternalContributionEffect(
+                        Guid.NewGuid(), existing.Id, need.Type,
+                        need.Quantity, need.Note?.Trim(),
+                        createdNeed: false, previousQuantity,
+                        noteAdded, resourceAtSceneId: null));
+            }
         }
         foreach (var resource in resourcesAtScene)
         {
             if (!_resourcesAtScene.Any(r => r.ProviderActorId == actorId
                     && r.Type == resource.Type))
-                _resourcesAtScene.Add(new ResourceAtScene(
+            {
+                var declared = new ResourceAtScene(
                     Guid.NewGuid(), actorId, resource.Type,
-                    resource.Quantity, resource.Note));
+                    resource.Quantity, resource.Note);
+                _resourcesAtScene.Add(declared);
+                if (recordEffects)
+                    effects.Add(new ExternalContributionEffect(
+                        Guid.NewGuid(), needId: null, resource.Type,
+                        resource.Quantity, resource.Note?.Trim(),
+                        createdNeed: false, previousQuantity: null,
+                        noteAdded: false, declared.Id));
+            }
         }
-        return (addedNeeds, updatedNeeds);
+        return (addedNeeds, updatedNeeds, effects);
     }
 
     private static bool SameValue(IncidentVariable existing, IncidentVariableInput input) =>
@@ -584,3 +749,10 @@ public sealed class CareCase : AggregateRoot<Guid>
 public sealed record FamilyReportAbsorption(
     int AddedNeeds, int UpdatedNeeds, int AddedVariables,
     IReadOnlyList<string> ConflictingVariableKeys);
+
+/// <summary>What an annulment reverted, for the audit: needs the
+/// annulled report had created and were removed, needs it had
+/// raised and were restored, and resources at scene withdrawn.</summary>
+public sealed record FamilyVerificationAnnulment(
+    ExternalFamilyContribution Contribution,
+    int RemovedNeeds, int RevertedNeeds, int WithdrawnResources);

@@ -78,12 +78,18 @@ public sealed class CareCaseConfiguration : IEntityTypeConfiguration<CareCase>
             .HasForeignKey("CareCaseId").OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(c => c.Observations).UsePropertyAccessMode(PropertyAccessMode.Field);
 
+        // Required FK: removing a need from the aggregate (an
+        // annulled report reverting its summed requirements,
+        // Arlex, 2027-01-01) deletes the row instead of
+        // orphaning it with a null case.
         builder.HasMany(c => c.Needs).WithOne()
-            .HasForeignKey("CareCaseId").OnDelete(DeleteBehavior.Cascade);
+            .HasForeignKey("CareCaseId").IsRequired()
+            .OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(c => c.Needs).UsePropertyAccessMode(PropertyAccessMode.Field);
 
         builder.HasMany(c => c.ResourcesAtScene).WithOne()
-            .HasForeignKey("CareCaseId").OnDelete(DeleteBehavior.Cascade);
+            .HasForeignKey("CareCaseId").IsRequired()
+            .OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(c => c.ResourcesAtScene).UsePropertyAccessMode(PropertyAccessMode.Field);
 
         builder.HasMany(c => c.Variables).WithOne()
@@ -202,5 +208,35 @@ public sealed class ExternalFamilyContributionConfiguration
         builder.Property(c => c.VerificationDecidedAt);
         builder.Property(c => c.VerificationDecidedByActorId);
         builder.HasIndex(c => c.VerificationStatus);
+        // Summed requirements recorded as they landed, so a
+        // report annulled for lack of an answer within half an
+        // hour reverts exactly them (Arlex, 2027-01-01).
+        builder.Property(c => c.UrgencyBeforeContribution)
+            .HasConversion<string>().HasMaxLength(32);
+        builder.Property(c => c.UrgencyReasonBeforeContribution)
+            .HasMaxLength(1000);
+        builder.Property(c => c.ContributedUrgencyLevel)
+            .HasConversion<string>().HasMaxLength(32);
+        builder.HasMany(c => c.Effects).WithOne()
+            .HasForeignKey("ExternalFamilyContributionId").IsRequired()
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(c => c.Effects)
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+public sealed class ExternalContributionEffectConfiguration
+    : IEntityTypeConfiguration<ExternalContributionEffect>
+{
+    public void Configure(
+        EntityTypeBuilder<ExternalContributionEffect> builder)
+    {
+        builder.ToTable("case_external_contribution_effects");
+        builder.HasKey(e => e.Id);
+        builder.Property(e => e.Id).ValueGeneratedNever();
+        builder.Property(e => e.Type).HasConversion<string>()
+            .HasMaxLength(32).IsRequired();
+        builder.Property(e => e.DeclaredNote).HasMaxLength(1000);
+        builder.HasIndex(e => e.NeedId);
     }
 }

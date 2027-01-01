@@ -67,6 +67,9 @@ public class FamilyMemberVerificationTests
             new FakeCurrentActor(actorId, ActorRole.Monitor, Scopes.CasesReadOwn),
             Audit);
 
+        public AnnulExpiredFamilyVerificationsHandler Sweep() => new(
+            Cases, new FakeUnitOfWork(), Events, Clock, Audit);
+
         public GetFamilyContributionResultHandler ResultFor(Guid actorId) => new(
             Cases,
             new FakeCurrentActor(actorId, ActorRole.Monitor, Scopes.CasesReadOwn));
@@ -424,6 +427,182 @@ public class FamilyMemberVerificationTests
         Assert.Single(still.Value.Pending);
     }
 
+    [Fact]
+    public async Task NoAnswerWithinHalfHour_ReportAnnulledEntirely()
+    {
+        // Arlex, 2027-01-01: media hora sin respuesta anula el
+        // segundo reporte por completo, requerimientos sumados
+        // incluidos.
+        var (world, mother, son, caseId, contributionId) =
+            await PendingWorld();
+        Assert.Contains(world.Cases.Store[caseId].Needs,
+            n => n.Type == NeedType.Blanket);
+
+        // Inside the window nothing is annulled yet.
+        world.Clock.UtcNow = Now.AddMinutes(29);
+        var early = await world.Sweep().HandleAsync(
+            new AnnulExpiredFamilyVerificationsCommand());
+        Assert.True(early.IsSuccess);
+        Assert.Equal(0, early.Value.Annulled);
+        Assert.Contains(world.Cases.Store[caseId].Needs,
+            n => n.Type == NeedType.Blanket);
+
+        // Half an hour with no answer: annulled entirely.
+        world.Clock.UtcNow = Now.AddMinutes(31);
+        var swept = await world.Sweep().HandleAsync(
+            new AnnulExpiredFamilyVerificationsCommand());
+        Assert.True(swept.IsSuccess);
+        Assert.Equal(1, swept.Value.Annulled);
+
+        var standing = world.Cases.Store[caseId];
+        // The need the son created is gone; the family's own
+        // report stands untouched.
+        Assert.DoesNotContain(standing.Needs,
+            n => n.Type == NeedType.Blanket);
+        Assert.Contains(standing.Needs,
+            n => n.Type == NeedType.Food && n.Quantity == 4);
+        Assert.False(standing.IsReporter(son.Id));
+        Assert.Equal(FamilyMemberVerificationStatus.Annulled,
+            standing.Contribution(contributionId)!.VerificationStatus);
+        Assert.Contains(world.Audit.Store, e => e.Decision
+            == CaseUnificationDecision.FamilyMemberVerificationAnnulled);
+        var notice = Assert.Single(world.Events.Published
+            .OfType<FamilyMemberVerificationAnnulled>());
+        Assert.Equal(son.Id, notice.PendingActorId);
+        Assert.Equal(contributionId, notice.ContributionId);
+
+        // The son learns his report was annulled, nothing else.
+        var result = await world.ResultFor(son.Id)
+            .HandleAsync(new GetFamilyContributionResultQuery(contributionId));
+        Assert.True(result.IsSuccess);
+        Assert.Equal("annulled", result.Value.ResultState);
+        Assert.Equal("annulled", result.Value.VerificationState);
+        Assert.Null(result.Value.CaseId);
+        var status = await world.StatusFor(son.Id)
+            .HandleAsync(new GetCaseStatusQuery(caseId));
+        Assert.True(status.IsFailure);
+
+        // Nothing pending, a late answer cannot revive it, and
+        // the sweep does not annul twice.
+        var pending = await world.ListFor(mother.Id)
+            .HandleAsync(new ListPendingFamilyVerificationsQuery());
+        Assert.Empty(pending.Value.Pending);
+        var late = await world.DecideFor(mother.Id).HandleAsync(
+            new DecideFamilyMemberVerificationCommand(contributionId, true));
+        Assert.True(late.IsFailure);
+        Assert.Equal("family_verification.annulled", late.Error.Code);
+        var again = await world.Sweep().HandleAsync(
+            new AnnulExpiredFamilyVerificationsCommand());
+        Assert.Equal(0, again.Value.Annulled);
+    }
+
+    [Fact]
+    public async Task Annulment_RevertsRaisedNeedNoteUrgencyAndResource()
+    {
+        var world = new World();
+        var mother = world.Person("María");
+        var son = world.Person("José");
+        var first = await world.CreateFor(mother.Id).HandleAsync(
+            FamilyReport(FamilyLink.HouseholdMember,
+                needs: [new NeedInput(NeedType.Food, 4, "sin lactosa")]));
+        Assert.True(first.IsSuccess);
+        var caseId = first.Value.CaseId;
+
+        // The son raises Food 4 -> 6 with his own note, creates
+        // Blanket, declares a resource at scene and raises the
+        // urgency to Critical.
+        var second = await world.CreateFor(son.Id).HandleAsync(
+            FamilyReport(FamilyLink.HouseholdMember,
+                needs:
+                [
+                    new NeedInput(NeedType.Food, 6, "sin gluten"),
+                    new NeedInput(NeedType.Blanket, 2)
+                ],
+                lat: 39.50283) with
+            {
+                Urgency = UrgencyLevel.Critical,
+                ResourcesAtScene =
+                    [new ResourceAtSceneInput(NeedType.Water, 3)]
+            });
+        Assert.True(second.IsSuccess);
+        var standing = world.Cases.Store[caseId];
+        Assert.Equal(6, standing.Needs
+            .Single(n => n.Type == NeedType.Food).Quantity);
+        Assert.Equal(UrgencyLevel.Critical, standing.Urgency.Level);
+        Assert.Single(standing.ResourcesAtScene);
+
+        world.Clock.UtcNow = Now.AddMinutes(31);
+        var swept = await world.Sweep().HandleAsync(
+            new AnnulExpiredFamilyVerificationsCommand());
+        Assert.Equal(1, swept.Value.Annulled);
+
+        // Everything the annulled report summed is reverted:
+        // quantity and note back to the family's, created need
+        // gone, resource withdrawn, urgency restored.
+        var food = standing.Needs.Single(n => n.Type == NeedType.Food);
+        Assert.Equal(4, food.Quantity);
+        Assert.Equal("sin lactosa", food.Note);
+        Assert.DoesNotContain(standing.Needs,
+            n => n.Type == NeedType.Blanket);
+        Assert.Empty(standing.ResourcesAtScene);
+        Assert.Equal(UrgencyLevel.High, standing.Urgency.Level);
+    }
+
+    [Fact]
+    public async Task AnswerAfterHalfHour_DoesNotReviveReport()
+    {
+        var (world, mother, son, caseId, contributionId) =
+            await PendingWorld();
+
+        // The mother answers, but after the half-hour window:
+        // refused, and the sweep still annuls entirely.
+        world.Clock.UtcNow = Now.AddMinutes(31);
+        var late = await world.DecideFor(mother.Id).HandleAsync(
+            new DecideFamilyMemberVerificationCommand(contributionId, true));
+        Assert.True(late.IsFailure);
+        Assert.Equal("family_verification.annulled", late.Error.Code);
+        Assert.False(world.Cases.Store[caseId].IsReporter(son.Id));
+
+        var swept = await world.Sweep().HandleAsync(
+            new AnnulExpiredFamilyVerificationsCommand());
+        Assert.Equal(1, swept.Value.Annulled);
+        Assert.DoesNotContain(world.Cases.Store[caseId].Needs,
+            n => n.Type == NeedType.Blanket);
+    }
+
+    [Fact]
+    public async Task FreshReportAfterAnnulment_AsksAnew()
+    {
+        var (world, mother, son, caseId, contributionId) =
+            await PendingWorld();
+        world.Clock.UtcNow = Now.AddMinutes(31);
+        await world.Sweep().HandleAsync(
+            new AnnulExpiredFamilyVerificationsCommand());
+
+        // A fresh report is a new report: it sums and asks
+        // anew, while the annulled one keeps its outcome.
+        var fresh = await world.CreateFor(son.Id).HandleAsync(
+            FamilyReport(FamilyLink.HouseholdMember,
+                needs: [new NeedInput(NeedType.Blanket, 2)],
+                lat: 39.50283));
+        Assert.True(fresh.IsSuccess);
+        Assert.True(fresh.Value.AddedToFamilyReport);
+        Assert.True(fresh.Value.FamilyVerificationPending);
+        Assert.Equal("pending", fresh.Value.FamilyVerificationState);
+        Assert.NotEqual(contributionId, fresh.Value.ContributionId);
+        Assert.Contains(world.Cases.Store[caseId].Needs,
+            n => n.Type == NeedType.Blanket);
+        Assert.Equal(2, world.Events.Published
+            .OfType<FamilyMemberVerificationRequested>().Count());
+
+        var annulledResult = await world.ResultFor(son.Id)
+            .HandleAsync(new GetFamilyContributionResultQuery(contributionId));
+        Assert.Equal("annulled", annulledResult.Value.ResultState);
+        var pending = await world.ListFor(mother.Id)
+            .HandleAsync(new ListPendingFamilyVerificationsQuery());
+        Assert.Single(pending.Value.Pending);
+    }
+
     /// <summary>Simulates losing the atomic claim to a concurrent
     /// decision: the claim never wins and the standing status is
     /// the winner's, read fresh.</summary>
@@ -464,6 +643,16 @@ public class FamilyMemberVerificationTests
                 Guid contributionId,
                 CancellationToken cancellationToken = default) =>
             Task.FromResult<FamilyMemberVerificationStatus?>(standing);
+        public Task<IReadOnlyList<CareCase>>
+            ListExpiredPendingFamilyVerificationsAsync(
+                DateTimeOffset requestedBefore, int limit,
+                CancellationToken cancellationToken = default) =>
+            inner.ListExpiredPendingFamilyVerificationsAsync(
+                requestedBefore, limit, cancellationToken);
+        public Task<bool> TryClaimFamilyMemberVerificationAnnulmentAsync(
+            Guid contributionId, DateTimeOffset now,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(false);
     }
 
     private static DecideFamilyMemberVerificationHandler LosingDecideFor(

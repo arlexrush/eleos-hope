@@ -58,7 +58,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "4.6";
+    public const string ConsoleSpecVersion = "4.7";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -304,10 +304,9 @@ public static class OnboardingEndpoints
             (`confirm_family_member`): pasa a ser miembro
             verificado del reporte del hogar, con acceso,
             y sus próximos reportes se unifican en él. Si
-            dice que no (`reject_family_member`) o no
-            responde, sigue externo sin ver nada de la
-            familia y solo conoce el resultado de su
-            reporte. El agente nunca decide por su
+            dice que no (`reject_family_member`), sigue
+            externo sin ver nada de la familia y solo
+            conoce el resultado de su reporte. El agente nunca decide por su
             persona ni confirma por sospecha.
             La v4.5 (Arlex, 2027-01-01, correcciones
             Copilot PR #79) endurece esa verificación:
@@ -328,6 +327,17 @@ public static class OnboardingEndpoints
             con el resultado de su contribución; nunca
             vuelve a «no solicitado» ni se pregunta otra
             vez.
+            La v4.7 (Arlex, 2027-01-01) pone plazo a esa
+            pregunta: si el primer miembro no responde en
+            media hora, el segundo reporte se anula por
+            completo, incluidos los requerimientos que ya
+            se habían sumado al reporte familiar, y el
+            segundo miembro recibe el aviso de la
+            anulación sin ver nada de la familia. Una
+            respuesta tardía no lo revive; si la necesidad
+            sigue, reporta otra vez y se pregunta de nuevo.
+            El evento complementario de la misma casa se
+            mantiene separado, sin unificar.
             **Si algo no está en la especificación, no se
             inventa, se pregunta.**
 
@@ -1084,6 +1094,13 @@ public static class OnboardingEndpoints
                   conserva su alcance territorial real y
                   el agente lo lee antes de afirmar
                   cobertura.
+            - [ ] C-32 Anulación sin respuesta: si el
+                  primer miembro no responde en media
+                  hora, el segundo reporte se anula por
+                  completo con sus requerimientos
+                  sumados revertidos, el segundo recibe
+                  el aviso sin acceso y una respuesta
+                  tardía no lo revive.
             - [ ] C-31 Corrección Copilot PR #80: si el
                   segundo miembro reporta otra vez con la
                   verificación pendiente o ya rechazada,

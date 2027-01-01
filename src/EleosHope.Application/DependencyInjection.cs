@@ -25,6 +25,7 @@ public static class DependencyInjection
         services.AddScoped<GetFamilyContributionResultHandler>();
         services.AddScoped<ListPendingFamilyVerificationsHandler>();
         services.AddScoped<DecideFamilyMemberVerificationHandler>();
+        services.AddScoped<AnnulExpiredFamilyVerificationsHandler>();
         services.AddScoped<ListMyIncidentsHandler>();
         services.AddScoped<TrackCaseResourcesHandler>();
         services.AddScoped<RecordOutcomeHandler>();

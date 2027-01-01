@@ -290,7 +290,7 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
-                    b.Property<Guid?>("CareCaseId")
+                    b.Property<Guid>("CareCaseId")
                         .HasColumnType("uuid");
 
                     b.Property<bool>("IsCovered")
@@ -343,6 +343,50 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
                     b.ToTable("case_reporters", "eleos");
                 });
 
+            modelBuilder.Entity("EleosHope.Domain.Cases.Entities.ExternalContributionEffect", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("CreatedNeed")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("DeclaredNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<int>("DeclaredQuantity")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ExternalFamilyContributionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("NeedId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("NoteAdded")
+                        .HasColumnType("boolean");
+
+                    b.Property<int?>("PreviousQuantity")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("ResourceAtSceneId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExternalFamilyContributionId");
+
+                    b.HasIndex("NeedId");
+
+                    b.ToTable("case_external_contribution_effects", "eleos");
+                });
+
             modelBuilder.Entity("EleosHope.Domain.Cases.Entities.ExternalFamilyContribution", b =>
                 {
                     b.Property<Guid>("Id")
@@ -354,6 +398,10 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("CareCaseId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("ContributedUrgencyLevel")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
                     b.Property<string>("Link")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -361,6 +409,14 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset>("ReportedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UrgencyBeforeContribution")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("UrgencyReasonBeforeContribution")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
 
                     b.Property<DateTimeOffset?>("VerificationDecidedAt")
                         .HasColumnType("timestamp with time zone");
@@ -456,7 +512,7 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
-                    b.Property<Guid?>("CareCaseId")
+                    b.Property<Guid>("CareCaseId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("Note")
@@ -1183,7 +1239,8 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
                     b.HasOne("EleosHope.Domain.Cases.Aggregates.CareCase", null)
                         .WithMany("Needs")
                         .HasForeignKey("CareCaseId")
-                        .OnDelete(DeleteBehavior.Cascade);
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("EleosHope.Domain.Cases.Entities.CaseReporter", b =>
@@ -1192,6 +1249,15 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
                         .WithMany("Reporters")
                         .HasForeignKey("CareCaseId")
                         .OnDelete(DeleteBehavior.Cascade);
+                });
+
+            modelBuilder.Entity("EleosHope.Domain.Cases.Entities.ExternalContributionEffect", b =>
+                {
+                    b.HasOne("EleosHope.Domain.Cases.Entities.ExternalFamilyContribution", null)
+                        .WithMany("Effects")
+                        .HasForeignKey("ExternalFamilyContributionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("EleosHope.Domain.Cases.Entities.ExternalFamilyContribution", b =>
@@ -1223,7 +1289,8 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
                     b.HasOne("EleosHope.Domain.Cases.Aggregates.CareCase", null)
                         .WithMany("ResourcesAtScene")
                         .HasForeignKey("CareCaseId")
-                        .OnDelete(DeleteBehavior.Cascade);
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("EleosHope.Domain.Coordination.Entities.CommitmentLeg", b =>
@@ -1472,6 +1539,11 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
                     b.Navigation("ResourcesAtScene");
 
                     b.Navigation("Variables");
+                });
+
+            modelBuilder.Entity("EleosHope.Domain.Cases.Entities.ExternalFamilyContribution", b =>
+                {
+                    b.Navigation("Effects");
                 });
 
             modelBuilder.Entity("EleosHope.Domain.Coordination.Aggregates.Commitment", b =>

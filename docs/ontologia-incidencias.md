@@ -616,3 +616,41 @@ información privada de la familia a monitores externos.
   resultado externo con `rejected`), nunca `not_requested`.
 - No se pregunta otra vez ni se repiten auditoría de solicitud
   ni aviso: una sola pregunta por persona y reporte, como antes.
+
+## Anulación sin respuesta (2027-01-01, spec v4.7, C-32)
+
+Decisión de Arlex: si el primer miembro no responde la
+verificación del segundo en media hora, se anula el segundo
+reporte por completo. El evento complementario de la misma
+casa se mantiene separado, sin unificar: el recurso llegará
+si se pone a disposición.
+
+- El plazo es de media hora desde que se hizo la pregunta; un
+  reporte repetido mientras está pendiente no lo extiende.
+  Una respuesta tardía no revive el reporte: decidir tras el
+  plazo se rechaza como anulado.
+- La anulación incluye los requerimientos que ya se habían
+  sumado al reporte familiar. Para poder revertirlos, cada
+  contribución registra sus efectos al sumarse (necesidad
+  creada o elevada, cantidad y nota previas, recurso en escena
+  declarado, urgencia previa). Al anular: la necesidad creada
+  se retira salvo que otra contribución vigente también la
+  haya declarado; la necesidad elevada vuelve a lo que había
+  o a lo declarado por otras contribuciones vigentes, lo
+  mayor; su segmento de nota se retira; el recurso en escena
+  declarado se retira; la urgencia vuelve al nivel previo si
+  nadie la subió más después. Una necesidad ya cubierta se
+  conserva como historia de la ayuda entregada.
+- Límite honesto: las contribuciones sumadas antes de este
+  registro de efectos no lo tienen; de ellas solo se anula el
+  estado, porque las cantidades previas son irrecuperables y
+  nunca se inventan.
+- El barrido periódico del Worker reclama cada anulación con
+  la misma transición atómica de un solo ganador que la
+  decisión: una respuesta y el barrido no pueden ganar ambos.
+  Auditoría `FamilyMemberVerificationAnnulled` y aviso al
+  segundo miembro por su canal, sin id del caso ni detalles
+  de la familia; su resultado dice `annulled`. Sin acceso en
+  ningún momento.
+- Un reporte nuevo tras la anulación es un reporte nuevo:
+  suma y pregunta otra vez. El anulado conserva su resultado.

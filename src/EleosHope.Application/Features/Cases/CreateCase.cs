@@ -296,8 +296,9 @@ public sealed class CreateCaseHandler(
             // agent's inbox, whether this person is of their
             // house — with the minimum to recognise them, their
             // name. Until they confirm, the contributor stays
-            // external with no access; rejection or silence keeps
-            // them external.
+            // external with no access; rejection keeps them
+            // external, and no answer within half an hour
+            // annuls their report entirely (Arlex, 2027-01-01).
             var verificationPending = contribution.VerificationStatus
                 == FamilyMemberVerificationStatus.Pending;
             var verificationRejected = contribution.VerificationStatus
@@ -307,6 +308,7 @@ public sealed class CreateCaseHandler(
                 FamilyMemberVerificationStatus.Pending => "pending",
                 FamilyMemberVerificationStatus.Rejected => "rejected",
                 FamilyMemberVerificationStatus.Confirmed => "confirmed",
+                FamilyMemberVerificationStatus.Annulled => "annulled",
                 _ => "not_requested"
             };
             // Audit and notice only when the question is new: a
@@ -369,7 +371,10 @@ public sealed class CreateCaseHandler(
                           "their house; if they confirm, you become " +
                           "a verified member with access to the " +
                           "household report. Until then you have " +
-                          "no access."
+                          "no access, and if they do not answer " +
+                          "within half an hour your report is " +
+                          "annulled entirely, summed requirements " +
+                          "included."
                         : verificationRejected
                             ? " The first household reporter did " +
                               "not confirm you are of their house, " +
