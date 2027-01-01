@@ -176,9 +176,10 @@ public class FamilyUnificationTests
     public async Task ConflictingVariable_KeepsStandingValue_Audited()
     {
         var world = new World();
-        await world.HandlerFor(Guid.NewGuid()).HandleAsync(HouseholdFood());
+        var reporter = Guid.NewGuid();
+        await world.HandlerFor(reporter).HandleAsync(HouseholdFood());
 
-        var second = await world.HandlerFor(Guid.NewGuid()).HandleAsync(
+        var second = await world.HandlerFor(reporter).HandleAsync(
             HouseholdFood(variables:
             [
                 new IncidentVariableInput("householdSize", NumberValue: 5),
