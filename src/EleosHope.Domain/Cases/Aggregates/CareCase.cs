@@ -40,6 +40,7 @@ public sealed class CareCase : AggregateRoot<Guid>
     private readonly List<ResourceAtScene> _resourcesAtScene = [];
     private readonly List<IncidentVariable> _variables = [];
     private readonly List<CaseReporter> _reporters = [];
+    private readonly List<ExternalFamilyContribution> _externalContributions = [];
     private Territory? _territory = Territory.Empty;
 
     // For EF Core materialisation.
@@ -110,6 +111,17 @@ public sealed class CareCase : AggregateRoot<Guid>
     /// <summary>Everyone who reported this incident; several members
     /// of one household after a unification (Slice 3).</summary>
     public IReadOnlyCollection<CaseReporter> Reporters => _reporters.AsReadOnly();
+    /// <summary>External monitors whose requirements were summed into
+    /// this family report (Arlex, 2027-01-01). Contributors are not
+    /// reporters: no case access, no exact point, no household
+    /// variables — only the outcome of their own report.</summary>
+    public IReadOnlyCollection<ExternalFamilyContribution> ExternalContributions =>
+        _externalContributions.AsReadOnly();
+
+    /// <summary>The contribution with this id, when it belongs to
+    /// this case; the outcome query checks its owner separately.</summary>
+    public ExternalFamilyContribution? Contribution(Guid contributionId) =>
+        _externalContributions.FirstOrDefault(c => c.Id == contributionId);
 
     /// <summary>True for the first reporter and for every member whose
     /// report was unified into this case.</summary>
@@ -175,7 +187,8 @@ public sealed class CareCase : AggregateRoot<Guid>
         IncidentLayer? layer = null,
         string? language = null,
         IReadOnlyList<IncidentVariableInput>? variables = null,
-        Territory? territory = null)
+        Territory? territory = null,
+        FamilyLink? familyLink = null)
     {
         if (peopleCount < 1)
             return Result.Failure<CareCase>(new Error("case.people_count", "At least one person must be reported."));
@@ -205,7 +218,8 @@ public sealed class CareCase : AggregateRoot<Guid>
             definition.Layer, type, normalizedLanguage, territory);
         careCase._variables.AddRange(validated.Value);
         careCase._reporters.Add(new CaseReporter(
-            Guid.NewGuid(), reportedByActorId, reportedAt));
+            Guid.NewGuid(), reportedByActorId, reportedAt,
+            definition.Layer == IncidentLayer.Family ? familyLink : null));
         careCase.Raise(new CaseReported(careCase.Id, reportedByActorId, publicLocation.Area));
         return Result.Success(careCase);
     }
@@ -230,28 +244,10 @@ public sealed class CareCase : AggregateRoot<Guid>
         Guid reporterActorId, DateTimeOffset reportedAt, int peopleCount,
         Urgency urgency, IReadOnlyList<(NeedType Type, int Quantity, string? Note)> needs,
         IReadOnlyList<(NeedType Type, int Quantity, string? Note)> resourcesAtScene,
-        IReadOnlyList<IncidentVariableInput> variables, string? description)
+        IReadOnlyList<IncidentVariableInput> variables, string? description,
+        FamilyLink? link = null)
     {
-        var addedNeeds = 0; var updatedNeeds = 0;
-        foreach (var need in needs)
-        {
-            var existing = _needs.FirstOrDefault(n => n.Type == need.Type && !n.IsCovered);
-            if (existing is null)
-            {
-                _needs.Add(new CaseNeed(Guid.NewGuid(), need.Type, need.Quantity, need.Note));
-                addedNeeds++;
-            }
-            else if (existing.Absorb(need.Quantity, need.Note))
-                updatedNeeds++;
-        }
-        foreach (var resource in resourcesAtScene)
-        {
-            if (!_resourcesAtScene.Any(r => r.ProviderActorId == reporterActorId
-                    && r.Type == resource.Type))
-                _resourcesAtScene.Add(new ResourceAtScene(
-                    Guid.NewGuid(), reporterActorId, resource.Type,
-                    resource.Quantity, resource.Note));
-        }
+        var (addedNeeds, updatedNeeds) = AbsorbNeeds(reporterActorId, needs, resourcesAtScene);
         var addedVariables = 0; var conflicts = new List<string>();
         foreach (var input in variables)
         {
@@ -272,12 +268,70 @@ public sealed class CareCase : AggregateRoot<Guid>
         if (peopleCount > PeopleCount) PeopleCount = peopleCount;
         if (urgency.Level > Urgency.Level) Urgency = urgency;
         if (!IsReporter(reporterActorId))
-            _reporters.Add(new CaseReporter(Guid.NewGuid(), reporterActorId, reportedAt));
+            _reporters.Add(new CaseReporter(
+                Guid.NewGuid(), reporterActorId, reportedAt, link));
         if (!string.IsNullOrWhiteSpace(description))
             _observations.Add(new Observation(
                 Guid.NewGuid(), reporterActorId, reportedAt, description.Trim()));
         return new FamilyReportAbsorption(
             addedNeeds, updatedNeeds, addedVariables, conflicts);
+    }
+
+    /// <summary>
+    /// Sums an external monitor's requirements into this family
+    /// report (Arlex, 2027-01-01): the family already reported the
+    /// same event, so Eleos adds what the monitor observed instead
+    /// of opening a duplicate incident. Only requirements travel —
+    /// needs and resources at scene, urgency raised when higher.
+    /// Household variables, people count and description do not:
+    /// an unverified outsider must not rewrite the household's own
+    /// data. The contributor is recorded as a contribution, never
+    /// as a reporter, so no access to the case, its exact point or
+    /// its variables is granted; they may only ask for the outcome
+    /// of their own report by contribution id.
+    /// </summary>
+    public (ExternalFamilyContribution Contribution, FamilyReportAbsorption Absorption)
+        AbsorbExternalRequirements(
+            Guid actorId, FamilyLink link, DateTimeOffset reportedAt,
+            Urgency urgency,
+            IReadOnlyList<(NeedType Type, int Quantity, string? Note)> needs,
+            IReadOnlyList<(NeedType Type, int Quantity, string? Note)> resourcesAtScene)
+    {
+        var (addedNeeds, updatedNeeds) = AbsorbNeeds(actorId, needs, resourcesAtScene);
+        if (urgency.Level > Urgency.Level) Urgency = urgency;
+        var contribution = new ExternalFamilyContribution(
+            Guid.NewGuid(), actorId, link, reportedAt);
+        _externalContributions.Add(contribution);
+        return (contribution, new FamilyReportAbsorption(
+            addedNeeds, updatedNeeds, 0, []));
+    }
+
+    private (int AddedNeeds, int UpdatedNeeds) AbsorbNeeds(
+        Guid actorId,
+        IReadOnlyList<(NeedType Type, int Quantity, string? Note)> needs,
+        IReadOnlyList<(NeedType Type, int Quantity, string? Note)> resourcesAtScene)
+    {
+        var addedNeeds = 0; var updatedNeeds = 0;
+        foreach (var need in needs)
+        {
+            var existing = _needs.FirstOrDefault(n => n.Type == need.Type && !n.IsCovered);
+            if (existing is null)
+            {
+                _needs.Add(new CaseNeed(Guid.NewGuid(), need.Type, need.Quantity, need.Note));
+                addedNeeds++;
+            }
+            else if (existing.Absorb(need.Quantity, need.Note))
+                updatedNeeds++;
+        }
+        foreach (var resource in resourcesAtScene)
+        {
+            if (!_resourcesAtScene.Any(r => r.ProviderActorId == actorId
+                    && r.Type == resource.Type))
+                _resourcesAtScene.Add(new ResourceAtScene(
+                    Guid.NewGuid(), actorId, resource.Type,
+                    resource.Quantity, resource.Note));
+        }
+        return (addedNeeds, updatedNeeds);
     }
 
     private static bool SameValue(IncidentVariable existing, IncidentVariableInput input) =>

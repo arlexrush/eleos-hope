@@ -97,6 +97,14 @@ public sealed class CareCaseConfiguration : IEntityTypeConfiguration<CareCase>
         builder.HasMany(c => c.Reporters).WithOne()
             .HasForeignKey("CareCaseId").OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(c => c.Reporters).UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        // External family contributions (Arlex, 2027-01-01):
+        // requirements summed into the family's report from
+        // outside, with no reporter access attached.
+        builder.HasMany(c => c.ExternalContributions).WithOne()
+            .HasForeignKey("CareCaseId").OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(c => c.ExternalContributions)
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }
 
@@ -162,5 +170,23 @@ public sealed class CaseReporterConfiguration : IEntityTypeConfiguration<CaseRep
         builder.Property(r => r.ActorId).IsRequired();
         builder.HasIndex("CareCaseId", nameof(CaseReporter.ActorId)).IsUnique();
         builder.HasIndex(r => r.ActorId);
+        // Declared link with the family (Arlex, 2027-01-01).
+        builder.Property(r => r.Link).HasConversion<string>().HasMaxLength(32);
+    }
+}
+
+public sealed class ExternalFamilyContributionConfiguration
+    : IEntityTypeConfiguration<ExternalFamilyContribution>
+{
+    public void Configure(EntityTypeBuilder<ExternalFamilyContribution> builder)
+    {
+        builder.ToTable("case_external_contributions");
+        builder.HasKey(c => c.Id);
+        builder.Property(c => c.Id).ValueGeneratedNever();
+        builder.Property(c => c.ActorId).IsRequired();
+        builder.HasIndex(c => c.ActorId);
+        builder.Property(c => c.Link).HasConversion<string>()
+            .HasMaxLength(32).IsRequired();
+        builder.Property(c => c.ReportedAt).IsRequired();
     }
 }

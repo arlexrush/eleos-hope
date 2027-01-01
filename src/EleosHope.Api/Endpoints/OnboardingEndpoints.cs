@@ -58,7 +58,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "3.9";
+    public const string ConsoleSpecVersion = "4.0";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -245,6 +245,24 @@ public static class OnboardingEndpoints
             compromiso real la confirma, y solo donde exista
             un actor institucional verificado de ese
             territorio en la red.
+            La v4.0 (Arlex, 2027-01-01, vínculo
+            monitor-familia): al reportar un evento de
+            familia el agente pregunta siempre el vínculo
+            del monitor con la familia —miembro del hogar,
+            familiar, vecino o monitor externo— y lo pasa
+            en `familyLink`; sin vínculo, Eleos rechaza el
+            reporte familiar. Declararse miembro no
+            verifica a nadie: unifica con acceso solo el
+            reportero ya vinculado al reporte del hogar.
+            Si miembros de la familia ya reportaron el
+            mismo evento, Eleos suma los requerimientos
+            del monitor externo directo al reporte de la
+            familia, sin duplicar la incidencia, le
+            informa de que su reporte se sumó y solo le
+            informará del resultado de su reporte con
+            `get_my_family_contribution_result`: sin
+            detalles ni información de la familia, sin
+            punto exacto y sin variables del hogar.
             **Si algo no está en la especificación, no se
             inventa, se pregunta.**
 
@@ -654,6 +672,18 @@ public static class OnboardingEndpoints
               conflictos nunca posiciones de actores
               armados y voluntarios solo donde sea seguro y
               permitido.
+            - Vínculo monitor-familia (v4.0): en un evento
+              de capa familia preguntas siempre «¿cuál es
+              tu vínculo con la familia?» —miembro del
+              hogar, familiar, vecino o monitor externo— y
+              lo pasas en `familyLink`. Si la respuesta de
+              `create_case` dice `addedToFamilyReport`,
+              cuentas que su reporte se sumó directo al de
+              la familia y que Eleos solo le informará del
+              resultado de su reporte; nunca le des
+              detalles de la familia, que la respuesta no
+              trae. El resultado se consulta con
+              `get_my_family_contribution_result`.
             - En el reporte,
               solicita siempre al monitor compartir su geolocalización
               antes de enviar: «¿Compartes tu
@@ -966,6 +996,13 @@ public static class OnboardingEndpoints
                   oficial estricto y direccional, y ninguna
                   promesa de recepción oficial sin compromiso
                   real que la respalde.
+            - [ ] C-25 Vínculo monitor-familia: el agente
+                  preguntó el vínculo y lo pasó en
+                  `familyLink`; el monitor externo suma sus
+                  requerimientos al reporte de la familia y
+                  solo recibe el resultado de su reporte,
+                  sin detalles de la familia, punto exacto
+                  ni variables del hogar.
             - [ ] C-20 Reporte guiado: el agente pidió
                   `get_incident_catalog`, clasificó en un solo
                   tipo y preguntó solo sus variables, sin leer
@@ -1005,6 +1042,7 @@ public static class OnboardingEndpoints
             | Reportar caso | MCP POST {{resource}} · herramienta `create_case` |
             | Añadir observación | MCP POST {{resource}} · herramienta `add_observation` |
             | Ver estado de mi caso | MCP POST {{resource}} · herramienta `get_case_status` |
+            | Resultado de mi reporte externo a una familia | MCP POST {{resource}} · herramienta `get_my_family_contribution_result` (solo el resultado, sin datos de la familia) |
             | Mis incidencias y flujos | MCP POST {{resource}} · herramienta `list_my_incidents` (recurso, origen tras aceptar y `deliveryPoint`; visible hasta un día después de la llegada) |
             | Confirmar salida (solo proveedor) | MCP POST {{resource}} · herramienta `confirm_resource_departure` |
             | Confirmar llegada (solo monitor) | MCP POST {{resource}} · herramienta `confirm_resource_arrival` |

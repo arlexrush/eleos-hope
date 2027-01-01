@@ -13,5 +13,11 @@ public enum CaseUnificationDecision
     /// <summary>Relation was doubtful: nothing was merged, the new
     /// report stands on its own and is flagged as a possible
     /// duplicate of the related case for human follow-up.</summary>
-    FlaggedPossibleDuplicate
+    FlaggedPossibleDuplicate,
+
+    /// <summary>An external monitor's requirements were summed into
+    /// the family's standing report (Arlex, 2027-01-01): no second
+    /// case, and no access granted to the contributor — they learn
+    /// only the outcome of their own report.</summary>
+    ExternalContributionAdded
 }

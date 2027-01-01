@@ -37,7 +37,8 @@ public class FamilyUnificationTests
     private static CreateCaseCommand HouseholdFood(
         double lat = 39.5028, double lon = -0.4186, string area = "Benimàmet",
         NeedInput[]? needs = null, IncidentVariableInput[]? variables = null,
-        IncidentEventType type = IncidentEventType.HouseholdWithoutFood) => new(
+        IncidentEventType type = IncidentEventType.HouseholdWithoutFood,
+        FamilyLink? link = FamilyLink.HouseholdMember) => new(
         lat, lon, area, 4, UrgencyLevel.High, ConsentStatus.Granted,
         needs ?? [new NeedInput(NeedType.Food, 4)],
         [],
@@ -46,13 +47,16 @@ public class FamilyUnificationTests
         [
             new IncidentVariableInput("householdSize", NumberValue: 4),
             new IncidentVariableInput("hasMinors", BoolValue: true),
-        ]);
+        ], FamilyLink: link);
 
     [Fact]
-    public async Task SecondMemberUnverified_DoesNotMergeNorGainAccess()
+    public async Task SecondMemberUnverified_RequirementsAdded_NoAccessGranted()
     {
-        // Copilot review PR #64: proximity alone never merges a
-        // report into another household's case nor grants access.
+        // Copilot review PR #64 + vínculo monitor-familia (Arlex,
+        // 2027-01-01): proximity and a declared HouseholdMember
+        // link never grant access to another household's report,
+        // but the requirements are summed into the family's
+        // report from outside instead of duplicating the incident.
         var world = new World();
         var mother = Guid.NewGuid();
         var father = Guid.NewGuid();
@@ -65,12 +69,22 @@ public class FamilyUnificationTests
 
         Assert.True(second.IsSuccess);
         Assert.False(second.Value.Unified);
-        Assert.Equal(first.Value.CaseId, second.Value.PossibleDuplicateOfCaseId);
-        Assert.Equal(2, world.Cases.Store.Count);
-        var standing = world.Cases.Store[first.Value.CaseId];
+        Assert.True(second.Value.AddedToFamilyReport);
+        Assert.NotNull(second.Value.ContributionId);
+        // No family case id, no household variables: only his echo.
+        Assert.NotEqual(first.Value.CaseId, second.Value.CaseId);
+        Assert.Equal(second.Value.ContributionId, second.Value.CaseId);
+        Assert.Null(second.Value.PossibleDuplicateOfCaseId);
+        var standing = Assert.Single(world.Cases.Store.Values);
         Assert.True(standing.IsReporter(mother));
         Assert.False(standing.IsReporter(father));
-        Assert.DoesNotContain(standing.Needs, n => n.Type == NeedType.Transport);
+        Assert.Contains(standing.Needs, n => n.Type == NeedType.Transport);
+        var contribution = Assert.Single(standing.ExternalContributions);
+        Assert.Equal(father, contribution.ActorId);
+        Assert.Equal(FamilyLink.HouseholdMember, contribution.Link);
+        var audit = Assert.Single(world.Audit.Store);
+        Assert.Equal(
+            CaseUnificationDecision.ExternalContributionAdded, audit.Decision);
     }
 
     [Fact]
