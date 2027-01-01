@@ -34,5 +34,11 @@ public enum CaseUnificationDecision
 
     /// <summary>The first household reporter said the pending
     /// contributor is not of their house; they stay external.</summary>
-    FamilyMemberVerificationRejected
+    FamilyMemberVerificationRejected,
+
+    /// <summary>The first household reporter did not answer
+    /// within half an hour: the second report was annulled
+    /// entirely, summed requirements reverted (Arlex,
+    /// 2027-01-01).</summary>
+    FamilyMemberVerificationAnnulled
 }

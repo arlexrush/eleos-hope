@@ -64,6 +64,35 @@ internal sealed class FakeCareCaseRepository : ICareCaseRepository
         Task.FromResult(Store.Values
             .Select(c => c.Contribution(contributionId))
             .FirstOrDefault(c => c is not null)?.VerificationStatus);
+    public Task<IReadOnlyList<CareCase>>
+        ListExpiredPendingFamilyVerificationsAsync(
+            DateTimeOffset requestedBefore, int limit,
+            CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<CareCase>>(Store.Values
+            .Where(c => c.PendingFamilyVerifications.Any(x =>
+                x.VerificationRequestedAt is { } requestedAt
+                && requestedAt <= requestedBefore))
+            .Take(limit)
+            .ToList());
+    public Task<bool> TryClaimFamilyMemberVerificationAnnulmentAsync(
+        Guid contributionId, DateTimeOffset now,
+        CancellationToken cancellationToken = default)
+    {
+        // Mirrors the atomic conditional update: only a
+        // still-pending verification can be claimed for
+        // annulment, and only once across decision and
+        // annulment claims. The domain annulment that follows
+        // applies the state.
+        var contribution = Store.Values
+            .Select(c => c.Contribution(contributionId))
+            .FirstOrDefault(c => c is not null);
+        if (contribution is null
+            || contribution.VerificationStatus
+                != FamilyMemberVerificationStatus.Pending
+            || !_claimedVerifications.Add(contributionId))
+            return Task.FromResult(false);
+        return Task.FromResult(true);
+    }
 }
 
 internal sealed class FakeProviderRepository : IProviderRepository

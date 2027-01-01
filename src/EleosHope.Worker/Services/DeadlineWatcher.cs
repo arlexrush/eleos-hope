@@ -1,3 +1,4 @@
+using EleosHope.Application.Features.Cases;
 using EleosHope.Application.Features.Coordination;
 using EleosHope.Application.Features.Notifications;
 using Microsoft.Extensions.Options;
@@ -16,7 +17,11 @@ namespace EleosHope.Worker.Services;
 /// idempotent — pending waves wait, declined offers are never retried,
 /// and an offer expired unanswered is re-asked only when no untried
 /// viable offer remains — so running it every interval only proposes
-/// what events missed or what a later wave owes.
+/// what events missed or what a later wave owes. The same tick
+/// annuls second-member family verifications the first household
+/// reporter did not answer within half an hour (Arlex,
+/// 2027-01-01): that report is annulled entirely, summed
+/// requirements included, and the second member is notified.
 /// </summary>
 public sealed class DeadlineWatcher(
     IServiceScopeFactory scopeFactory,
@@ -53,6 +58,19 @@ public sealed class DeadlineWatcher(
                 // proposal event re-emitted; the inbox dedupes by
                 // commitment, so a late original delivery cannot double
                 // the notice (real failure 2026-12-30).
+                var annulments = scope.ServiceProvider
+                    .GetRequiredService<AnnulExpiredFamilyVerificationsHandler>();
+                var annulled = await annulments.HandleAsync(
+                    new AnnulExpiredFamilyVerificationsCommand(), stoppingToken);
+                if (annulled.IsSuccess && annulled.Value.Annulled > 0)
+                    logger.LogInformation(
+                        "Annulled {Count} second-member report(s) unanswered within half an hour.",
+                        annulled.Value.Annulled);
+                else if (annulled.IsFailure)
+                    logger.LogWarning(
+                        "Family verification annulment sweep failed: {Error}",
+                        annulled.Error.Message);
+
                 var notices = scope.ServiceProvider
                     .GetRequiredService<EnsureProposalNoticesHandler>();
                 var recovered = await notices.HandleAsync(stoppingToken);

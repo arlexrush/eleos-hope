@@ -129,7 +129,7 @@ public sealed class ConsoleEmbedPassTests
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(
             "https://mcp.eleoshope.org/mcp", "https://auth.eleoshope.org");
-        Assert.Equal("4.6", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.7", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("pase de un solo uso", spec);
         Assert.Contains("get_console_embed_link", spec);
         Assert.Contains("caduca en minutos, se canjea", spec);

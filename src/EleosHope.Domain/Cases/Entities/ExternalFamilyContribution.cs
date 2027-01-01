@@ -20,11 +20,14 @@ namespace EleosHope.Domain.Cases.Entities;
 /// first household reporter. While the question is pending they
 /// stay external; on confirmation they become a reporter of the
 /// household report with access, and this record keeps how that
-/// verification was decided. On rejection — or with no answer —
-/// they remain external.
+/// verification was decided. On rejection they remain external.
+/// With no answer within half an hour the report is annulled
+/// entirely (Arlex, 2027-01-01): the requirements it summed are
+/// reverted from the effects recorded here as they landed.
 /// </summary>
 public sealed class ExternalFamilyContribution : Entity<Guid>
 {
+    private readonly List<ExternalContributionEffect> _effects = [];
     // For EF Core materialisation.
     private ExternalFamilyContribution() { }
 
@@ -48,8 +51,41 @@ public sealed class ExternalFamilyContribution : Entity<Guid>
     public DateTimeOffset? VerificationRequestedAt { get; private set; }
     public DateTimeOffset? VerificationDecidedAt { get; private set; }
     /// <summary>The first household reporter who confirmed or
-    /// rejected; null while undecided.</summary>
+    /// rejected; null while undecided, and null when the report
+    /// was annulled for lack of an answer — nobody decided.</summary>
     public Guid? VerificationDecidedByActorId { get; private set; }
+    /// <summary>Requirements this contribution summed, as they
+    /// landed, so an annulment can revert exactly them.</summary>
+    public IReadOnlyCollection<ExternalContributionEffect> Effects =>
+        _effects.AsReadOnly();
+    /// <summary>Urgency that stood before this contribution first
+    /// raised it; null when it never raised the urgency.</summary>
+    public UrgencyLevel? UrgencyBeforeContribution { get; private set; }
+    public string? UrgencyReasonBeforeContribution { get; private set; }
+    /// <summary>Highest urgency level this contribution declared
+    /// when it raised the case urgency.</summary>
+    public UrgencyLevel? ContributedUrgencyLevel { get; private set; }
+
+    internal void RecordEffects(
+        IEnumerable<ExternalContributionEffect> effects) =>
+        _effects.AddRange(effects);
+
+    internal void RecordUrgencyRaise(
+        UrgencyLevel previousLevel, string? previousReason,
+        UrgencyLevel contributedLevel)
+    {
+        // Keep the earliest standing urgency: repeat reports of
+        // the same contribution annul back to what stood before
+        // the first of them, not to an intermediate raise.
+        if (UrgencyBeforeContribution is null)
+        {
+            UrgencyBeforeContribution = previousLevel;
+            UrgencyReasonBeforeContribution = previousReason;
+        }
+        if (ContributedUrgencyLevel is null
+            || contributedLevel > ContributedUrgencyLevel)
+            ContributedUrgencyLevel = contributedLevel;
+    }
 
     internal void RequestVerification(DateTimeOffset now)
     {
@@ -70,6 +106,20 @@ public sealed class ExternalFamilyContribution : Entity<Guid>
             : FamilyMemberVerificationStatus.Rejected;
         VerificationDecidedAt = now;
         VerificationDecidedByActorId = decidedByActorId;
+        return true;
+    }
+
+    /// <summary>Annuls a still-pending verification whose answer
+    /// never came within half an hour (Arlex, 2027-01-01).
+    /// Returns false when it was not pending, changing nothing.
+    /// The aggregate reverts the summed requirements.</summary>
+    internal bool AnnulVerification(DateTimeOffset now)
+    {
+        if (VerificationStatus != FamilyMemberVerificationStatus.Pending)
+            return false;
+        VerificationStatus = FamilyMemberVerificationStatus.Annulled;
+        VerificationDecidedAt = now;
+        VerificationDecidedByActorId = null;
         return true;
     }
 }

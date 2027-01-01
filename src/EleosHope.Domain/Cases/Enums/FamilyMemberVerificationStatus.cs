@@ -8,11 +8,12 @@ namespace EleosHope.Domain.Cases.Enums;
 /// and the first household reporter is asked through their agent
 /// whether that person is of their house. Only their explicit
 /// confirmation verifies the second member, who then unifies with
-/// access as a reporter of the household report. Rejection — or no
-/// answer — leaves the contributor external: requirements summed,
-/// nothing of the family visible, only the outcome of their own
-/// report. Declaration alone still verifies nobody. Stored as
-/// string.
+/// access as a reporter of the household report. Rejection leaves
+/// the contributor external: requirements summed, nothing of the
+/// family visible, only the outcome of their own report. No
+/// answer within half an hour annuls the second report entirely
+/// (Arlex, 2027-01-01), summed requirements included.
+/// Declaration alone still verifies nobody. Stored as string.
 /// </summary>
 public enum FamilyMemberVerificationStatus
 {
@@ -29,5 +30,11 @@ public enum FamilyMemberVerificationStatus
     Confirmed,
     /// <summary>The first household reporter said this person is
     /// not of their house: external forever for this report.</summary>
-    Rejected
+    Rejected,
+    /// <summary>The first household reporter did not answer
+    /// within half an hour: the second report is annulled
+    /// entirely (Arlex, 2027-01-01), including the requirements
+    /// it had summed into the household report. No access was
+    /// ever granted. A fresh report afterwards asks anew.</summary>
+    Annulled
 }
