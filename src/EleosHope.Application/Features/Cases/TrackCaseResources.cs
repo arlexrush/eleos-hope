@@ -88,7 +88,7 @@ public sealed class TrackCaseResourcesHandler(
         var careCase = await cases.GetByIdAsync(query.CaseId, cancellationToken);
         if (careCase is null)
             return Result.Failure<TrackCaseResourcesResponse>(ApplicationErrors.NotFound("Case"));
-        if (careCase.ReportedByActorId != current.ActorId
+        if (!careCase.IsReporter(current.ActorId)
             && !Authorization.IsEleosCoordinadorOrAdmin(current))
             return Result.Failure<TrackCaseResourcesResponse>(
                 ApplicationErrors.Forbidden(

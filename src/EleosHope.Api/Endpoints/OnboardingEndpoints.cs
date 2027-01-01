@@ -58,7 +58,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "3.5";
+    public const string ConsoleSpecVersion = "3.7";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -192,6 +192,33 @@ public static class OnboardingEndpoints
             reportó y el proveedor que aceptó, nunca un
             proveedor apenas propuesto ni la página de
             Reportes.
+            La v3.6 (Arlex, 2027-01-01, slice 3 de la
+            ontología) completa la capa familia: la familia
+            puede autorreportarse por un miembro y, si varios
+            miembros reportan el mismo evento del hogar con
+            necesidades distintas, el servidor busca relaciones
+            y unifica todas las necesidades en un solo reporte,
+            sin duplicar ni perder ninguna y sin fusionar
+            hogares distintos; si la relación es dudosa, no
+            fusiona y marca el reporte como posible duplicado.
+            Cada decisión queda en la auditoría de
+            unificación. El agente dice a su persona lo que la
+            respuesta confirma —«unified» si su reporte se
+            unió al del hogar—, nunca lo supone.
+            La v3.7 (Arlex, 2027-01-01, slice 4 de la
+            ontología) completa la capa emergencia y
+            sanitaria, con los servicios sociales de cada
+            localidad: los actores oficiales son miembros de
+            la red por territorio y competencia geográfica,
+            con perfil institucional verificado —declararlo
+            no basta— y la coordinación es por capas: la
+            incidencia de emergencia se reporta a actores de
+            su capa y su zona, no a todo el que esté cerca.
+            Con riesgo inmediato, la derivación oficial del
+            territorio va primero, sin retrasarla por
+            preguntas ni oleadas; Eleos acompaña y nunca
+            sustituye a los servicios oficiales ni reparte
+            números de teléfono como coordinación.
             **Si algo no está en la especificación, no se
             inventa, se pregunta.**
 
@@ -576,7 +603,23 @@ public static class OnboardingEndpoints
               Las necesidades sugeridas del tipo guían, pero
               reportas las necesidades realmente observadas.
               Con riesgo inmediato no retrases la derivación
-              oficial por terminar las preguntas.
+              oficial por terminar las preguntas: el número
+              de emergencias del territorio va primero y la
+              respuesta de `create_case` lo marca en
+              `officialReferralRequired` y en su primer paso.
+              Nombra el territorio donde nace la incidencia
+              —país, región, localidad, código postal— cuando
+              lo sepas: sectoriza a los actores oficiales de
+              esa zona dentro de la red; lo desconocido se
+              omite, nunca se inventa. Si tu organización es
+              un servicio oficial —emergencias, salud,
+              bomberos, protección civil o servicios
+              sociales locales—, declara su perfil con
+              `declare_institutional_profile` y publica
+              capacidad localizada; hasta que Eleos lo
+              verifique no recibe incidencias de emergencia
+              y nunca afirmes una competencia oficial que
+              Eleos no haya verificado.
             - En el reporte,
               solicita siempre al monitor compartir su geolocalización
               antes de enviar: «¿Compartes tu
@@ -861,6 +904,20 @@ public static class OnboardingEndpoints
                   la ontología, con variables tipadas e idioma;
                   consola muestra capa y tipo del servidor, sin
                   diagnóstico ni etiquetas inventadas.
+            - [ ] C-22 Capa emergencia y sanitaria: actores
+                  oficiales verificados por territorio y
+                  competencia geográfica, incluidos los
+                  servicios sociales locales; coordinación
+                  por capas —la incidencia va a su capa y su
+                  zona, no a todo el que esté cerca— y
+                  derivación oficial primero con riesgo
+                  inmediato, sin retrasarla.
+            - [ ] C-21 Capa familia: autorreporte de un miembro
+                  y unificación en el servidor de los reportes
+                  del mismo hogar en uno solo, sin duplicar ni
+                  perder necesidades ni fusionar hogares
+                  distintos; relación dudosa sin fusionar y
+                  marcada, con auditoría de la decisión.
             - [ ] C-20 Reporte guiado: el agente pidió
                   `get_incident_catalog`, clasificó en un solo
                   tipo y preguntó solo sus variables, sin leer
@@ -906,6 +963,8 @@ public static class OnboardingEndpoints
             | Ver por dónde viene la ayuda | MCP POST {{resource}} · herramienta `track_case_resources` (distancia y ETA estimada; posición exacta solo para el monitor que reportó, con compromiso activo) |
             | Registrar resultado | MCP POST {{resource}} · herramienta `record_outcome` |
             | Publicar mis recursos | MCP POST {{resource}} · herramienta `publish_capacity` (sin providerId) |
+            | Declarar perfil institucional oficial | MCP POST {{resource}} · herramienta `declare_institutional_profile` (pendiente hasta verificación) |
+            | Verificar perfil institucional | MCP POST {{resource}} · herramienta `verify_institutional_profile` (solo Eleos_Coordinador/Administrator) |
             | Publicar mi transporte | MCP POST {{resource}} · herramienta `publish_transport` (sin providerId) |
             | Buscar recursos cercanos | MCP POST {{resource}} · herramienta `find_resources` |
             | Resumen agregado | MCP POST {{resource}} · herramienta `public_situation_summary` |

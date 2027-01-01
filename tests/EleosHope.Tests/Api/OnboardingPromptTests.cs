@@ -342,7 +342,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("3.5", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("3.7", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("get_incident_catalog", flat);
         Assert.Contains("reporte guiado por el agente", flat);
         Assert.Contains("pregunta solo las variables de ese tipo", flat);
@@ -353,11 +353,52 @@ public sealed class OnboardingPromptTests
     }
 
     [Fact]
+    public void ConsoleSpec_V36_FamilyLayerUnification()
+    {
+        // Slice 3 (Arlex, 2027-01-01): family self-report and
+        // server unification of the same household event.
+        var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
+        var flat = string.Join(" ", spec.Split(
+            (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+        Assert.Equal("3.7", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Contains("capa familia", flat);
+        Assert.Contains("autorreportarse", flat);
+        Assert.Contains("unifica todas las necesidades en un solo reporte", flat);
+        Assert.Contains("sin fusionar hogares distintos", flat);
+        Assert.Contains("posible duplicado", flat);
+        Assert.Contains("auditoría de unificación", flat);
+        Assert.Contains("C-21 Capa familia", flat);
+    }
+
+    [Fact]
+    public void ConsoleSpec_V37_EmergencyLayerOfficialActors()
+    {
+        // Slice 4 (Arlex, 2027-01-01): emergency/healthcare layer
+        // with local social services; verified official actors by
+        // territory, coordination by layers, referral first.
+        var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
+        var flat = string.Join(" ", spec.Split(
+            (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+        Assert.Equal("3.7", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Contains("capa emergencia y sanitaria", flat);
+        Assert.Contains("servicios sociales de cada localidad", flat);
+        Assert.Contains("perfil institucional verificado", flat);
+        Assert.Contains("declare_institutional_profile", flat);
+        Assert.Contains("verify_institutional_profile", flat);
+        Assert.Contains("no a todo el que esté cerca", flat);
+        Assert.Contains("derivación oficial del territorio va primero", flat);
+        Assert.Contains("officialReferralRequired", flat);
+        Assert.Contains("C-22 Capa emergencia y sanitaria", flat);
+    }
+
+    [Fact]
     public void ConsoleSpec_CarriesDesignNorm()
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
 
-        Assert.Equal("3.5", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("3.7", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("app mínima", spec);
         Assert.Contains("Encabezado petróleo con", spec);
         Assert.Contains("logo y usuario", spec);

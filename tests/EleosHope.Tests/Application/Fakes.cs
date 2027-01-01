@@ -247,3 +247,18 @@ internal sealed class FakeConsoleEmbedPassRepository : IConsoleEmbedPassReposito
         return Task.FromResult(pass is not null && pass.TryRedeem(now) ? pass : null);
     }
 }
+
+internal sealed class FakeCaseUnificationAuditLog : ICaseUnificationAuditLog
+{
+    public List<CaseUnificationAuditEntry> Store { get; } = [];
+    public Task AppendAsync(CaseUnificationAuditEntry entry, CancellationToken cancellationToken = default)
+    {
+        Store.Add(entry);
+        return Task.CompletedTask;
+    }
+    public Task<IReadOnlyList<CaseUnificationAuditEntry>> ListByCaseIdAsync(
+        Guid caseId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<CaseUnificationAuditEntry>>(
+            Store.Where(e => e.CaseId == caseId || e.RelatedCaseId == caseId)
+                .OrderBy(e => e.OccurredAt).ToList());
+}

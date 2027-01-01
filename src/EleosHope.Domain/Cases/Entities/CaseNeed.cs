@@ -21,4 +21,20 @@ public sealed class CaseNeed : Entity<Guid>
     public bool IsCovered { get; private set; }
 
     internal void MarkCovered() => IsCovered = true;
+
+    /// <summary>Absorbs the same need reported again for the same
+    /// household event (Slice 3): quantity becomes the larger of the
+    /// two, both notes survive. Returns true when anything changed.</summary>
+    internal bool Absorb(int quantity, string? note)
+    {
+        var changed = false;
+        if (quantity > Quantity) { Quantity = quantity; changed = true; }
+        if (!string.IsNullOrWhiteSpace(note)
+            && !(Note?.Contains(note.Trim(), StringComparison.Ordinal) ?? false))
+        {
+            Note = string.IsNullOrWhiteSpace(Note) ? note.Trim() : $"{Note} | {note.Trim()}";
+            changed = true;
+        }
+        return changed;
+    }
 }

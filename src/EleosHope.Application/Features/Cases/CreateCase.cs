@@ -5,6 +5,8 @@ using EleosHope.Domain.Cases.Aggregates;
 using EleosHope.Domain.Cases.Entities;
 using EleosHope.Domain.Cases.Enums;
 using EleosHope.Domain.Cases.Ontology;
+using EleosHope.Domain.Audit.Aggregates;
+using EleosHope.Domain.Audit.Enums;
 using EleosHope.Domain.Cases.ValueObjects;
 using EleosHope.Domain.Identity.Enums;
 using EleosHope.Domain.SharedKernel.Results;
@@ -36,7 +38,14 @@ public sealed record CreateCaseCommand(
     IncidentLayer? Layer = null,
     IncidentEventType? EventType = null,
     string? Language = null,
-    IReadOnlyList<IncidentVariableInput>? Variables = null);
+    IReadOnlyList<IncidentVariableInput>? Variables = null,
+    // Territory the incident was born in (Slice 4), all optional:
+    // it sectorises official actors by geographic competence.
+    // Unknown stays unknown; never invent it.
+    string? TerritoryCountry = null,
+    string? TerritoryRegion = null,
+    string? TerritoryLocality = null,
+    string? TerritoryPostalCode = null);
 
 /// <summary>
 /// Case id, public view and the logistics confirmation the agent relays
@@ -49,14 +58,26 @@ public sealed record CreateCaseResponse(
     LogisticsConfirmation Logistics,
     // Typed variables as stored, so the agent can confirm to its
     // person exactly what Eleos captured (anti-simulation).
-    IReadOnlyList<IncidentVariableInput> Variables);
+    IReadOnlyList<IncidentVariableInput> Variables,
+    // Family unification (Slice 3): true when this report was unified
+    // into the standing household report (CaseId is that report, no
+    // second case exists); PossibleDuplicateOfCaseId is set when the
+    // relation was doubtful and nothing was merged.
+    bool Unified = false,
+    Guid? PossibleDuplicateOfCaseId = null,
+    // Immediate official referral (Slice 4): true when the territory
+    // emergency service comes first, before any Eleos wave. The
+    // guidance is the first next step, never buried.
+    bool OfficialReferralRequired = false,
+    string? OfficialReferralGuidance = null);
 
 public sealed class CreateCaseHandler(
     ICareCaseRepository cases,
     IUnitOfWork unitOfWork,
     IEventPublisher events,
     IClock clock,
-    ICurrentActor current)
+    ICurrentActor current,
+    ICaseUnificationAuditLog? unificationAudit = null)
 {
     public async Task<Result<CreateCaseResponse>> HandleAsync(
         CreateCaseCommand command, CancellationToken cancellationToken = default)
@@ -81,17 +102,91 @@ public sealed class CreateCaseHandler(
             _ => Consent.Unknown(),
         };
 
+        var territory = Territory.Create(
+            command.TerritoryCountry, command.TerritoryRegion,
+            command.TerritoryLocality, command.TerritoryPostalCode);
+        if (territory.IsFailure)
+            return Result.Failure<CreateCaseResponse>(territory.Error);
+
         var now = clock.UtcNow;
         var eventType = command.EventType
             ?? IncidentCatalog.InferFromNeeds(command.Needs.Select(n => n.Type));
         var reported = CareCase.Report(
             current.ActorId, exactLocation.Value, publicLocation.Value, command.PeopleCount,
             Urgency.Of(command.Urgency, command.UrgencyReason), consent, now,
-            eventType, command.Layer, command.Language, command.Variables);
+            eventType, command.Layer, command.Language, command.Variables,
+            territory.Value);
         if (reported.IsFailure)
             return Result.Failure<CreateCaseResponse>(reported.Error);
 
         var careCase = reported.Value;
+
+        // Family self-report unification (Slice 3, Arlex 2026-12-31):
+        // several members may report the same household event, each
+        // naming different needs. The server looks for relations; a
+        // strong match unifies into the standing report instead of
+        // creating a duplicate, a doubtful one merges nothing and is
+        // flagged. The incoming report is validated first (above), so
+        // nothing unvalidated ever enters the standing case.
+        var match = FamilyReportUnification.Match(
+            await cases.ListActiveAsync(cancellationToken),
+            careCase.Layer, careCase.EventType, careCase.PublicLocation.Area,
+            command.Latitude, command.Longitude, command.Variables, now);
+        if (match is { Relation: FamilyReportRelation.SameHouseholdEvent, Related: { } standing })
+        {
+            var absorption = standing.AbsorbFamilyReport(
+                current.ActorId, now, command.PeopleCount,
+                Urgency.Of(command.Urgency, command.UrgencyReason),
+                command.Needs.Select(n => (n.Type, n.Quantity, n.Note)).ToList(),
+                command.ResourcesAtScene
+                    .Select(r => (r.Type, r.Quantity, r.Note)).ToList(),
+                command.Variables ?? [], command.Description);
+            if (unificationAudit is not null)
+                await unificationAudit.AppendAsync(
+                    CaseUnificationAuditEntry.Record(
+                        CaseUnificationDecision.Unified, standing.Id, null,
+                        current.ActorId, standing.EventType, match.Evidence,
+                        absorption.AddedNeeds, absorption.UpdatedNeeds,
+                        absorption.AddedVariables,
+                        absorption.ConflictingVariableKeys, now),
+                    cancellationToken);
+            // Re-coordinate the standing case: unified needs are new
+            // remaining needs the waves have not seen yet.
+            await events.PublishAsync(new CaseReported(
+                Guid.NewGuid(), now, standing.Id, current.ActorId,
+                standing.PublicLocation.Area, command.Urgency,
+                standing.PeopleCount), cancellationToken);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+            return Result.Success(new CreateCaseResponse(
+                standing.Id, standing.ToPublicView(),
+                standing.RemainingNeeds()
+                    .Select(n => new NeedInput(n.Type, n.Quantity, n.Note)).ToList(),
+                new LogisticsConfirmation(
+                    "unified",
+                    "Report unified by Eleos into the standing household " +
+                    "report: every need was captured in one report, " +
+                    "nothing duplicated. Coordination mobilises the " +
+                    "remaining needs of the unified report.",
+                    [
+                        "Tell the person their report joined the household " +
+                        "report already open; help is being arranged for " +
+                        "all of it together.",
+                        "Check get_case_status for commitments, who brings " +
+                        "what and by when."
+                    ],
+                    []),
+                standing.Variables
+                    .Select(v => new IncidentVariableInput(
+                        v.Key, v.TextValue, v.NumberValue, v.BoolValue))
+                    .ToList(),
+                Unified: true,
+                OfficialReferralRequired:
+                    standing.RequiresImmediateOfficialReferral(),
+                OfficialReferralGuidance:
+                    standing.RequiresImmediateOfficialReferral()
+                        ? OfficialReferral.Guidance : null));
+        }
+
         foreach (var need in command.Needs)
         {
             var added = careCase.AddNeed(need.Type, need.Quantity, need.Note);
@@ -111,6 +206,18 @@ public sealed class CreateCaseHandler(
                 return Result.Failure<CreateCaseResponse>(observed.Error);
         }
 
+        if (match is { Relation: FamilyReportRelation.Doubtful, Related: { } related })
+        {
+            careCase.FlagPossibleDuplicateOf(related.Id);
+            if (unificationAudit is not null)
+                await unificationAudit.AppendAsync(
+                    CaseUnificationAuditEntry.Record(
+                        CaseUnificationDecision.FlaggedPossibleDuplicate,
+                        careCase.Id, related.Id, current.ActorId,
+                        careCase.EventType, match.Evidence, 0, 0, 0, [], now),
+                    cancellationToken);
+        }
+
         await cases.AddAsync(careCase, cancellationToken);
         // Outbox: publish before saving so the event row shares the transaction.
         await events.PublishAsync(new CaseReported(
@@ -122,22 +229,28 @@ public sealed class CreateCaseHandler(
             .Select(n => new NeedInput(n.Type, n.Quantity, n.Note))
             .ToList();
         var attending = careCase.AttendingLayers();
-        var officialFirst = careCase.Layer is IncidentLayer.Emergency
+        // Immediate risk (Slice 4): the official referral of the
+        // territory comes first, without delaying it for questions
+        // or waves; other emergency/catastrophe incidents still
+        // name the official services of their layer and zone.
+        var referralRequired = careCase.RequiresImmediateOfficialReferral();
+        var officialFirst = referralRequired
+            || careCase.Layer is IncidentLayer.Emergency
                 or IncidentLayer.Catastrophe
-            || (careCase.EventType == IncidentEventType.EmotionalDistressSignal
-                && attending.Contains(IncidentLayer.Emergency));
+            || attending.Contains(IncidentLayer.Emergency);
         var nextSteps = new List<string>
         {
             "Tell the person the report arrived and help is being arranged.",
             "Stay with the person if it is safe and they consent.",
             "Check get_case_status for commitments, who brings what and by when."
         };
-        if (officialFirst)
+        if (referralRequired)
+            nextSteps.Insert(0, OfficialReferral.Guidance);
+        else if (officialFirst)
             nextSteps.Insert(0,
                 "This incident is attended by official services of the " +
-                "territory: if there is immediate risk, contact the " +
-                "territory emergency number first; Eleos accompanies and " +
-                "never replaces them.");
+                "territory inside the network, by layer and zone; Eleos " +
+                "accompanies and never replaces them.");
         var logistics = new LogisticsConfirmation(
             "received",
             "Report received by Eleos. Resources already at the scene are " +
@@ -150,6 +263,10 @@ public sealed class CreateCaseHandler(
             careCase.Variables
                 .Select(v => new IncidentVariableInput(
                     v.Key, v.TextValue, v.NumberValue, v.BoolValue))
-                .ToList()));
+                .ToList(),
+            PossibleDuplicateOfCaseId: careCase.PossibleDuplicateOfCaseId,
+            OfficialReferralRequired: referralRequired,
+            OfficialReferralGuidance:
+                referralRequired ? OfficialReferral.Guidance : null));
     }
 }

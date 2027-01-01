@@ -302,3 +302,95 @@ Reporte guiado por el agente, sin romper lo existente:
   con zona, necesidades, tipo, capa, idioma y distancia—.
 - Spec v3.5, contrato C-20. Sin migración: el modelo es el del
   slice 1. La coordinación por capas sigue en los slices 3–5.
+
+## Slice 3 implementado (2027-01-01)
+
+Capa familia completa, de punta a punta:
+
+- **Autorreporte familiar**: cualquier persona es monitor y
+  proveedor; un hogar se autorreporta por un miembro con su agente,
+  como cualquier reporte de capa familia.
+- **Unificación en el servidor**: si varios miembros reportan el
+  mismo evento con necesidades distintas, cada agente reporta lo que
+  su usuario dice y el servidor busca relaciones entre los reportes
+  activos. Coincidencia fuerte —capa familia, mismo tipo de evento,
+  misma zona pública, mismo hogar (puntos a ≤50 m) y ventana de
+  72 h, sin contradicción de tamaño del hogar— unifica necesidades
+  y variables en el reporte ya abierto: ninguna necesidad se duplica
+  (la repetida conserva la mayor cantidad y ambas notas) ni se
+  pierde; la variable en conflicto conserva el valor vigente y el
+  conflicto queda auditado, nunca sobrescrito en silencio. No se
+  crea un segundo caso y la coordinación se relanza sobre el
+  reporte unificado. Todos los miembros que reportaron quedan como
+  reporteros del único reporte y lo ven en su consola.
+- **Duda = no fusionar**: relación cercana pero no el mismo hogar
+  (≤300 m), otro tipo de familia en el mismo hogar o tamaño del
+  hogar contradictorio: el reporte nuevo se sostiene solo y queda
+  marcado como posible duplicado del activo, para seguimiento
+  humano. Nunca se fusionan hogares distintos por una sospecha:
+  una fusión errónea expone un hogar y pierde una incidencia real.
+- **Auditoría de la unificación**: cada decisión —unificado o
+  marcado— queda en `case_unification_audit_entries`, append-only
+  (sin setters, puerto de solo añadir/leer, guarda en el DbContext
+  y trigger en PostgreSQL), con evidencia en términos humanos,
+  conteos absorbidos y claves en conflicto; nunca coordenadas
+  exactas ni valores de variables.
+- La respuesta de `create_case` dice la verdad: `unified=true` con
+  el id del reporte del hogar, o `possibleDuplicateOfCaseId` si
+  quedó marcado; el agente traslada eso, nunca lo supone.
+- Spec v3.6, contrato C-21. Migración
+  `20270101011800_FamilyUnificationSlice3`: `case_reporters` con
+  backfill del primer reportero, marca de posible duplicado y tabla
+  de auditoría con trigger append-only.
+
+## Slice 4 implementado (2027-01-01)
+
+Capa emergencia y sanitaria completa, con los servicios sociales
+de cada localidad:
+
+- **Perfil institucional verificado**: un actor oficial
+  —emergencias, salud, bomberos, protección civil, servicios
+  sociales locales— declara por su agente tipo de servicio,
+  territorio de competencia (país más región, localidad o código
+  postal) y capas que atiende (`declare_institutional_profile`).
+  Declararlo es una afirmación, no un hecho: queda pendiente y no
+  recibe nada de la capa de emergencia hasta que
+  Eleos_Coordinador/Administrator lo verifica
+  (`verify_institutional_profile`). Nadie se autoasigna competencia
+  oficial. Redeclarar un perfil verificado lo devuelve a pendiente:
+  la competencia nunca cambia en silencio bajo una verificación
+  concedida para otro territorio.
+- **Territorio como datos**: la incidencia lleva el territorio
+  donde nace —país, región, localidad, código postal, todo
+  opcional y nunca inventado— y la sectorización lo cruza con la
+  competencia declarada. Un nivel que ambas partes nombran y
+  difiere excluye; un nivel sin nombrar lo decide el área de
+  servicio localizada de la oferta. El código postal declarado es
+  competencia por prefijo (460 cubre 46001).
+- **Coordinación por capas**: cada proveedor atiende capas
+  efectivas —individuo y familia para el actor comunitario;
+  emergencia y catástrofe solo con perfil institucional
+  verificado— y la coordinación, la reserva manual, la búsqueda de
+  recursos con contexto y la página de Reportes solo proponen o
+  muestran la incidencia a quien atiende sus capas y su territorio.
+  Una persona herida no se reporta a la iglesia de al lado por
+  estar cerca: va a los actores de su capa y su zona. El tipo de
+  servicio también acota: servicios sociales no reciben una
+  persona herida y bomberos no reciben una necesidad social
+  urgente. Si solo hay ofertas de otra capa o territorio, el
+  estado lo dice con honestidad en vez de afirmar que no existe
+  nadie.
+- **Derivación oficial primero**: con riesgo inmediato —persona
+  herida o inconsciente, menor o dependiente en riesgo, crisis
+  con su bandera de riesgo, emergencia crítica— la respuesta de
+  `create_case` y de `get_case_status` marca
+  `officialReferralRequired` y pone la derivación al número de
+  emergencias del territorio como primer paso, sin retrasarla por
+  preguntas ni oleadas. Eleos acompaña, nunca sustituye a los
+  servicios oficiales ni reparte números de teléfono como
+  coordinación: el actor oficial verificado recibe la incidencia
+  dentro de la red.
+- Spec v3.7, contrato C-22. Migración
+  `20270101014016_EmergencyLayerSlice4`: perfil institucional y
+  capas en `providers` (defecto comunitario individuo+familia) y
+  territorio en `care_cases`.

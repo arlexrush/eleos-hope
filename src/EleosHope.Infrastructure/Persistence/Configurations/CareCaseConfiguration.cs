@@ -34,6 +34,17 @@ public sealed class CareCaseConfiguration : IEntityTypeConfiguration<CareCase>
             .HasDefaultValue("es");
         builder.HasIndex(c => new { c.Layer, c.EventType });
 
+        // Territory the incident was born in (Slice 4): sectorises
+        // official actors by geographic competence.
+        builder.OwnsOne(c => c.Territory, territory =>
+        {
+            OwnedValueObjects.ConfigureTerritory(territory, "territory");
+            territory.HasIndex(t => t.Locality);
+        });
+        builder.Navigation(c => c.Territory)
+            .UsePropertyAccessMode(PropertyAccessMode.Field)
+            .IsRequired();
+
         // Sensitive: exact location, geography point, never in public views.
         builder.Property(c => c.ExactLocation)
             .HasConversion(GeoPointConversion.Converter)
@@ -78,6 +89,14 @@ public sealed class CareCaseConfiguration : IEntityTypeConfiguration<CareCase>
         builder.HasMany(c => c.Variables).WithOne()
             .HasForeignKey("CareCaseId").OnDelete(DeleteBehavior.Cascade);
         builder.Navigation(c => c.Variables).UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        // Family unification (Slice 3): every reporter of the unified
+        // household report, and the doubtful-relation flag.
+        builder.Property(c => c.PossibleDuplicateOfCaseId);
+        builder.HasIndex(c => c.PossibleDuplicateOfCaseId);
+        builder.HasMany(c => c.Reporters).WithOne()
+            .HasForeignKey("CareCaseId").OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(c => c.Reporters).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }
 
@@ -130,5 +149,18 @@ public sealed class IncidentVariableConfiguration
         builder.Property(v => v.TextValue).HasMaxLength(1000);
         builder.HasIndex("CareCaseId", nameof(
             EleosHope.Domain.Cases.Entities.IncidentVariable.Key)).IsUnique();
+    }
+}
+
+public sealed class CaseReporterConfiguration : IEntityTypeConfiguration<CaseReporter>
+{
+    public void Configure(EntityTypeBuilder<CaseReporter> builder)
+    {
+        builder.ToTable("case_reporters");
+        builder.HasKey(r => r.Id);
+        builder.Property(r => r.Id).ValueGeneratedNever();
+        builder.Property(r => r.ActorId).IsRequired();
+        builder.HasIndex("CareCaseId", nameof(CaseReporter.ActorId)).IsUnique();
+        builder.HasIndex(r => r.ActorId);
     }
 }

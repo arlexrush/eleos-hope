@@ -105,3 +105,18 @@ public interface IConsoleEmbedPassRepository
     Task<ConsoleEmbedPass?> TryRedeemByHashAsync(
         string tokenHash, DateTimeOffset now, CancellationToken cancellationToken = default);
 }
+
+/// <summary>
+/// Append-only audit of family-report unification decisions (ontology
+/// Slice 3). Insert and read only, like the confirmation audit: the
+/// decision, its evidence and what was absorbed are written once, in
+/// the same transaction as the unification or the flag.
+/// </summary>
+public interface ICaseUnificationAuditLog
+{
+    Task AppendAsync(CaseUnificationAuditEntry entry, CancellationToken cancellationToken = default);
+    /// <summary>Decisions touching one case (as standing or related
+    /// case), oldest first.</summary>
+    Task<IReadOnlyList<CaseUnificationAuditEntry>> ListByCaseIdAsync(
+        Guid caseId, CancellationToken cancellationToken = default);
+}

@@ -72,6 +72,14 @@ public sealed class CaseTools(
         "layers attend the incident; official services attend inside the " +
         "network, and with immediate risk the territory emergency number " +
         "comes first. " +
+        "Family layer: a household can self-report through one member; if " +
+        "several members report the same household event with different " +
+        "needs, the server unifies them into one report (response " +
+        "unified=true, caseId is the standing household report) without " +
+        "duplicating or losing any need and without merging distinct " +
+        "households; a doubtful relation is not merged and comes back " +
+        "flagged as possibleDuplicateOfCaseId. Relay exactly what the " +
+        "response confirms, never assume a unification. " +
         "The response carries a logistics confirmation (state, summary, next steps): " +
         "relay it to your person; commitments appear later via get_case_status.")]
     public async Task<string> CreateCase(
@@ -97,6 +105,11 @@ public sealed class CaseTools(
         string? language = null,
         [Description("Typed variables of the chosen event type only, from get_incident_catalog: exact keys, one value slot each, choice values from the list; omit unknown optional variables, never invent.")]
         IncidentVariableDto[]? variables = null,
+        [Description("Territory the incident was born in: country, when known. Sectorises official actors; never invent.")]
+        string? territoryCountry = null,
+        [Description("Territory region/province, when known.")] string? territoryRegion = null,
+        [Description("Territory locality/municipality, when known.")] string? territoryLocality = null,
+        [Description("Territory postal code, when known.")] string? territoryPostalCode = null,
         CancellationToken cancellationToken = default)
     {
         var command = new CreateCaseCommand(
@@ -114,7 +127,9 @@ public sealed class CaseTools(
                 : ToolSupport.ParseEnum<IncidentEventType>(eventType, "event type"),
             language,
             variables?.Select(v => new IncidentVariableInput(
-                v.Key, v.TextValue, v.NumberValue, v.BoolValue)).ToList());
+                v.Key, v.TextValue, v.NumberValue, v.BoolValue)).ToList(),
+            territoryCountry, territoryRegion, territoryLocality,
+            territoryPostalCode);
         return ToolSupport.Ok(await createCase.HandleAsync(command, cancellationToken));
     }
 

@@ -54,7 +54,8 @@ public sealed class ReportsCatalogHandler(
     ICareCaseRepository cases,
     IActorRepository actors,
     IClock clock,
-    ICurrentActor current)
+    ICurrentActor current,
+    IProviderRepository? providers = null)
 {
     public async Task<Result<ReportsCatalogResponse>> HandleAsync(
         ReportsCatalogQuery query, CancellationToken cancellationToken = default)
@@ -80,11 +81,35 @@ public sealed class ReportsCatalogHandler(
                 point = GeoPoint.Create(dLat, dLon).Value;
         }
 
+        // Layer visibility (ontology Slice 4): the Reportes page
+        // shows an incident only to actors of the layers that
+        // attend it and, for a declared territory, of its zone —
+        // an emergency incident is not broadcast to every nearby
+        // volunteer. The reporter always sees their own report;
+        // Eleos_Coordinador/Administrator see the whole network.
+        var myProvider = providers is null
+            ? null
+            : await providers.GetByActorIdAsync(current.ActorId, cancellationToken);
+        var seeAll = Authorization.IsEleosCoordinadorOrAdmin(current);
+
         var items = new List<ReportCatalogItem>();
         foreach (var careCase in await cases.ListAllAsync(cancellationToken))
         {
             if (careCase.Status == CaseStatus.Closed)
                 continue;
+            if (!seeAll && !careCase.IsReporter(current.ActorId))
+            {
+                var visible = myProvider is not null
+                    ? myProvider.CanAttend(careCase.EventType,
+                        careCase.AttendingLayers(), careCase.Territory)
+                    // No provider profile resolved (legacy callers):
+                    // community layers only, never emergency.
+                    : careCase.AttendingLayers().Any(layer =>
+                        layer is IncidentLayer.Individual
+                            or IncidentLayer.Family);
+                if (!visible)
+                    continue;
+            }
             var remaining = careCase.RemainingNeeds();
             if (remaining.Count == 0)
                 continue;
@@ -97,7 +122,7 @@ public sealed class ReportsCatalogHandler(
                 point is null ? null : Math.Round(
                     GeoDistance.KilometresBetween(careCase.ExactLocation, point), 1),
                 careCase.ReportedAt,
-                careCase.ReportedByActorId == current.ActorId,
+                careCase.IsReporter(current.ActorId),
                 IncidentCatalog.LayerLabel(careCase.Layer),
                 IncidentCatalog.Of(careCase.EventType).Label,
                 careCase.Language));
