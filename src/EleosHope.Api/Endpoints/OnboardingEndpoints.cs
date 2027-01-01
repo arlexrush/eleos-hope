@@ -58,7 +58,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "4.7";
+    public const string ConsoleSpecVersion = "4.8";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -338,6 +338,20 @@ public static class OnboardingEndpoints
             sigue, reporta otra vez y se pregunta de nuevo.
             El evento complementario de la misma casa se
             mantiene separado, sin unificar.
+            La v4.8 (Arlex, 2027-01-01, correcciones
+            Copilot PR #83) hace esa anulación por
+            recálculo, no por restauración: el reporte
+            vigente se reconstruye desde la base que la
+            propia familia declaró más las contribuciones
+            que siguen vigentes, en cantidades, notas y
+            urgencia. Así nunca se borra una necesidad
+            de la familia, una nota compartida se
+            conserva, las propuestas de requerimientos
+            anulados dejan de ser accionables y su
+            capacidad se libera, un reporte nuevo no
+            hereda el estado anulado, y el aviso de la
+            pregunta lleva el id de la contribución
+            para responderla.
             **Si algo no está en la especificación, no se
             inventa, se pregunta.**
 
@@ -1094,6 +1108,14 @@ public static class OnboardingEndpoints
                   conserva su alcance territorial real y
                   el agente lo lee antes de afirmar
                   cobertura.
+            - [ ] C-33 Correcciones Copilot PR #83:
+                  la anulación recalcula desde la base
+                  familiar más las contribuciones
+                  vigentes, sin borrar necesidades de la
+                  familia ni notas compartidas; las
+                  propuestas anuladas no son accionables
+                  y un reporte nuevo no hereda el estado
+                  anulado.
             - [ ] C-32 Anulación sin respuesta: si el
                   primer miembro no responde en media
                   hora, el segundo reporte se anula por

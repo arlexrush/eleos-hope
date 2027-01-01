@@ -274,6 +274,10 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
 
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
                     b.HasIndex("PossibleDuplicateOfCaseId");
@@ -443,6 +447,46 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
                     b.HasIndex("VerificationStatus");
 
                     b.ToTable("case_external_contributions", "eleos");
+                });
+
+            modelBuilder.Entity("EleosHope.Domain.Cases.Entities.HouseholdDeclaration", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CareCaseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("DeclaredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Type")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("UrgencyLevel")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("UrgencyReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CareCaseId", "Type");
+
+                    b.ToTable("case_household_declarations", "eleos");
                 });
 
             modelBuilder.Entity("EleosHope.Domain.Cases.Entities.IncidentVariable", b =>
@@ -1268,6 +1312,15 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade);
                 });
 
+            modelBuilder.Entity("EleosHope.Domain.Cases.Entities.HouseholdDeclaration", b =>
+                {
+                    b.HasOne("EleosHope.Domain.Cases.Aggregates.CareCase", null)
+                        .WithMany("HouseholdDeclarations")
+                        .HasForeignKey("CareCaseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("EleosHope.Domain.Cases.Entities.IncidentVariable", b =>
                 {
                     b.HasOne("EleosHope.Domain.Cases.Aggregates.CareCase", null)
@@ -1529,6 +1582,8 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("EleosHope.Domain.Cases.Aggregates.CareCase", b =>
                 {
                     b.Navigation("ExternalContributions");
+
+                    b.Navigation("HouseholdDeclarations");
 
                     b.Navigation("Needs");
 

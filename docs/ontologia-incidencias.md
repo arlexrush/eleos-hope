@@ -654,3 +654,39 @@ si se pone a disposición.
   ningún momento.
 - Un reporte nuevo tras la anulación es un reporte nuevo:
   suma y pregunta otra vez. El anulado conserva su resultado.
+
+## Correcciones Copilot PR #83 (2027-01-01, spec v4.8, C-33)
+
+La anulación ya no restaura fotos intermedias: recalcula el
+reporte vigente desde la base familiar —cada necesidad y
+urgencia que el primer reportero o un miembro verificado
+declaró, registradas como declaraciones del hogar— más las
+contribuciones externas que siguen vigentes.
+
+- Cantidades: base familiar o mayor declaración vigente, lo
+  mayor. Anular A y luego B, o al revés, deja lo mismo; una
+  necesidad que la familia declaró después de que el
+  pendiente la creara nunca se borra.
+- Notas: se reconstruyen desde las declaraciones vigentes;
+  una nota que otra contribución también declaró se conserva
+  y sigue pudiendo retirarse si esa se anula después.
+- Urgencia: cada declaración se registra, también la que no
+  sube el nivel; al anular se recalcula desde la base más las
+  vigentes.
+- Concurrencia: el caso lleva token de versión; una
+  actualización familiar concurrente no es sobrescrita por el
+  barrido, cuyo guardado falla y recalcula en el siguiente
+  ciclo.
+- Propuestas: las de requerimientos anulados o reducidos se
+  retiran en la misma transacción y liberan su capacidad;
+  aceptar una propuesta cuyo requerimiento ya no se sostiene
+  a esa cantidad se rechaza y la retira.
+- Estado: un reporte nuevo tras la anulación no hereda el
+  estado anulado, y el resultado de la contribución anulada
+  sigue diciendo anulada aunque un reporte posterior de la
+  misma persona se confirme.
+- El aviso de la pregunta de verificación lleva el
+  `contributionId` interpolado, para responderla directo.
+- Límite honesto: casos anteriores a la base familiar no la
+  tienen; de ellos se usa la cantidad previa más temprana
+  registrada en los efectos, sin inventar nada más.

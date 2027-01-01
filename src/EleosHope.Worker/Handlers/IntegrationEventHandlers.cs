@@ -245,7 +245,7 @@ public static class IntegrationEventHandler
                 "reject_family_member si no lo es (seguirá externo, sin " +
                 $"ver nada de la familia). Si no respondes en media hora, " +
                 "su reporte se anulará por completo, incluidos los " +
-                "requerimientos sumados. contributionId: {message.ContributionId}. " +
+                $"requerimientos sumados. contributionId: {message.ContributionId}. " +
                 "También puedes verlo con list_pending_family_verifications. " +
                 "Nunca decidas por tu persona.",
                 null, null, clock.UtcNow, null),

@@ -15,6 +15,11 @@ public sealed class CareCaseConfiguration : IEntityTypeConfiguration<CareCase>
         builder.Ignore(c => c.DomainEvents);
 
         builder.Property(c => c.ReportedByActorId).IsRequired();
+        // Optimistic concurrency (Copilot PR #83): a writer that
+        // loaded the case before a household update fails its
+        // save instead of overwriting that update; the sweep
+        // reloads and recomputes on its next tick.
+        builder.Property(c => c.Version).IsConcurrencyToken();
         builder.HasIndex(c => c.ReportedByActorId);
         builder.Property(c => c.PeopleCount).IsRequired();
         builder.Property(c => c.ReportedAt).IsRequired();
@@ -114,6 +119,15 @@ public sealed class CareCaseConfiguration : IEntityTypeConfiguration<CareCase>
         // Computed filter over ExternalContributions, not a
         // second navigation (Arlex, 2027-01-01).
         builder.Ignore(c => c.PendingFamilyVerifications);
+
+        // Household baseline declarations (Copilot PR #83):
+        // annulment recomputes from these plus surviving
+        // contributions, never from intermediate snapshots.
+        builder.HasMany(c => c.HouseholdDeclarations).WithOne()
+            .HasForeignKey("CareCaseId").IsRequired()
+            .OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(c => c.HouseholdDeclarations)
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }
 
@@ -238,5 +252,25 @@ public sealed class ExternalContributionEffectConfiguration
             .HasMaxLength(32).IsRequired();
         builder.Property(e => e.DeclaredNote).HasMaxLength(1000);
         builder.HasIndex(e => e.NeedId);
+    }
+}
+
+public sealed class HouseholdDeclarationConfiguration
+    : IEntityTypeConfiguration<HouseholdDeclaration>
+{
+    public void Configure(EntityTypeBuilder<HouseholdDeclaration> builder)
+    {
+        builder.ToTable("case_household_declarations");
+        builder.HasKey(d => d.Id);
+        builder.Property(d => d.Id).ValueGeneratedNever();
+        builder.Property(d => d.ActorId).IsRequired();
+        builder.Property(d => d.DeclaredAt).IsRequired();
+        builder.Property(d => d.Type).HasConversion<string>()
+            .HasMaxLength(32);
+        builder.Property(d => d.Note).HasMaxLength(1000);
+        builder.Property(d => d.UrgencyLevel).HasConversion<string>()
+            .HasMaxLength(32);
+        builder.Property(d => d.UrgencyReason).HasMaxLength(1000);
+        builder.HasIndex("CareCaseId", nameof(HouseholdDeclaration.Type));
     }
 }
