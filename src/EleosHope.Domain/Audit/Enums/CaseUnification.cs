@@ -19,5 +19,20 @@ public enum CaseUnificationDecision
     /// the family's standing report (Arlex, 2027-01-01): no second
     /// case, and no access granted to the contributor — they learn
     /// only the outcome of their own report.</summary>
-    ExternalContributionAdded
+    ExternalContributionAdded,
+
+    /// <summary>A declared second household member's requirements
+    /// were summed with no access and the first household reporter
+    /// was asked whether that person is of their house (Arlex,
+    /// 2027-01-01, option 2).</summary>
+    FamilyMemberVerificationRequested,
+
+    /// <summary>The first household reporter confirmed the second
+    /// member, who became a verified reporter of the household
+    /// report with access.</summary>
+    FamilyMemberVerified,
+
+    /// <summary>The first household reporter said the pending
+    /// contributor is not of their house; they stay external.</summary>
+    FamilyMemberVerificationRejected
 }

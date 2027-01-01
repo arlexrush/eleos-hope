@@ -223,6 +223,61 @@ public static class IntegrationEventHandler
                     null, null, clock.UtcNow, null),
                     cancellationToken));
 
+    /// <summary>Question for the first household reporter: is the
+    /// pending second member of your house? (Arlex, 2027-01-01).</summary>
+    public static Task HandleAsync(
+        FamilyMemberVerificationRequested message, IInboxStore inbox,
+        INotificationChannel notifications,
+        IClock clock, IOptions<WorkerOptions> options,
+        ILogger<FamilyMemberVerificationRequested> logger,
+        CancellationToken cancellationToken) =>
+        OnceAsync(inbox, message, clock, Lease(options), logger, cancellationToken, () =>
+            notifications.NotifyAsync(ActorNotification.Create(
+                message.FirstReporterActorId,
+                NotificationKind.FamilyMemberVerificationRequested,
+                message.EventId, message.CaseId, null, message.PublicArea,
+                $"¿{message.PendingDisplayName} es de tu casa? Reportó la " +
+                $"misma incidencia de tu hogar en {message.PublicArea} y sus " +
+                "requerimientos ya se sumaron al reporte sin acceso. " +
+                "Pregúntale a tu persona y transmite solo su respuesta " +
+                "explícita: confirm_family_member si es de tu casa " +
+                "(quedará verificado con acceso al reporte del hogar) o " +
+                "reject_family_member si no lo es (seguirá externo, sin " +
+                $"ver nada de la familia). contributionId: {message.ContributionId}. " +
+                "También puedes verlo con list_pending_family_verifications. " +
+                "Nunca decidas por tu persona.",
+                null, null, clock.UtcNow, null),
+                cancellationToken));
+
+    /// <summary>Decision notice for the second member: only the
+    /// outcome for their own report (Arlex, 2027-01-01).</summary>
+    public static Task HandleAsync(
+        FamilyMemberVerificationDecided message, IInboxStore inbox,
+        INotificationChannel notifications,
+        IClock clock, IOptions<WorkerOptions> options,
+        ILogger<FamilyMemberVerificationDecided> logger,
+        CancellationToken cancellationToken) =>
+        OnceAsync(inbox, message, clock, Lease(options), logger, cancellationToken, () =>
+            notifications.NotifyAsync(ActorNotification.Create(
+                message.PendingActorId,
+                NotificationKind.FamilyMemberVerificationDecided,
+                message.EventId,
+                // The case id travels only once verified as a
+                // member with access; rejected stays redacted.
+                message.Confirmed ? message.CaseId : null,
+                null, message.PublicArea,
+                message.Confirmed
+                    ? "El primer miembro de tu hogar confirmó que eres de " +
+                      "su casa: ya eres miembro verificado del reporte " +
+                      $"familiar en {message.PublicArea}, con acceso para " +
+                      $"seguirlo con get_case_status (caseId: {message.CaseId})."
+                    : "No se confirmó tu vínculo con el hogar: tus " +
+                      "requerimientos siguen sumados al reporte y Eleos " +
+                      "solo te informará del resultado de tu propio " +
+                      "reporte, sin detalles de la familia.",
+                null, null, clock.UtcNow, null),
+                cancellationToken));
+
     public static Task HandleAsync(
         CommitmentExpired message, IInboxStore inbox, INotificationChannel notifications,
         CoordinateCaseHandler coordinator,

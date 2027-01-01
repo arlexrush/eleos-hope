@@ -57,10 +57,22 @@ public sealed class CareCaseRepository(EleosHopeDbContext db) : ICareCaseReposit
         Guid contributionId, CancellationToken cancellationToken = default) =>
         db.CareCases
             .Include(c => c.ExternalContributions)
+            .Include(c => c.Reporters)
             .AsSplitQuery()
             .FirstOrDefaultAsync(
                 c => c.ExternalContributions.Any(x => x.Id == contributionId),
                 cancellationToken);
+
+    public async Task<IReadOnlyList<CareCase>> ListPendingFamilyVerificationsAsync(
+        Guid firstReporterActorId, CancellationToken cancellationToken = default) =>
+        await db.CareCases
+            .Include(c => c.ExternalContributions)
+            .Include(c => c.Reporters)
+            .AsSplitQuery()
+            .Where(c => c.ReportedByActorId == firstReporterActorId
+                && c.ExternalContributions.Any(x => x.VerificationStatus
+                    == FamilyMemberVerificationStatus.Pending))
+            .ToListAsync(cancellationToken);
 }
 
 public sealed class ProviderRepository(EleosHopeDbContext db) : IProviderRepository

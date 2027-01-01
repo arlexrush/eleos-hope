@@ -13,5 +13,11 @@ public enum NotificationKind
     /// <summary>Provider confirmed the resource's departure; monitor is notified.</summary>
     ResourceDepartureConfirmed,
     /// <summary>Monitor confirmed the resource's arrival; provider is notified.</summary>
-    ResourceArrivalConfirmed
+    ResourceArrivalConfirmed,
+    /// <summary>Question to the first household reporter: is the
+    /// pending second member of your house? (Arlex, 2027-01-01).</summary>
+    FamilyMemberVerificationRequested,
+    /// <summary>The first household reporter decided; the second
+    /// member is told the outcome for their own report.</summary>
+    FamilyMemberVerificationDecided
 }

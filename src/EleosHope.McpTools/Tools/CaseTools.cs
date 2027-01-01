@@ -14,6 +14,8 @@ public sealed class CaseTools(
     AddObservationHandler addObservation,
     GetCaseStatusHandler getCaseStatus,
     GetFamilyContributionResultHandler getFamilyContributionResult,
+    ListPendingFamilyVerificationsHandler listPendingFamilyVerifications,
+    DecideFamilyMemberVerificationHandler decideFamilyMemberVerification,
     ListMyIncidentsHandler listMyIncidents,
     TrackCaseResourcesHandler trackCaseResources,
     RecordOutcomeHandler recordOutcome)
@@ -92,7 +94,12 @@ public sealed class CaseTools(
         "their report joined the family's, and that Eleos will " +
         "only inform them of the outcome of their own report — " +
         "never family details, exact point or household variables, " +
-        "which the response does not carry. A doubtful relation " +
+        "which the response does not carry. If the monitor " +
+        "declared HouseholdMember, Eleos asks the first household " +
+        "reporter whether this person is of their house " +
+        "(response familyVerificationPending=true): requirements " +
+        "already summed, no access until that confirmation, and " +
+        "rejection or silence keeps them external. A doubtful relation " +
         "stands alone, flagged as possibleDuplicateOfCaseId. " +
         "Relay exactly what the response confirms, never assume " +
         "a unification. " +
@@ -161,13 +168,67 @@ public sealed class CaseTools(
         "into the family's report and they hold a contributionId. " +
         "This returns only whether that report is still in course " +
         "or closed — never family details, household variables, " +
-        "exact point or outcome text. Relay it as the outcome of " +
-        "their own report.")]
+        "exact point or outcome text. If your person declared " +
+        "HouseholdMember it also says whether the first household " +
+        "reporter already confirmed them as a member " +
+        "(verified_household_member, with the caseId to follow " +
+        "with get_case_status), whether the question is still " +
+        "pending, or whether it was rejected. Relay it as the " +
+        "outcome of their own report; never assume a confirmation " +
+        "that is not in the response.")]
     public async Task<string> GetMyFamilyContributionResult(
         [Description("Contribution id returned by create_case.")] Guid contributionId,
         CancellationToken cancellationToken = default) =>
         ToolSupport.Ok(await getFamilyContributionResult.HandleAsync(
             new GetFamilyContributionResultQuery(contributionId), cancellationToken));
+
+    [McpServerTool(Name = "list_pending_family_verifications"), Description(
+        "Second household member verification, for the FIRST " +
+        "household reporter: people who declared themselves " +
+        "members of your person's house and reported the same " +
+        "event your person already reported. Their requirements " +
+        "were summed with no access; Eleos asks your person, with " +
+        "the minimum to recognise them (their name), whether each " +
+        "one is of their house. Ask your person exactly that, one " +
+        "by one, and relay only their explicit answer with " +
+        "confirm_family_member or reject_family_member. Never " +
+        "decide for them, never confirm on a guess: confirmation " +
+        "grants that person access to the household report.")]
+    public async Task<string> ListPendingFamilyVerifications(
+        CancellationToken cancellationToken = default) =>
+        ToolSupport.Ok(await listPendingFamilyVerifications.HandleAsync(
+            new ListPendingFamilyVerificationsQuery(), cancellationToken));
+
+    [McpServerTool(Name = "confirm_family_member"), Description(
+        "Relay your person's explicit yes: the pending person IS " +
+        "of their house. Only call this after asking them with " +
+        "list_pending_family_verifications (or the inbox notice) " +
+        "and hearing an explicit confirmation. The second member " +
+        "becomes a verified reporter of the household report, " +
+        "with access to follow it; their future reports unify " +
+        "into it.")]
+    public async Task<string> ConfirmFamilyMember(
+        [Description("Contribution id from list_pending_family_verifications or the inbox notice.")]
+        Guid contributionId,
+        CancellationToken cancellationToken = default) =>
+        ToolSupport.Ok(await decideFamilyMemberVerification.HandleAsync(
+            new DecideFamilyMemberVerificationCommand(contributionId, true),
+            cancellationToken));
+
+    [McpServerTool(Name = "reject_family_member"), Description(
+        "Relay your person's explicit no: the pending person is " +
+        "NOT of their house. Only call this after asking them and " +
+        "hearing an explicit rejection. That person stays an " +
+        "external monitor: their already-summed requirements " +
+        "stay, they see nothing of the family and learn only the " +
+        "outcome of their own report.")]
+    public async Task<string> RejectFamilyMember(
+        [Description("Contribution id from list_pending_family_verifications or the inbox notice.")]
+        Guid contributionId,
+        CancellationToken cancellationToken = default) =>
+        ToolSupport.Ok(await decideFamilyMemberVerification.HandleAsync(
+            new DecideFamilyMemberVerificationCommand(contributionId, false),
+            cancellationToken));
 
     [McpServerTool(Name = "add_observation"), Description(
         "Add a follow-up observation to a case you reported or coordinate.")]

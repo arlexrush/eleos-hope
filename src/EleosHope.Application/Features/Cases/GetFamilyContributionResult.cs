@@ -23,9 +23,17 @@ public sealed record FamilyContributionResultResponse(
     FamilyLink Link,
     DateTimeOffset ReportedAt,
     /// <summary>added_to_family_report while help is in course;
-    /// closed when the family's report closed.</summary>
+    /// verification_pending while the first household reporter
+    /// has not answered; verified_household_member once they
+    /// confirmed; closed when the family's report closed.</summary>
     string ResultState,
-    string Message);
+    string Message,
+    /// <summary>not_requested, pending, confirmed or rejected
+    /// (Arlex, 2027-01-01, option 2).</summary>
+    string VerificationState = "not_requested",
+    /// <summary>The household report id, only once verified as a
+    /// member with access; never before.</summary>
+    Guid? CaseId = null);
 
 public sealed class GetFamilyContributionResultHandler(
     ICareCaseRepository cases,
@@ -49,6 +57,45 @@ public sealed class GetFamilyContributionResultHandler(
                 ApplicationErrors.NotFound("Family contribution"));
 
         var closed = careCase.Status == CaseStatus.Closed;
+        // Verified second member (Arlex, 2027-01-01, option 2):
+        // the first household reporter confirmed, so this person
+        // is a reporter of the household report and may follow it
+        // with get_case_status. Also true when an earlier
+        // contribution of theirs was the confirmed one.
+        var verified = contribution.VerificationStatus
+                == FamilyMemberVerificationStatus.Confirmed
+            || (contribution.Link == FamilyLink.HouseholdMember
+                && careCase.IsReporter(contribution.ActorId)
+                && careCase.ReportedByActorId != contribution.ActorId);
+        var verificationState = verified
+            ? "confirmed"
+            : contribution.VerificationStatus switch
+            {
+                FamilyMemberVerificationStatus.Pending => "pending",
+                FamilyMemberVerificationStatus.Rejected => "rejected",
+                _ => "not_requested"
+            };
+        if (verified)
+            return Result.Success(new FamilyContributionResultResponse(
+                contribution.Id, contribution.Link, contribution.ReportedAt,
+                "verified_household_member",
+                "The first household reporter confirmed you are of " +
+                "their house: you are a verified member of the " +
+                "household report, with access to follow it with " +
+                "get_case_status" +
+                (closed ? "; that report has closed." : "."),
+                verificationState, careCase.Id));
+        if (contribution.VerificationStatus
+            == FamilyMemberVerificationStatus.Pending && !closed)
+            return Result.Success(new FamilyContributionResultResponse(
+                contribution.Id, contribution.Link, contribution.ReportedAt,
+                "verification_pending",
+                "Your requirements were summed into the household " +
+                "report and Eleos asked the first household " +
+                "reporter whether you are of their house. Until " +
+                "they confirm you have no access to the report; " +
+                "help is in course meanwhile.",
+                verificationState));
         return Result.Success(new FamilyContributionResultResponse(
             contribution.Id, contribution.Link, contribution.ReportedAt,
             closed ? "closed" : "added_to_family_report",
@@ -58,6 +105,7 @@ public sealed class GetFamilyContributionResultHandler(
                   "details with external monitors."
                 : "Your report was added to the family report " +
                   "already open and help is in course. Eleos will " +
-                  "only inform you of the outcome of your own report."));
+                  "only inform you of the outcome of your own report.",
+            verificationState));
     }
 }

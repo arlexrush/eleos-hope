@@ -33,6 +33,12 @@ internal sealed class FakeCareCaseRepository : ICareCaseRepository
         Guid contributionId, CancellationToken cancellationToken = default) =>
         Task.FromResult(Store.Values.FirstOrDefault(
             c => c.Contribution(contributionId) is not null));
+    public Task<IReadOnlyList<CareCase>> ListPendingFamilyVerificationsAsync(
+        Guid firstReporterActorId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<CareCase>>(Store.Values
+            .Where(c => c.ReportedByActorId == firstReporterActorId
+                && c.PendingFamilyVerifications.Count > 0)
+            .ToList());
 }
 
 internal sealed class FakeProviderRepository : IProviderRepository
