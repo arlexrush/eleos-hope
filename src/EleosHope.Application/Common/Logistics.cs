@@ -80,3 +80,21 @@ public sealed record LogisticsConfirmation(
             commitments);
     }
 }
+
+/// <summary>
+/// Immediate official referral (ontology Slice 4, Arlex
+/// 2027-01-01): with immediate risk to life or health, the
+/// territory emergency service comes first and nothing in Eleos —
+/// questions, waves, paperwork — delays it. Eleos accompanies and
+/// never replaces official services, and never hands out phone
+/// numbers as its coordination: verified official actors receive
+/// the incident inside the network, by layer and territory.
+/// </summary>
+public static class OfficialReferral
+{
+    public const string Guidance =
+        "Immediate risk: contact the territory emergency number " +
+        "first, now, without waiting for Eleos; stay with the " +
+        "person if it is safe and they consent until the official " +
+        "service arrives. Eleos accompanies and never replaces them.";
+}

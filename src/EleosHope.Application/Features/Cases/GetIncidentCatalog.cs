@@ -110,6 +110,11 @@ public sealed class GetIncidentCatalogHandler(ICurrentActor current)
                 "the official referral to finish the questions: the " +
                 "territory emergency number comes first and Eleos " +
                 "accompanies, never replaces official services.",
+                "Name the territory the incident was born in when " +
+                "you know it (country, region, locality, postal " +
+                "code): it sectorises the official actors of that " +
+                "zone inside the network. Unknown stays unknown; " +
+                "never invent it.",
             ],
             layers,
             definitions.Select(ToType).ToList())));
@@ -175,6 +180,13 @@ public sealed class GetIncidentCatalogHandler(ICurrentActor current)
                     "Immediate risk: refer to the territory " +
                     "emergency number first; stay with the person " +
                     "if safe and consented until the service arrives.");
+                break;
+            case IncidentEventType.UrgentLocalSocialNeed:
+                guidance.Add(
+                    "The social services of the locality attend " +
+                    "this type inside the network, by territory; " +
+                    "nearby people accompany with layer-1 " +
+                    "resources meanwhile.");
                 break;
             case IncidentEventType.ArmedConflictCollectiveViolence:
                 guidance.Add(

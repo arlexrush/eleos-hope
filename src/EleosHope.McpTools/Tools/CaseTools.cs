@@ -105,6 +105,11 @@ public sealed class CaseTools(
         string? language = null,
         [Description("Typed variables of the chosen event type only, from get_incident_catalog: exact keys, one value slot each, choice values from the list; omit unknown optional variables, never invent.")]
         IncidentVariableDto[]? variables = null,
+        [Description("Territory the incident was born in: country, when known. Sectorises official actors; never invent.")]
+        string? territoryCountry = null,
+        [Description("Territory region/province, when known.")] string? territoryRegion = null,
+        [Description("Territory locality/municipality, when known.")] string? territoryLocality = null,
+        [Description("Territory postal code, when known.")] string? territoryPostalCode = null,
         CancellationToken cancellationToken = default)
     {
         var command = new CreateCaseCommand(
@@ -122,7 +127,9 @@ public sealed class CaseTools(
                 : ToolSupport.ParseEnum<IncidentEventType>(eventType, "event type"),
             language,
             variables?.Select(v => new IncidentVariableInput(
-                v.Key, v.TextValue, v.NumberValue, v.BoolValue)).ToList());
+                v.Key, v.TextValue, v.NumberValue, v.BoolValue)).ToList(),
+            territoryCountry, territoryRegion, territoryLocality,
+            territoryPostalCode);
         return ToolSupport.Ok(await createCase.HandleAsync(command, cancellationToken));
     }
 

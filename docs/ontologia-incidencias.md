@@ -342,3 +342,55 @@ Capa familia completa, de punta a punta:
   `20270101011800_FamilyUnificationSlice3`: `case_reporters` con
   backfill del primer reportero, marca de posible duplicado y tabla
   de auditoría con trigger append-only.
+
+## Slice 4 implementado (2027-01-01)
+
+Capa emergencia y sanitaria completa, con los servicios sociales
+de cada localidad:
+
+- **Perfil institucional verificado**: un actor oficial
+  —emergencias, salud, bomberos, protección civil, servicios
+  sociales locales— declara por su agente tipo de servicio,
+  territorio de competencia (país más región, localidad o código
+  postal) y capas que atiende (`declare_institutional_profile`).
+  Declararlo es una afirmación, no un hecho: queda pendiente y no
+  recibe nada de la capa de emergencia hasta que
+  Eleos_Coordinador/Administrator lo verifica
+  (`verify_institutional_profile`). Nadie se autoasigna competencia
+  oficial. Redeclarar un perfil verificado lo devuelve a pendiente:
+  la competencia nunca cambia en silencio bajo una verificación
+  concedida para otro territorio.
+- **Territorio como datos**: la incidencia lleva el territorio
+  donde nace —país, región, localidad, código postal, todo
+  opcional y nunca inventado— y la sectorización lo cruza con la
+  competencia declarada. Un nivel que ambas partes nombran y
+  difiere excluye; un nivel sin nombrar lo decide el área de
+  servicio localizada de la oferta. El código postal declarado es
+  competencia por prefijo (460 cubre 46001).
+- **Coordinación por capas**: cada proveedor atiende capas
+  efectivas —individuo y familia para el actor comunitario;
+  emergencia y catástrofe solo con perfil institucional
+  verificado— y la coordinación, la reserva manual, la búsqueda de
+  recursos con contexto y la página de Reportes solo proponen o
+  muestran la incidencia a quien atiende sus capas y su territorio.
+  Una persona herida no se reporta a la iglesia de al lado por
+  estar cerca: va a los actores de su capa y su zona. El tipo de
+  servicio también acota: servicios sociales no reciben una
+  persona herida y bomberos no reciben una necesidad social
+  urgente. Si solo hay ofertas de otra capa o territorio, el
+  estado lo dice con honestidad en vez de afirmar que no existe
+  nadie.
+- **Derivación oficial primero**: con riesgo inmediato —persona
+  herida o inconsciente, menor o dependiente en riesgo, crisis
+  con su bandera de riesgo, emergencia crítica— la respuesta de
+  `create_case` y de `get_case_status` marca
+  `officialReferralRequired` y pone la derivación al número de
+  emergencias del territorio como primer paso, sin retrasarla por
+  preguntas ni oleadas. Eleos acompaña, nunca sustituye a los
+  servicios oficiales ni reparte números de teléfono como
+  coordinación: el actor oficial verificado recibe la incidencia
+  dentro de la red.
+- Spec v3.7, contrato C-22. Migración
+  `20270101014016_EmergencyLayerSlice4`: perfil institucional y
+  capas en `providers` (defecto comunitario individuo+familia) y
+  territorio en `care_cases`.

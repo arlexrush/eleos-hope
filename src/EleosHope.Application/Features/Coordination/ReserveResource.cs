@@ -61,6 +61,16 @@ public sealed class ReserveResourceHandler(
         if (provider is null)
             return Result.Failure<ReserveResourceResponse>(ApplicationErrors.NotFound("Provider"));
 
+        // Coordination by layers (ontology Slice 4): even a manual
+        // reserve cannot send an incident to a provider outside the
+        // layers and territory that attend it.
+        if (!provider.CanAttend(careCase.EventType,
+                careCase.AttendingLayers(), careCase.Territory))
+            return Result.Failure<ReserveResourceResponse>(new Error(
+                "provider.layer_territory",
+                "This provider does not attend the layers or territory " +
+                "of this incident; Eleos does not notify who does not correspond."));
+
         var reserved = provider.ReserveCapacity(command.OfferId, command.Quantity);
         if (reserved.IsFailure)
             return Result.Failure<ReserveResourceResponse>(reserved.Error);

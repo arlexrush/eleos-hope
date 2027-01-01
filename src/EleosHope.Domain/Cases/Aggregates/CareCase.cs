@@ -25,7 +25,13 @@ public sealed record PublicCaseView(
     string LayerLabel,
     string EventTypeLabel,
     string Language,
-    IReadOnlyList<IncidentLayer> AttendingLayers);
+    IReadOnlyList<IncidentLayer> AttendingLayers,
+    // Territory the incident was born in (Slice 4): zone-level data
+    // that sectorises official actors; never a street address.
+    string? TerritoryCountry = null,
+    string? TerritoryRegion = null,
+    string? TerritoryLocality = null,
+    string? TerritoryPostalCode = null);
 
 public sealed class CareCase : AggregateRoot<Guid>
 {
@@ -34,6 +40,7 @@ public sealed class CareCase : AggregateRoot<Guid>
     private readonly List<ResourceAtScene> _resourcesAtScene = [];
     private readonly List<IncidentVariable> _variables = [];
     private readonly List<CaseReporter> _reporters = [];
+    private Territory? _territory = Territory.Empty;
 
     // For EF Core materialisation.
     private CareCase() { }
@@ -49,11 +56,13 @@ public sealed class CareCase : AggregateRoot<Guid>
         DateTimeOffset reportedAt,
         IncidentLayer layer,
         IncidentEventType eventType,
-        string language) : base(id)
+        string language,
+        Territory? territory = null) : base(id)
     {
         Layer = layer;
         EventType = eventType;
         Language = language;
+        _territory = territory ?? Territory.Empty;
         ReportedByActorId = reportedByActorId;
         ExactLocation = exactLocation;
         PublicLocation = publicLocation;
@@ -82,6 +91,11 @@ public sealed class CareCase : AggregateRoot<Guid>
     /// e.g. "es", "pt-BR"); information travels in that language so
     /// the flow never waits on translation (Arlex, 2026-12-31).</summary>
     public string Language { get; private set; } = "es";
+    /// <summary>Territory the incident was born in (Slice 4):
+    /// country/region/locality/postal code as data, so official
+    /// actors are sectorised by geographic competence. Empty when
+    /// the report did not name it; never invented.</summary>
+    public Territory Territory => _territory ?? Territory.Empty;
     /// <summary>Set when this report may duplicate an active family
     /// report but the relation was doubtful (Slice 3): nothing was
     /// merged and a human can follow up. Never set on a unified case.</summary>
@@ -118,6 +132,30 @@ public sealed class CareCase : AggregateRoot<Guid>
         return layers;
     }
 
+    /// <summary>
+    /// Immediate risk (ontology Slice 4): the official referral of
+    /// the territory comes first and is never delayed by questions,
+    /// waves or Eleos paperwork; Eleos accompanies and never
+    /// replaces the official service. True for a person injured or
+    /// unconscious, a minor/dependent at risk, a mental-health or
+    /// emotional crisis carrying its risk flag, and any emergency
+    /// reported as critical.
+    /// </summary>
+    public bool RequiresImmediateOfficialReferral()
+    {
+        if (EventType is IncidentEventType.InjuredOrUnconscious
+            or IncidentEventType.MinorOrDependentAtRisk)
+            return true;
+        if (EventType == IncidentEventType.MentalHealthCrisisWithRisk
+            && _variables.Any(v => v.Key == "immediateRisk" && v.BoolValue == true))
+            return true;
+        if (EventType == IncidentEventType.EmotionalDistressSignal
+            && _variables.Any(v => v.Key == "riskToSelfOrOthers" && v.BoolValue == true))
+            return true;
+        return Layer == IncidentLayer.Emergency
+            && Urgency.Level == UrgencyLevel.Critical;
+    }
+
     public static Result<CareCase> Report(
         Guid reportedByActorId,
         GeoPoint exactLocation,
@@ -129,7 +167,8 @@ public sealed class CareCase : AggregateRoot<Guid>
         IncidentEventType? eventType = null,
         IncidentLayer? layer = null,
         string? language = null,
-        IReadOnlyList<IncidentVariableInput>? variables = null)
+        IReadOnlyList<IncidentVariableInput>? variables = null,
+        Territory? territory = null)
     {
         if (peopleCount < 1)
             return Result.Failure<CareCase>(new Error("case.people_count", "At least one person must be reported."));
@@ -156,7 +195,7 @@ public sealed class CareCase : AggregateRoot<Guid>
         var careCase = new CareCase(
             Guid.NewGuid(), reportedByActorId, exactLocation, publicLocation,
             peopleCount, urgency, consent, reportedAt,
-            definition.Layer, type, normalizedLanguage);
+            definition.Layer, type, normalizedLanguage, territory);
         careCase._variables.AddRange(validated.Value);
         careCase._reporters.Add(new CaseReporter(
             Guid.NewGuid(), reportedByActorId, reportedAt));
@@ -305,7 +344,9 @@ public sealed class CareCase : AggregateRoot<Guid>
             Layer, EventType,
             IncidentCatalog.LayerLabel(Layer),
             IncidentCatalog.Of(EventType).Label,
-            Language, AttendingLayers());
+            Language, AttendingLayers(),
+            Territory.Country, Territory.Region,
+            Territory.Locality, Territory.PostalCode);
 
     private static string? NormalizeLanguage(string? language)
     {

@@ -128,7 +128,12 @@ internal sealed record NeedAssessment(
     // at the scene, without counting pending proposals: only then is
     // the need "covered". A pending proposal that would cover it is
     // waiting_wave, never covered (nobody has accepted yet).
-    bool CoveredByAcceptedOrScene = false);
+    bool CoveredByAcceptedOrScene = false,
+    // A viable offer exists nearby but its provider does not attend
+    // this incident's layers or territory (ontology Slice 4): the
+    // honest state says so instead of claiming nobody exists, and
+    // Eleos never notifies who does not correspond.
+    bool HasLayerOrTerritoryIneligibleOffers = false);
 
 /// <summary>
 /// Pure wave arithmetic: ordering, wave selection and threshold
@@ -501,6 +506,8 @@ internal static class CoverageAssessment
             var expiredRetryCandidates = new List<CoverageCandidate>();
             var reporterCandidates = new List<CoverageCandidate>();
             var hasDeclinedViableOffers = false;
+            var hasLayerOrTerritoryIneligibleOffers = false;
+            var incidentAttendingLayers = careCase.AttendingLayers();
             if (remaining > 0)
             {
                 foreach (var provider in allProviders)
@@ -520,6 +527,32 @@ internal static class CoverageAssessment
                     var node = NodeOf(provider, offer);
                     if (node is not null && distance is { } km && km > node.Area.RadiusKm)
                         continue;
+                    // Coordination by layers (ontology Slice 4,
+                    // Arlex 2026-12-31): the layers decide who
+                    // receives an incident, not mere closeness. An
+                    // emergency incident is reported to actors of
+                    // its layer and zone — verified official
+                    // services of the territory, including local
+                    // social services — never to every nearby
+                    // volunteer. An official actor whose offer is
+                    // not located and whose territory the incident
+                    // does not name has no established zone, so it
+                    // is not asked on a guess either.
+                    var matchedLayers = provider.EffectiveAttendingLayers
+                        .Intersect(incidentAttendingLayers).ToList();
+                    var officialOnlyMatch = matchedLayers.Count > 0
+                        && matchedLayers.All(layer => layer is
+                            IncidentLayer.Emergency or IncidentLayer.Catastrophe);
+                    if (!provider.CanAttend(careCase.EventType,
+                            incidentAttendingLayers, careCase.Territory)
+                        || (officialOnlyMatch && node is null
+                            && !provider.Territory.IsEmpty
+                            && careCase.Territory.IsEmpty))
+                    {
+                        if (provider.ActorId != careCase.ReportedByActorId)
+                            hasLayerOrTerritoryIneligibleOffers = true;
+                        continue;
+                    }
                     if (blockedOfferIds.Contains(offer.Id))
                     {
                         // Viable but explicitly declined: remembered so
@@ -564,7 +597,8 @@ internal static class CoverageAssessment
                 CoveragePlanner.Order(reporterCandidates).FirstOrDefault(), reporterPending,
                 pendingCommitments.Count, reporterPendingCommitments.Count,
                 candidatesAreExpiredRetries, hasDeclinedViableOffers,
-                wanted <= atScene + accepted));
+                wanted <= atScene + accepted,
+                hasLayerOrTerritoryIneligibleOffers));
         }
         return assessments;
     }
@@ -639,8 +673,13 @@ internal static class CoverageAssessment
             ? "Los proveedores viables para esta necesidad ya la rechazaron, " +
               "así que Eleos no vuelve a preguntarles; seguirá buscando en " +
               "cuanto aparezca una oferta nueva."
-            : "Todavía no hay ningún proveedor viable para esta necesidad en la red; " +
-              "Eleos seguirá buscando en cuanto aparezca una oferta.",
+            : assessment.HasLayerOrTerritoryIneligibleOffers
+                ? "Hay ofertas cercanas, pero no de la capa o el territorio " +
+                  "que atiende esta incidencia; Eleos no avisa a quien no " +
+                  "corresponde y seguirá buscando en la capa y la zona " +
+                  "correctas en cuanto aparezca una oferta."
+                : "Todavía no hay ningún proveedor viable para esta necesidad en la red; " +
+                  "Eleos seguirá buscando en cuanto aparezca una oferta.",
         assessment.ThresholdMinutes, null, 0, assessment.RemainingQuantity);
 
     public static CoverageState Proposed(
