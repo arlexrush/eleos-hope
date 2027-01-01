@@ -53,6 +53,30 @@ public class CopilotReviewTests
     }
 
     [Fact]
+    public void Territory_PartialQueryListing_StrictAuthorizationUnchanged()
+    {
+        // Copilot review, PR #73: listing alerts is a partial
+        // search — a region-only query finds an alert naming
+        // its locality — while authorization stays strict.
+        var alert = Territory.Create(
+            "España", "Comunitat Valenciana", "Valencia").Value;
+        Assert.True(alert.MatchesPartialQuery(Territory.Create(
+            null, "Comunitat Valenciana").Value));
+        Assert.True(alert.MatchesPartialQuery(Territory.Create(
+            "España", "Comunitat Valenciana").Value));
+        // A conflicting locality still excludes the alert.
+        Assert.False(alert.MatchesPartialQuery(Territory.Create(
+            "España", null, "Benimàmet", "46035").Value));
+        // Disjoint partials never connect through country alone.
+        Assert.False(alert.MatchesPartialQuery(Territory.Create(
+            "España", null, null, "46035").Value));
+        // Strict cover is unchanged: the same region-only
+        // destination is not proven inside the competence.
+        Assert.False(alert.StrictlyCovers(Territory.Create(
+            "España", "Comunitat Valenciana").Value));
+    }
+
+    [Fact]
     public void ExternalAlert_TimestampsNormalizedToUtc()
     {
         var issued = new DateTimeOffset(2027, 1, 1, 12, 0, 0,

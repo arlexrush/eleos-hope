@@ -503,3 +503,17 @@ por capas y puertos de entrada para predicción:
   Duplicados dentro del propio lote también se deduplican.
 - Test de unificación: restauradas las aserciones de cantidad
   mayor, ambas notas y conteos de auditoría.
+
+## Correcciones Copilot PR #73 (2027-01-01, spec v4.2, C-27)
+
+- Listar alertas externas es búsqueda parcial, no autorización:
+  `Territory.MatchesPartialQuery` encuentra la alerta que nombra
+  su localidad cuando la consulta nombra solo la región, sin
+  niveles en conflicto y con un nivel compartido que coincida
+  (más allá del país si la consulta nombra alguno). Registrar
+  una alerta y la competencia oficial siguen con
+  `StrictlyCovers`, sin debilitar.
+- Importación de alertas: la clave fuente/referencia se marca
+  vista solo tras registro exitoso o duplicado confirmado; una
+  entrada rechazada no suprime la válida posterior con la misma
+  clave.
