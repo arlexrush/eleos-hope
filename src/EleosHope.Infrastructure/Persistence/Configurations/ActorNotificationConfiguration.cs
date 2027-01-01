@@ -25,7 +25,10 @@ public sealed class ActorNotificationConfiguration : IEntityTypeConfiguration<Ac
             .IsUnique()
             .HasFilter("\"CommitmentId\" IS NOT NULL");
         builder.HasIndex(n => new { n.RecipientActorId, n.ReadAt, n.CreatedAt });
-        builder.Property(n => n.Kind).HasConversion<string>().HasMaxLength(32).IsRequired();
+        // 64, not 32: FamilyMemberVerificationRequested is 33
+        // characters; the question notice could not be persisted
+        // and never reached any channel (Copilot PR #79).
+        builder.Property(n => n.Kind).HasConversion<string>().HasMaxLength(64).IsRequired();
         builder.Property(n => n.PublicArea).HasMaxLength(200).IsRequired();
         builder.Property(n => n.Summary).HasMaxLength(1000).IsRequired();
         builder.Property(n => n.LegsJson).HasColumnType("jsonb");

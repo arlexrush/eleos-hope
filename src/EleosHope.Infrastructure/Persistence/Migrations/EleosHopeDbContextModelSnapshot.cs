@@ -112,8 +112,8 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Decision")
                         .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)");
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
 
                     b.Property<string>("EventType")
                         .IsRequired()
@@ -187,8 +187,8 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("NotificationKind")
                         .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)");
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
 
                     b.Property<Guid>("NotificationRecipientActorId")
                         .HasColumnType("uuid");
@@ -759,8 +759,8 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Kind")
                         .IsRequired()
-                        .HasMaxLength(32)
-                        .HasColumnType("character varying(32)");
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
 
                     b.Property<string>("LegsJson")
                         .HasColumnType("jsonb");

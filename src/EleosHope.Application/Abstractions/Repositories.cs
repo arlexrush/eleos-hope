@@ -1,6 +1,7 @@
 using EleosHope.Domain.Alerts.Aggregates;
 using EleosHope.Domain.Audit.Aggregates;
 using EleosHope.Domain.Cases.Aggregates;
+using EleosHope.Domain.Cases.Enums;
 using EleosHope.Domain.Coordination.Aggregates;
 using EleosHope.Domain.Identity.Aggregates;
 using EleosHope.Domain.Providers.Aggregates;
@@ -27,6 +28,29 @@ public interface ICareCaseRepository
     /// reporters included.</summary>
     Task<IReadOnlyList<CareCase>> ListPendingFamilyVerificationsAsync(
         Guid firstReporterActorId, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Atomically claims a still-pending second-member verification
+    /// decision (conditional update Pending -&gt; Confirmed/Rejected,
+    /// Copilot PR #79). Returns true only for the caller that won
+    /// the transition; a concurrent opposite answer loses and must
+    /// not grant or keep access. Call inside
+    /// <see cref="IUnitOfWork.ExecuteInTransactionAsync{T}"/> so the
+    /// claim commits or rolls back together with the reporter,
+    /// audit and outbox side effects that follow it.
+    /// </summary>
+    Task<bool> TryClaimFamilyMemberVerificationDecisionAsync(
+        Guid contributionId, bool confirmed, Guid decidedByActorId,
+        DateTimeOffset now, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Standing verification status read fresh from the store,
+    /// bypassing any tracked copy: what the loser of a concurrent
+    /// decision reports back (the decision that actually stands).
+    /// Null when no such contribution exists.
+    /// </summary>
+    Task<FamilyMemberVerificationStatus?>
+        GetFamilyMemberVerificationStatusAsync(
+            Guid contributionId,
+            CancellationToken cancellationToken = default);
 }
 
 public interface IProviderRepository
