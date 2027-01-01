@@ -277,3 +277,28 @@ Modelo en el servidor, sin romper lo existente:
 - La coordinación por capas de actores llega en los slices 3–5; en
   este slice las capas que atienden se declaran y se exponen, y la
   movilización sigue siendo por necesidades.
+
+## Slice 2 implementado (2027-01-01)
+
+Reporte guiado por el agente, sin romper lo existente:
+
+- Nueva herramienta MCP `get_incident_catalog` (filtro opcional por
+  capa o tipo): devuelve las cuatro capas, cada tipo con etiqueta,
+  capas de actores que lo atienden, variables tipadas —clave,
+  etiqueta, tipo, requerida, hueco de valor, cómo preguntarla y
+  valores de elección con etiqueta— y necesidades sugeridas, con
+  instrucciones de clasificación y guía por tipo (señal emocional
+  sin diagnóstico, riesgo inmediato con derivación oficial primero,
+  autorreporte familiar unificado por el servidor, nunca posiciones
+  de actores armados, reunificación solo por derivación).
+- El agente escucha primero, clasifica en un solo tipo y pregunta
+  solo las variables de ese tipo: requeridas siempre, opcionales
+  solo si ayudan; lo desconocido se omite, nunca se inventa. Las
+  descripciones de `create_case` guían ese orden en dos pasos.
+- La consola muestra tipo, capa y variables capturadas con
+  etiquetas del servidor y valores legibles; las variables solo las
+  ven el monitor que reportó y el proveedor que aceptó —nunca un
+  proveedor apenas propuesto ni la página de Reportes, que sigue
+  con zona, necesidades, tipo, capa, idioma y distancia—.
+- Spec v3.5, contrato C-20. Sin migración: el modelo es el del
+  slice 1. La coordinación por capas sigue en los slices 3–5.
