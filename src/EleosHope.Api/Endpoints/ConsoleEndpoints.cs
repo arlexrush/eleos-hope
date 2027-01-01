@@ -603,7 +603,11 @@ public static class ConsoleEndpoints
     /// navigation, and call the real /consola endpoints above.
     /// WebAssembly, not Server, so the one-time embed pass and
     /// the partitioned embed cookie keep working inside the
-    /// agent's cross-site frame exactly as before.
+    /// agent's cross-site frame exactly as before. A rejected
+    /// pass is also painted by the host itself, before the
+    /// components load: if WebAssembly never starts, the person
+    /// still reads «Ese pase ya no vale» and can open the console
+    /// top-level, instead of an eternal loading line (C-18).
     /// </summary>
     public static string BuildConsolePage(
         bool signedIn, string? displayName, string? email, string? antiforgeryToken,
@@ -611,6 +615,16 @@ public static class ConsoleEndpoints
     {
         static string Meta(string name, string? value) =>
             $"<meta name=\"{name}\" content=\"{WebUtility.HtmlEncode(value ?? "")}\">";
+        var initial = passRejected
+            ? """
+              <h1>Ese pase ya no vale</h1>
+              <p>El pase para abrir tu consola dentro de tu agente era de
+              un solo uso y ya caducó o ya se usó. Pide a tu agente que
+              te presente tu consola otra vez, o ábrela arriba del todo:
+              allí tu sesión de Eleos vive sin pase.</p>
+              <p><a href="/consola" target="_top">Abrir mi consola</a></p>
+              """
+            : """<p class="eleos-estado" role="status">Cargando tu consola…</p>""";
         return $$"""
             <!DOCTYPE html>
             <html lang="es"><head><meta charset="utf-8">
@@ -627,7 +641,7 @@ public static class ConsoleEndpoints
             </head><body>
             <div id="app">
               <main class="eleos-main">
-                <p class="eleos-estado" role="status">Cargando tu consola…</p>
+                {{initial}}
               </main>
             </div>
             <noscript>

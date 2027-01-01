@@ -117,9 +117,12 @@ public sealed class ConsoleEmbedPassTests
     {
         var page = ConsoleEndpoints.BuildConsolePage(
             false, null, null, null, passRejected: true);
-        // The Blazor host carries the rejection in meta; the
-        // component paints «Ese pase ya no vale» (spec C-18).
+        // The Blazor host carries the rejection in meta and
+        // paints «Ese pase ya no vale» itself before the
+        // components load, so a failed WebAssembly start never
+        // leaves an eternal loading line (spec C-18).
         Assert.Contains("name=\"eleos-pass-rejected\" content=\"1\"", page);
+        Assert.Contains("Ese pase ya no vale", page);
         Assert.Contains("name=\"eleos-signed-in\" content=\"0\"", page);
         Assert.Contains("href=\"/consola\" target=\"_top\"", page);
         Assert.Contains("Abrir mi consola", page);
