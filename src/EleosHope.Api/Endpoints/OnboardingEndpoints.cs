@@ -58,7 +58,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "4.1";
+    public const string ConsoleSpecVersion = "4.2";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -272,6 +272,16 @@ public static class OnboardingEndpoints
             importación de alertas no suelta su cierre
             hasta persistir; y la unificación conserva
             cantidades y notas, verificado en tests.
+            La v4.2 (Arlex, 2027-01-01, correcciones
+            Copilot PR #73) separa búsqueda de permiso:
+            listar alertas externas es una búsqueda
+            parcial —buscar solo por región encuentra la
+            alerta que también nombra su localidad—,
+            mientras registrarla sigue exigiendo la
+            competencia territorial estricta; y en la
+            importación, una alerta rechazada no tapa a
+            la válida posterior con la misma fuente y
+            referencia.
             **Si algo no está en la especificación, no se
             inventa, se pregunta.**
 
@@ -1017,6 +1027,11 @@ public static class OnboardingEndpoints
                   familia sin `layer` unificada con la
                   misma seguridad, importación de alertas
                   persistida antes de soltar su cierre.
+            - [ ] C-27 Correcciones Copilot PR #73:
+                  listar alertas es búsqueda parcial por
+                  territorio y registrarlas sigue estricto;
+                  una alerta importada rechazada no suprime
+                  la válida con la misma fuente y referencia.
             - [ ] C-20 Reporte guiado: el agente pidió
                   `get_incident_catalog`, clasificó en un solo
                   tipo y preguntó solo sus variables, sin leer

@@ -145,11 +145,14 @@ public sealed class ListExternalAlertsHandler(
         var now = clock.UtcNow;
         var found = await alerts.ListAsync(cancellationToken);
         return Result.Success<IReadOnlyList<ExternalAlertView>>(found
-            // The alert's territory must cover the asked territory:
-            // a Valencia alert answers a Benimàmet question, a
-            // Madrid alert does not.
+            // Listing is a partial search, not authorization
+            // (Copilot review, PR #73): a region-only query
+            // finds an alert that also names its locality,
+            // while a conflicting locality (Benimàmet against
+            // a Valencia alert) still excludes it. Registering
+            // an alert keeps StrictlyCovers above.
             .Where(a => territory.Value.IsEmpty
-                || a.Territory.StrictlyCovers(territory.Value))
+                || a.Territory.MatchesPartialQuery(territory.Value))
             .Where(a => !query.ActiveOnly || a.IsActiveAt(now))
             .OrderByDescending(a => a.Severity)
             .ThenByDescending(a => a.IssuedAt)
@@ -267,10 +270,18 @@ internal static class ExternalAlertRegistration
             var seen = new HashSet<(string, string)>();
             foreach (var (input, territory) in batch)
             {
-                if (!string.IsNullOrWhiteSpace(input.SourceName)
+                // The key is marked seen only after a successful
+                // registration or a confirmed duplicate (Copilot
+                // review, PR #73): a rejected entry (blank
+                // headline, say) must not suppress a valid
+                // later entry with the same source/reference.
+                (string, string)? key =
+                    !string.IsNullOrWhiteSpace(input.SourceName)
                     && !string.IsNullOrWhiteSpace(input.ExternalReference)
-                    && !seen.Add((input.SourceName.Trim(),
-                        input.ExternalReference.Trim())))
+                        ? (input.SourceName.Trim(),
+                            input.ExternalReference.Trim())
+                        : null;
+                if (key is { } seenKey && seen.Contains(seenKey))
                 {
                     duplicates++;
                     continue;
@@ -279,8 +290,13 @@ internal static class ExternalAlertRegistration
                     alerts, unitOfWork, clock, registeredByActorId,
                     input, territory, cancellationToken, save: false);
                 if (result.IsFailure)
+                {
                     rejected++;
-                else if (result.Value.Duplicate)
+                    continue;
+                }
+                if (key is { } registeredKey)
+                    seen.Add(registeredKey);
+                if (result.Value.Duplicate)
                     duplicates++;
                 else
                     registered++;
