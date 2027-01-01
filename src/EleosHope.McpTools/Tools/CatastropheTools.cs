@@ -73,12 +73,17 @@ public sealed class CatastropheTools(
 
     [McpServerTool(Name = "list_external_alerts"), Description(
         "List registered external prediction/prevention alerts, " +
-        "active ones by default, optionally for one territory: an " +
-        "alert answers when its territory covers the one asked. " +
-        "Check this before reporting DisasterAlertPrevention and " +
-        "relay only what the source published — source, headline, " +
-        "severity and window; never invent or extend an alert, and " +
-        "say honestly when no alert is registered for the territory.")]
+        "active ones by default, optionally for one territory. " +
+        "This is a partial territory search: a region-only query " +
+        "may return an alert naming only a locality inside it, so " +
+        "a result does not necessarily cover the whole territory " +
+        "asked. Each result keeps its own real territorial scope; " +
+        "read that territory before claiming any coverage. Check " +
+        "this before reporting DisasterAlertPrevention and relay " +
+        "only what the source published — source, headline, " +
+        "severity, territory and window; never invent or extend " +
+        "an alert, and say honestly when no alert is registered " +
+        "for the territory.")]
     public async Task<string> ListExternalAlerts(
         [Description("Territory country to ask for, when known.")]
         string? territoryCountry = null,

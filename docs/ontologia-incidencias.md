@@ -517,3 +517,14 @@ por capas y puertos de entrada para predicción:
   vista solo tras registro exitoso o duplicado confirmado; una
   entrada rechazada no suprime la válida posterior con la misma
   clave.
+
+## Corrección Copilot PR #75 (2027-01-01, spec v4.3, C-28)
+
+- El contrato MCP de `list_external_alerts` dice lo que el
+  servidor hace: búsqueda parcial por territorio. Pedir solo la
+  región puede devolver una alerta que nombra solo una
+  localidad, así que un resultado no cubre necesariamente todo
+  el territorio pedido. Cada alerta conserva su alcance
+  territorial real y el agente debe leerlo antes de afirmar
+  cobertura; nunca extender una alerta de localidad a toda la
+  región.
