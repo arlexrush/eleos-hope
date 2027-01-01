@@ -26,6 +26,7 @@ public sealed class CareCaseRepository(EleosHopeDbContext db) : ICareCaseReposit
             .Include(c => c.Reporters)
             .Include(c => c.ExternalContributions)
             .ThenInclude(x => x.Effects)
+            .Include(c => c.HouseholdDeclarations)
             .AsSplitQuery()
             .FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
 
@@ -38,6 +39,7 @@ public sealed class CareCaseRepository(EleosHopeDbContext db) : ICareCaseReposit
             .Include(c => c.Reporters)
             .Include(c => c.ExternalContributions)
             .ThenInclude(x => x.Effects)
+            .Include(c => c.HouseholdDeclarations)
             .AsSplitQuery()
             .Where(c => c.Status != CaseStatus.Closed)
             .ToListAsync(cancellationToken);
@@ -51,6 +53,7 @@ public sealed class CareCaseRepository(EleosHopeDbContext db) : ICareCaseReposit
             .Include(c => c.Reporters)
             .Include(c => c.ExternalContributions)
             .ThenInclude(x => x.Effects)
+            .Include(c => c.HouseholdDeclarations)
             .AsSplitQuery()
             .ToListAsync(cancellationToken);
 
@@ -62,6 +65,7 @@ public sealed class CareCaseRepository(EleosHopeDbContext db) : ICareCaseReposit
         db.CareCases
             .Include(c => c.ExternalContributions)
             .ThenInclude(x => x.Effects)
+            .Include(c => c.HouseholdDeclarations)
             .Include(c => c.Reporters)
             .AsSplitQuery()
             .FirstOrDefaultAsync(
@@ -73,6 +77,7 @@ public sealed class CareCaseRepository(EleosHopeDbContext db) : ICareCaseReposit
         await db.CareCases
             .Include(c => c.ExternalContributions)
             .ThenInclude(x => x.Effects)
+            .Include(c => c.HouseholdDeclarations)
             .Include(c => c.Reporters)
             .AsSplitQuery()
             .Where(c => c.ReportedByActorId == firstReporterActorId
@@ -129,6 +134,7 @@ public sealed class CareCaseRepository(EleosHopeDbContext db) : ICareCaseReposit
             .Include(c => c.Reporters)
             .Include(c => c.ExternalContributions)
             .ThenInclude(x => x.Effects)
+            .Include(c => c.HouseholdDeclarations)
             .AsSplitQuery()
             .Where(c => c.ExternalContributions.Any(x =>
                 x.VerificationStatus

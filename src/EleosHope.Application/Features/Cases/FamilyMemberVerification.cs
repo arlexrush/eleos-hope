@@ -1,5 +1,6 @@
 using EleosHope.Application.Abstractions;
 using EleosHope.Application.Common;
+using EleosHope.Application.Features.Coordination;
 using EleosHope.Application.IntegrationEvents;
 using EleosHope.Domain.Audit.Aggregates;
 using EleosHope.Domain.Audit.Enums;
@@ -338,7 +339,9 @@ public sealed class AnnulExpiredFamilyVerificationsHandler(
     IUnitOfWork unitOfWork,
     IEventPublisher events,
     IClock clock,
-    ICaseUnificationAuditLog? unificationAudit = null)
+    ICaseUnificationAuditLog? unificationAudit = null,
+    ICommitmentRepository? commitments = null,
+    IProviderRepository? providers = null)
 {
     public async Task<Result<AnnulExpiredFamilyVerificationsResult>>
         HandleAsync(
@@ -398,6 +401,18 @@ public sealed class AnnulExpiredFamilyVerificationsHandler(
                                     $"withdrawn resources " +
                                     $"{annulment.Value.WithdrawnResources})",
                                     0, 0, 0, [], now),
+                                cancellationToken);
+                        // Proposals for the cancelled
+                        // requirements are withdrawn and their
+                        // capacity released in the same
+                        // transaction (Copilot PR #83): nobody
+                        // may accept delivery instructions for
+                        // a requirement that no longer stands.
+                        if (commitments is not null
+                            && providers is not null)
+                            await SurplusProposals.WithdrawAsync(
+                                careCase, commitments, providers,
+                                keepCommitmentId: null,
                                 cancellationToken);
                         await events.PublishAsync(
                             new FamilyMemberVerificationAnnulled(

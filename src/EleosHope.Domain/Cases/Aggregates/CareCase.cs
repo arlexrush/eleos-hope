@@ -41,6 +41,7 @@ public sealed class CareCase : AggregateRoot<Guid>
     private readonly List<IncidentVariable> _variables = [];
     private readonly List<CaseReporter> _reporters = [];
     private readonly List<ExternalFamilyContribution> _externalContributions = [];
+    private readonly List<HouseholdDeclaration> _householdDeclarations = [];
     private Territory? _territory = Territory.Empty;
 
     // For EF Core materialisation.
@@ -101,6 +102,13 @@ public sealed class CareCase : AggregateRoot<Guid>
     /// report but the relation was doubtful (Slice 3): nothing was
     /// merged and a human can follow up. Never set on a unified case.</summary>
     public Guid? PossibleDuplicateOfCaseId { get; private set; }
+    /// <summary>Optimistic-concurrency token (Copilot PR #83):
+    /// every mutation bumps it and EF checks it on save, so a
+    /// sweep that loaded the case before a household update
+    /// cannot overwrite that update when it annuls; its save
+    /// fails, the transaction rolls back, and the next sweep
+    /// tick reloads and recomputes.</summary>
+    public int Version { get; private set; }
     public string? Outcome { get; private set; }
     public string? ClosureReason { get; private set; }
 
@@ -117,6 +125,12 @@ public sealed class CareCase : AggregateRoot<Guid>
     /// variables — only the outcome of their own report.</summary>
     public IReadOnlyCollection<ExternalFamilyContribution> ExternalContributions =>
         _externalContributions.AsReadOnly();
+    /// <summary>Needs and urgency the household itself declared:
+    /// the baseline annulment recomputes from (Copilot PR #83).</summary>
+    public IReadOnlyCollection<HouseholdDeclaration> HouseholdDeclarations =>
+        _householdDeclarations.AsReadOnly();
+
+    private void Touch() => Version++;
 
     /// <summary>The contribution with this id, when it belongs to
     /// this case; the outcome query checks its owner separately.</summary>
@@ -220,6 +234,10 @@ public sealed class CareCase : AggregateRoot<Guid>
         careCase._reporters.Add(new CaseReporter(
             Guid.NewGuid(), reportedByActorId, reportedAt,
             definition.Layer == IncidentLayer.Family ? familyLink : null));
+        careCase._householdDeclarations.Add(new HouseholdDeclaration(
+            Guid.NewGuid(), reportedByActorId, reportedAt,
+            type: null, quantity: 0, note: null,
+            urgency.Level, urgency.Reason));
         careCase.Raise(new CaseReported(careCase.Id, reportedByActorId, publicLocation.Area));
         return Result.Success(careCase);
     }
@@ -228,8 +246,11 @@ public sealed class CareCase : AggregateRoot<Guid>
     /// <summary>Flags this report as a possible duplicate of an active
     /// family report whose relation was doubtful (Slice 3). The report
     /// stands on its own; nothing is merged on a guess.</summary>
-    public void FlagPossibleDuplicateOf(Guid relatedCaseId) =>
+    public void FlagPossibleDuplicateOf(Guid relatedCaseId)
+    {
         PossibleDuplicateOfCaseId = relatedCaseId;
+        Touch();
+    }
 
     /// <summary>
     /// Unifies another member's report of the same household event into
@@ -248,6 +269,20 @@ public sealed class CareCase : AggregateRoot<Guid>
         FamilyLink? link = null)
     {
         var (addedNeeds, updatedNeeds, _) = AbsorbNeeds(reporterActorId, needs, resourcesAtScene);
+        // Household baseline (Copilot PR #83): every verified
+        // declaration is recorded, including a need the family
+        // declares after a pending contribution created it and
+        // an urgency that does not raise the standing level.
+        foreach (var need in needs)
+            _householdDeclarations.Add(new HouseholdDeclaration(
+                Guid.NewGuid(), reporterActorId, reportedAt,
+                need.Type, need.Quantity, need.Note?.Trim(),
+                urgencyLevel: null, urgencyReason: null));
+        _householdDeclarations.Add(new HouseholdDeclaration(
+            Guid.NewGuid(), reporterActorId, reportedAt,
+            type: null, quantity: 0, note: null,
+            urgency.Level, urgency.Reason));
+        Touch();
         var addedVariables = 0; var conflicts = new List<string>();
         foreach (var input in variables)
         {
@@ -345,12 +380,14 @@ public sealed class CareCase : AggregateRoot<Guid>
         var (addedNeeds, updatedNeeds, effects) = AbsorbNeeds(
             actorId, needs, resourcesAtScene, recordEffects: true);
         contribution.RecordEffects(effects);
+        // Every declared urgency is recorded, not only raises
+        // (Copilot PR #83): annulment recomputes the level from
+        // the household baseline plus surviving declarations.
+        contribution.RecordDeclaredUrgency(
+            Urgency.Level, Urgency.Reason, urgency.Level);
         if (urgency.Level > Urgency.Level)
-        {
-            contribution.RecordUrgencyRaise(
-                Urgency.Level, Urgency.Reason, urgency.Level);
             Urgency = urgency;
-        }
+        Touch();
         return (contribution, new FamilyReportAbsorption(
             addedNeeds, updatedNeeds, 0, []), verificationRequested);
     }
@@ -396,6 +433,7 @@ public sealed class CareCase : AggregateRoot<Guid>
                 "This verification is not pending: it was never " +
                 "requested or was already decided."));
         contribution.DecideVerification(confirmed, ReportedByActorId, now);
+        Touch();
         if (confirmed && !IsReporter(contribution.ActorId))
             _reporters.Add(new CaseReporter(
                 Guid.NewGuid(), contribution.ActorId, now,
@@ -408,14 +446,10 @@ public sealed class CareCase : AggregateRoot<Guid>
     /// unanswered for half an hour (Arlex, 2027-01-01): the
     /// report is annulled entirely, including the requirements
     /// it had already summed into the household report. Each
-    /// recorded effect is reverted — a need the contribution
-    /// created is removed unless another standing contribution
-    /// also declared it, a need it raised returns to what stood
-    /// before or to what other standing contributions declared
-    /// (whichever is larger), its note segment is withdrawn, a
-    /// resource at scene it declared is withdrawn, and an
-    /// urgency it raised returns to the previous level unless
-    /// someone else raised it further meanwhile. A need already
+    /// standing report is recomputed from the household
+    /// baseline plus the contributions that still stand
+    /// (Copilot PR #83) — quantity, note segments and urgency
+    /// alike; a resource at scene it declared is withdrawn. A need already
     /// covered stays as history of help delivered; annulling a
     /// report does not erase that. Contributions summed before
     /// effects were recorded carry none, so only their state is
@@ -438,14 +472,26 @@ public sealed class CareCase : AggregateRoot<Guid>
                 "This verification is not pending: it was never " +
                 "requested or was already decided."));
 
+        // Recompute, never restore snapshots (Copilot PR #83):
+        // the standing quantity, note and urgency are rebuilt
+        // from the household baseline plus the contributions
+        // that still stand. A snapshot taken when this
+        // contribution landed includes other contributions'
+        // raises, so restoring snapshots in the wrong order
+        // resurrects annulled quantities; and a household need
+        // declared after this contribution created it has no
+        // snapshot and must never be deleted.
         var removedNeeds = 0; var revertedNeeds = 0;
         var withdrawnResources = 0;
-        var otherEffects = _externalContributions
+        var surviving = _externalContributions
             .Where(c => c.Id != contribution.Id
                 && c.VerificationStatus
                     != FamilyMemberVerificationStatus.Annulled)
-            .SelectMany(c => c.Effects)
+            .OrderBy(c => c.ReportedAt)
             .ToList();
+        var survivingEffects = surviving
+            .SelectMany(c => c.Effects).ToList();
+        var hasBaseline = _householdDeclarations.Count > 0;
         foreach (var group in contribution.Effects
                      .Where(e => e.NeedId is not null)
                      .GroupBy(e => e.NeedId!.Value))
@@ -453,46 +499,72 @@ public sealed class CareCase : AggregateRoot<Guid>
             var need = _needs.FirstOrDefault(n => n.Id == group.Key);
             if (need is null || need.IsCovered)
                 continue;
-            var createdHere = group.Any(e => e.CreatedNeed);
-            var earliestPrevious = group
-                .Where(e => e.PreviousQuantity is not null)
-                .Select(e => e.PreviousQuantity!.Value)
-                .DefaultIfEmpty(0).Min();
-            var declaredHere = group.Max(e => e.DeclaredQuantity);
-            var declaredByOthers = otherEffects
+            var household = _householdDeclarations
+                .Where(d => d.Type == need.Type).ToList();
+            // Legacy cases summed before the baseline existed:
+            // the earliest quantity that stood before any
+            // contribution touched the need is the only
+            // recoverable household quantity; never invented
+            // beyond it.
+            var baselineQuantity = household.Count > 0
+                ? household.Max(d => d.Quantity)
+                : hasBaseline
+                    ? 0
+                    : _externalContributions
+                        .SelectMany(c => c.Effects)
+                        .Where(e => e.NeedId == need.Id
+                            && e.PreviousQuantity is not null)
+                        .Select(e => e.PreviousQuantity!.Value)
+                        .DefaultIfEmpty(0).Min();
+            var survivingQuantity = survivingEffects
                 .Where(e => e.NeedId == need.Id)
                 .Select(e => e.DeclaredQuantity)
                 .DefaultIfEmpty(0).Max();
-            var restoredQuantity = Math.Max(
-                createdHere ? 0 : earliestPrevious, declaredByOthers);
-            var restoredNote = need.Note;
-            foreach (var note in group
-                         .Where(e => e.NoteAdded
-                             && !string.IsNullOrWhiteSpace(e.DeclaredNote))
-                         .Select(e => e.DeclaredNote!.Trim())
-                         .Distinct())
+            var targetQuantity = Math.Max(
+                baselineQuantity, survivingQuantity);
+            // Notes rebuild from declarations that still stand:
+            // a note another contribution also declared survives
+            // this annulment, and stays removable if that
+            // contribution is annulled later.
+            var noteSegments = household
+                .Select(d => d.Note)
+                .Concat(survivingEffects
+                    .Where(e => e.NeedId == need.Id)
+                    .Select(e => e.DeclaredNote))
+                .Where(n => !string.IsNullOrWhiteSpace(n))
+                .Select(n => n!.Trim())
+                .Distinct()
+                .ToList();
+            if (!hasBaseline)
             {
-                var segments = (restoredNote ?? "")
+                // Legacy note: keep standing segments this
+                // contribution did not solely declare.
+                var annulledOnly = group
+                    .Where(e => e.NoteAdded
+                        && !string.IsNullOrWhiteSpace(e.DeclaredNote))
+                    .Select(e => e.DeclaredNote!.Trim())
+                    .Where(n => !survivingEffects.Any(e =>
+                        e.NeedId == need.Id
+                        && e.DeclaredNote?.Trim() == n))
+                    .ToHashSet();
+                noteSegments = (need.Note ?? "")
                     .Split(" | ", StringSplitOptions.RemoveEmptyEntries)
-                    .Where(s => s != note).ToList();
-                restoredNote = segments.Count == 0
-                    ? null : string.Join(" | ", segments);
+                    .Where(segment => !annulledOnly.Contains(segment))
+                    .ToList();
             }
-            if (restoredQuantity == 0)
+            var targetNote = noteSegments.Count == 0
+                ? null : string.Join(" | ", noteSegments);
+            if (targetQuantity == 0)
             {
                 _needs.Remove(need);
                 removedNeeds++;
             }
             else
             {
-                // A quantity above everything this contribution
-                // declared was raised by someone else afterwards;
-                // annulling this report must not erase theirs.
-                need.Restore(
-                    need.Quantity > declaredHere
-                        ? need.Quantity : restoredQuantity,
-                    restoredNote);
-                revertedNeeds++;
+                if (need.Quantity != targetQuantity
+                    || need.Note != targetNote)
+                    revertedNeeds++;
+                need.Restore(targetQuantity, targetNote);
             }
         }
         foreach (var resourceId in contribution.Effects
@@ -505,16 +577,35 @@ public sealed class CareCase : AggregateRoot<Guid>
             if (resource is not null && _resourcesAtScene.Remove(resource))
                 withdrawnResources++;
         }
-        if (contribution.UrgencyBeforeContribution is { } previousLevel
-            && contribution.ContributedUrgencyLevel is { } contributedLevel
-            && Urgency.Level == contributedLevel
-            && !_externalContributions.Any(c =>
-                c.Id != contribution.Id
-                && c.VerificationStatus
-                    != FamilyMemberVerificationStatus.Annulled
-                && c.ContributedUrgencyLevel == contributedLevel))
+        // Urgency recomputes the same way: household baseline
+        // plus surviving declared levels, whichever is highest.
+        var householdUrgency = _householdDeclarations
+            .Where(d => d.UrgencyLevel is not null)
+            .OrderByDescending(d => d.UrgencyLevel)
+            .FirstOrDefault();
+        var survivingUrgency = surviving
+            .Where(c => c.ContributedUrgencyLevel is not null)
+            .Select(c => c.ContributedUrgencyLevel!.Value)
+            .DefaultIfEmpty()
+            .Max();
+        if (householdUrgency is not null || survivingUrgency != default)
+        {
+            var baselineLevel = householdUrgency?.UrgencyLevel
+                ?? UrgencyLevel.Low;
+            var targetLevel = baselineLevel > survivingUrgency
+                ? baselineLevel : survivingUrgency;
+            Urgency = Urgency.Of(targetLevel,
+                targetLevel == baselineLevel
+                    ? householdUrgency?.UrgencyReason
+                    : Urgency.Reason);
+        }
+        else if (contribution.UrgencyBeforeContribution is { } previousLevel)
+        {
+            // Legacy contribution with no baseline recorded.
             Urgency = Urgency.Of(previousLevel,
                 contribution.UrgencyReasonBeforeContribution);
+        }
+        Touch();
         return Result.Success(new FamilyVerificationAnnulment(
             contribution, removedNeeds, revertedNeeds,
             withdrawnResources));
@@ -595,6 +686,7 @@ public sealed class CareCase : AggregateRoot<Guid>
         if (string.IsNullOrWhiteSpace(description))
             return Result.Failure(new Error("case.observation", "Description is required."));
         _observations.Add(new Observation(Guid.NewGuid(), actorId, observedAt, description.Trim()));
+        Touch();
         return Result.Success();
     }
 
@@ -603,6 +695,11 @@ public sealed class CareCase : AggregateRoot<Guid>
         if (quantity < 1)
             return Result.Failure(new Error("case.need_quantity", "Quantity must be at least 1."));
         _needs.Add(new CaseNeed(Guid.NewGuid(), type, quantity, note));
+        _householdDeclarations.Add(new HouseholdDeclaration(
+            Guid.NewGuid(), ReportedByActorId, ReportedAt,
+            type, quantity, note?.Trim(),
+            urgencyLevel: null, urgencyReason: null));
+        Touch();
         return Result.Success();
     }
 
@@ -611,6 +708,7 @@ public sealed class CareCase : AggregateRoot<Guid>
         if (quantity < 1)
             return Result.Failure(new Error("case.resource_quantity", "Quantity must be at least 1."));
         _resourcesAtScene.Add(new ResourceAtScene(Guid.NewGuid(), providerActorId, type, quantity, note));
+        Touch();
         return Result.Success();
     }
 
@@ -620,7 +718,11 @@ public sealed class CareCase : AggregateRoot<Guid>
             && _resourcesAtScene.Where(r => r.Type == need.Type).Sum(r => r.Quantity) < need.Quantity)
             .ToList().AsReadOnly();
 
-    public void UpdateConsent(Consent consent) => Consent = consent;
+    public void UpdateConsent(Consent consent)
+    {
+        Consent = consent;
+        Touch();
+    }
 
     public Result Escalate(string reason)
     {
@@ -629,6 +731,7 @@ public sealed class CareCase : AggregateRoot<Guid>
         if (string.IsNullOrWhiteSpace(reason))
             return Result.Failure(new Error("case.escalation_reason", "Escalation reason is required."));
         Status = CaseStatus.Escalated;
+        Touch();
         Raise(new CaseEscalated(Id, reason.Trim()));
         return Result.Success();
     }
@@ -644,6 +747,7 @@ public sealed class CareCase : AggregateRoot<Guid>
         Outcome = string.IsNullOrWhiteSpace(outcome) ? null : outcome.Trim();
         ClosureReason = string.IsNullOrWhiteSpace(closureReason) ? null : closureReason.Trim();
         Status = CaseStatus.Closed;
+        Touch();
         if (Outcome is not null)
             Raise(new OutcomeRecorded(Id, Outcome));
         return Result.Success();

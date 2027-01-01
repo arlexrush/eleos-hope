@@ -92,6 +92,30 @@ public sealed class AcceptCommitmentHandler(
 
         var commitment = loaded.Value;
         var now = clock.UtcNow;
+        // A proposal for a requirement that no longer stands —
+        // annulled with the report that summed it, or reduced
+        // below this reservation (Copilot PR #83) — is not
+        // actionable: withdraw it and release its capacity
+        // instead of handing out delivery instructions for a
+        // cancelled requirement.
+        var caseBeforeAccept = await cases.GetByIdAsync(
+            commitment.CaseId, cancellationToken);
+        if (caseBeforeAccept is not null
+            && commitment.Status == CommitmentStatus.Proposed
+            && await SurplusProposals.IsSurplusAsync(
+                caseBeforeAccept, commitment, commitments, providers,
+                cancellationToken))
+        {
+            commitment.WithdrawAsCovered();
+            await CommitmentCapacity.ReleaseReservedAsync(
+                commitment, providers, cancellationToken);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+            return Result.Failure<CommitmentResponse>(new Error(
+                "commitment.need_no_longer_stands",
+                "The requirement this proposal was for no longer " +
+                "stands at that quantity; the proposal was " +
+                "withdrawn and its reserved capacity released."));
+        }
         var accepted = commitment.Accept(now, command.PickupAddress,
             command.PickupLatitude, command.PickupLongitude, command.Vehicle);
         if (commitment.Status == CommitmentStatus.Expired)
@@ -140,51 +164,10 @@ public sealed class AcceptCommitmentHandler(
     /// and release their reserved capacity, so a second acceptance
     /// of an already-covered need is impossible.
     /// </summary>
-    private async Task WithdrawSurplusProposalsAsync(
-        CareCase careCase, Commitment accepted, CancellationToken cancellationToken)
-    {
-        var allProviders = await providers.ListAsync(cancellationToken);
-        var resourceByOffer = allProviders
-            .SelectMany(p => p.CapacityOffers.Select(o => (o.Id, o.Resource)))
-            .ToDictionary(x => x.Id, x => x.Resource);
-        if (!resourceByOffer.TryGetValue(accepted.OfferId, out var resource))
-            return;
-
-        var wanted = careCase.Needs
-            .Where(n => NeedResourceMap.ResourceFor(n.Type) == resource)
-            .Sum(n => n.Quantity);
-        var atScene = careCase.ResourcesAtScene
-            .Where(r => NeedResourceMap.ResourceFor(r.Type) == resource)
-            .Sum(r => r.Quantity);
-        var caseCommitments = await commitments.ListByCaseIdAsync(
-            careCase.Id, cancellationToken);
-        bool SameResource(Commitment c) =>
-            resourceByOffer.TryGetValue(c.OfferId, out var r) && r == resource;
-        var covering = caseCommitments
-            .Where(c => SameResource(c) && c.IsCovering)
-            .Sum(c => c.ReservedQuantity);
-        var remaining = Math.Max(0, wanted - atScene - covering);
-
-        foreach (var proposed in caseCommitments
-                     .Where(c => c.Id != accepted.Id
-                         && c.Status == CommitmentStatus.Proposed
-                         && SameResource(c))
-                     .OrderBy(c => c.ExpiresAt))
-        {
-            if (remaining >= proposed.ReservedQuantity)
-            {
-                remaining -= proposed.ReservedQuantity;
-                continue;
-            }
-            // Partial remainder smaller than this proposal: the wave
-            // re-proposes the exact remainder later; keeping an
-            // oversized duplicate actionable is how double deliveries
-            // happen.
-            if (proposed.WithdrawAsCovered().IsSuccess)
-                await CommitmentCapacity.ReleaseReservedAsync(
-                    proposed, providers, cancellationToken);
-        }
-    }
+    private Task WithdrawSurplusProposalsAsync(
+        CareCase careCase, Commitment accepted, CancellationToken cancellationToken) =>
+        SurplusProposals.WithdrawAsync(
+            careCase, commitments, providers, accepted.Id, cancellationToken);
 }
 
 public sealed class DeclineInvitationHandler(
@@ -238,6 +221,105 @@ public sealed class DeclineInvitationHandler(
     }
 }
 
+
+/// <summary>
+/// Proposals beyond what a case still needs for a resource:
+/// withdrawn and their reserved capacity released, earliest
+/// proposals kept while a remainder exists. Shared by accepting
+/// (a duplicate must not stay actionable) and by annulling a
+/// second member's report (a cancelled requirement must not
+/// stay actionable, Copilot PR #83).
+/// </summary>
+internal static class SurplusProposals
+{
+    public static async Task<bool> IsSurplusAsync(
+        CareCase careCase, Commitment proposal,
+        ICommitmentRepository commitments,
+        IProviderRepository providers,
+        CancellationToken cancellationToken)
+    {
+        var resourceByOffer = await ResourceByOfferAsync(
+            providers, cancellationToken);
+        if (!resourceByOffer.TryGetValue(proposal.OfferId, out var resource))
+            return false;
+        var caseCommitments = await commitments.ListByCaseIdAsync(
+            careCase.Id, cancellationToken);
+        var remaining = Remaining(careCase, caseCommitments,
+            resourceByOffer, resource);
+        return proposal.ReservedQuantity > remaining;
+    }
+
+    public static async Task WithdrawAsync(
+        CareCase careCase,
+        ICommitmentRepository commitments,
+        IProviderRepository providers,
+        Guid? keepCommitmentId,
+        CancellationToken cancellationToken)
+    {
+        var resourceByOffer = await ResourceByOfferAsync(
+            providers, cancellationToken);
+        var caseCommitments = await commitments.ListByCaseIdAsync(
+            careCase.Id, cancellationToken);
+        foreach (var resource in caseCommitments
+                     .Where(c => c.Status == CommitmentStatus.Proposed
+                         && resourceByOffer.ContainsKey(c.OfferId))
+                     .Select(c => resourceByOffer[c.OfferId])
+                     .Distinct())
+        {
+            var remaining = Remaining(careCase, caseCommitments,
+                resourceByOffer, resource);
+            foreach (var proposed in caseCommitments
+                         .Where(c => c.Id != keepCommitmentId
+                             && c.Status == CommitmentStatus.Proposed
+                             && resourceByOffer.TryGetValue(
+                                 c.OfferId, out var r) && r == resource)
+                         .OrderBy(c => c.ExpiresAt))
+            {
+                if (remaining >= proposed.ReservedQuantity)
+                {
+                    remaining -= proposed.ReservedQuantity;
+                    continue;
+                }
+                // Partial remainder smaller than this proposal:
+                // the wave re-proposes the exact remainder later;
+                // keeping an oversized proposal actionable is how
+                // deliveries for cancelled requirements happen.
+                if (proposed.WithdrawAsCovered().IsSuccess)
+                    await CommitmentCapacity.ReleaseReservedAsync(
+                        proposed, providers, cancellationToken);
+            }
+        }
+    }
+
+    private static async Task<Dictionary<Guid, ResourceType>>
+        ResourceByOfferAsync(
+            IProviderRepository providers,
+            CancellationToken cancellationToken) =>
+        (await providers.ListAsync(cancellationToken))
+            .SelectMany(p => p.CapacityOffers
+                .Select(o => (o.Id, o.Resource)))
+            .ToDictionary(x => x.Id, x => x.Resource);
+
+    private static int Remaining(
+        CareCase careCase,
+        IReadOnlyList<Commitment> caseCommitments,
+        Dictionary<Guid, ResourceType> resourceByOffer,
+        ResourceType resource)
+    {
+        var wanted = careCase.Needs
+            .Where(n => NeedResourceMap.ResourceFor(n.Type) == resource)
+            .Sum(n => n.Quantity);
+        var atScene = careCase.ResourcesAtScene
+            .Where(r => NeedResourceMap.ResourceFor(r.Type) == resource)
+            .Sum(r => r.Quantity);
+        var covering = caseCommitments
+            .Where(c => c.IsCovering
+                && resourceByOffer.TryGetValue(c.OfferId, out var r)
+                && r == resource)
+            .Sum(c => c.ReservedQuantity);
+        return Math.Max(0, wanted - atScene - covering);
+    }
+}
 
 internal static class CommitmentCapacity
 {

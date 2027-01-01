@@ -62,15 +62,17 @@ public sealed class ExternalFamilyContribution : Entity<Guid>
     /// raised it; null when it never raised the urgency.</summary>
     public UrgencyLevel? UrgencyBeforeContribution { get; private set; }
     public string? UrgencyReasonBeforeContribution { get; private set; }
-    /// <summary>Highest urgency level this contribution declared
-    /// when it raised the case urgency.</summary>
+    /// <summary>Highest urgency level this contribution
+    /// declared, recorded even when it did not raise the
+    /// standing level (Copilot PR #83), so annulment
+    /// recomputes urgency from surviving declarations.</summary>
     public UrgencyLevel? ContributedUrgencyLevel { get; private set; }
 
     internal void RecordEffects(
         IEnumerable<ExternalContributionEffect> effects) =>
         _effects.AddRange(effects);
 
-    internal void RecordUrgencyRaise(
+    internal void RecordDeclaredUrgency(
         UrgencyLevel previousLevel, string? previousReason,
         UrgencyLevel contributedLevel)
     {
