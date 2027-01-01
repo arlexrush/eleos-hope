@@ -187,8 +187,7 @@ public sealed class ImportExternalAlertsHandler(
             return Result.Failure<ImportExternalAlertsResponse>(
                 authorized.Error);
         var connected = sources.ToList();
-        var registered = 0;
-        var duplicates = 0;
+        var batch = new List<(ExternalAlertInput Input, Territory Territory)>();
         var rejected = 0;
         foreach (var source in connected)
         {
@@ -199,25 +198,22 @@ public sealed class ImportExternalAlertsHandler(
                     input.TerritoryCountry, input.TerritoryRegion,
                     input.TerritoryLocality, input.TerritoryPostalCode);
                 if (territory.IsFailure)
-                {
                     rejected++;
-                    continue;
-                }
-                var result = await ExternalAlertRegistration.RegisterAsync(
-                    alerts, unitOfWork, clock, current.ActorId, input,
-                    territory.Value, cancellationToken, save: false);
-                if (result.IsFailure)
-                    rejected++;
-                else if (result.Value.Duplicate)
-                    duplicates++;
                 else
-                    registered++;
+                    batch.Add((input, territory.Value));
             }
         }
-        await unitOfWork.SaveChangesAsync(cancellationToken);
+        // The registration gate is held across the whole batch
+        // and its SaveChanges: releasing it before persisting
+        // let a concurrent registration miss the unsaved alert
+        // and fail on the unique index (Copilot review, PR #70).
+        var (registered, duplicates, batchRejected) =
+            await ExternalAlertRegistration.RegisterBatchAsync(
+                alerts, unitOfWork, clock, current.ActorId, batch,
+                cancellationToken);
         return Result.Success(new ImportExternalAlertsResponse(
             connected.Select(s => s.SourceName).ToList(),
-            registered, duplicates, rejected));
+            registered, duplicates, rejected + batchRejected));
     }
 }
 
@@ -244,6 +240,53 @@ internal static class ExternalAlertRegistration
             return await RegisterCoreAsync(
                 alerts, unitOfWork, clock, registeredByActorId, input,
                 territory, cancellationToken, save);
+        }
+        finally
+        {
+            Gate.Release();
+        }
+    }
+
+    public static async Task<(int Registered, int Duplicates, int Rejected)>
+        RegisterBatchAsync(
+            IExternalPredictionAlertRepository alerts,
+            IUnitOfWork unitOfWork,
+            IClock clock,
+            Guid registeredByActorId,
+            IReadOnlyList<(ExternalAlertInput Input, Territory Territory)> batch,
+            CancellationToken cancellationToken)
+    {
+        await Gate.WaitAsync(cancellationToken);
+        try
+        {
+            var registered = 0;
+            var duplicates = 0;
+            var rejected = 0;
+            // Unsaved adds are invisible to the repository query,
+            // so duplicates inside the batch dedupe here too.
+            var seen = new HashSet<(string, string)>();
+            foreach (var (input, territory) in batch)
+            {
+                if (!string.IsNullOrWhiteSpace(input.SourceName)
+                    && !string.IsNullOrWhiteSpace(input.ExternalReference)
+                    && !seen.Add((input.SourceName.Trim(),
+                        input.ExternalReference.Trim())))
+                {
+                    duplicates++;
+                    continue;
+                }
+                var result = await RegisterCoreAsync(
+                    alerts, unitOfWork, clock, registeredByActorId,
+                    input, territory, cancellationToken, save: false);
+                if (result.IsFailure)
+                    rejected++;
+                else if (result.Value.Duplicate)
+                    duplicates++;
+                else
+                    registered++;
+            }
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+            return (registered, duplicates, rejected);
         }
         finally
         {

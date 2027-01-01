@@ -495,6 +495,58 @@ public class CatastropheLayerTests
         Assert.Single(_alerts.Store);
     }
 
+    private sealed class BlockingUnitOfWork : IUnitOfWork
+    {
+        public TaskCompletionSource SaveStarted { get; } = new();
+        public TaskCompletionSource ReleaseSave { get; } = new();
+        public async Task SaveChangesAsync(
+            CancellationToken cancellationToken = default)
+        {
+            SaveStarted.TrySetResult();
+            await ReleaseSave.Task;
+        }
+        public Task<T> ExecuteInTransactionAsync<T>(
+            Func<Task<T>> work,
+            CancellationToken cancellationToken = default) => work();
+    }
+
+    [Fact]
+    public async Task Import_GateHeldThroughSave_ConcurrentRegisterDedupes()
+    {
+        // Copilot review, PR #70: the import gate must not be
+        // released before persisting, or a concurrent register
+        // of the same alert misses it and fails on the index.
+        var blocking = new BlockingUnitOfWork();
+        var coordinator = new FakeCurrentActor(
+            Guid.NewGuid(), ActorRole.EleosCoordinador,
+            Scopes.CoordinationManage);
+        var import = new ImportExternalAlertsHandler(
+            [new FakePredictionSource("AEMET", [DanaAlert()])],
+            _alerts, blocking, _clock, coordinator);
+        var importTask = import.HandleAsync();
+        await blocking.SaveStarted.Task.WaitAsync(
+            TimeSpan.FromSeconds(5));
+
+        var register = new RegisterExternalAlertHandler(
+            _alerts, _providers, new FakeUnitOfWork(), _clock,
+            coordinator);
+        var registerTask = register.HandleAsync(
+            new RegisterExternalAlertCommand(DanaAlert()));
+        // Still gated: registration cannot complete mid-save.
+        var finishedFirst = await Task.WhenAny(
+            registerTask, Task.Delay(200));
+        Assert.NotSame(registerTask, finishedFirst);
+
+        blocking.ReleaseSave.TrySetResult();
+        var imported = await importTask;
+        var registered = await registerTask;
+        Assert.True(imported.IsSuccess);
+        Assert.Equal(1, imported.Value.Registered);
+        Assert.True(registered.IsSuccess);
+        Assert.True(registered.Value.Duplicate);
+        Assert.Single(_alerts.Store);
+    }
+
     [Fact]
     public async Task Catalog_CatastropheGuidance_SourceReferralAndNoPositions()
     {
