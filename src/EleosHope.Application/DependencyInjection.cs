@@ -1,4 +1,5 @@
 using EleosHope.Application.Features.Cases;
+using EleosHope.Application.Features.Catastrophe;
 using EleosHope.Application.Features.Coordination;
 using EleosHope.Application.Features.Identity;
 using EleosHope.Application.Features.Notifications;
@@ -16,6 +17,9 @@ public static class DependencyInjection
     {
         services.AddScoped<CreateCaseHandler>();
         services.AddScoped<GetIncidentCatalogHandler>();
+        services.AddScoped<RegisterExternalAlertHandler>();
+        services.AddScoped<ListExternalAlertsHandler>();
+        services.AddScoped<ImportExternalAlertsHandler>();
         services.AddScoped<AddObservationHandler>();
         services.AddScoped<GetCaseStatusHandler>();
         services.AddScoped<ListMyIncidentsHandler>();

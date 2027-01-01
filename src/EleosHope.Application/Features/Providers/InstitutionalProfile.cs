@@ -53,8 +53,8 @@ public static class InstitutionalProfileViews
                 "su capa y su territorio dentro de Eleos.",
             InstitutionalVerificationStatus.PendingVerification =>
                 "Perfil institucional declarado, pendiente de " +
-                "verificación: todavía no recibe incidencias de la " +
-                "capa de emergencia.",
+                "verificación: todavía no recibe incidencias de las " +
+                "capas de emergencia ni catástrofe.",
             InstitutionalVerificationStatus.Rejected =>
                 "Perfil institucional no verificado: atiende solo " +
                 "como actor comunitario en sus capas declaradas.",

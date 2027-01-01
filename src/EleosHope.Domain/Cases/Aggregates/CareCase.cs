@@ -152,8 +152,15 @@ public sealed class CareCase : AggregateRoot<Guid>
         if (EventType == IncidentEventType.EmotionalDistressSignal
             && _variables.Any(v => v.Key == "riskToSelfOrOthers" && v.BoolValue == true))
             return true;
-        return Layer == IncidentLayer.Emergency
-            && Urgency.Level == UrgencyLevel.Critical;
+        // Catastrophe in course (Slice 5): a critical impact or
+        // armed-conflict report puts the territory emergency
+        // service first too; prevention, post-impact and
+        // reconstruction coordinate inside the network without
+        // that immediate referral.
+        return Urgency.Level == UrgencyLevel.Critical
+            && (Layer == IncidentLayer.Emergency
+                || EventType is IncidentEventType.DisasterImpactOngoing
+                    or IncidentEventType.ArmedConflictCollectiveViolence);
     }
 
     public static Result<CareCase> Report(

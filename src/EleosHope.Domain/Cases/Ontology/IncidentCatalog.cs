@@ -45,7 +45,8 @@ public sealed record IncidentTypeDefinition(
 /// docs/ontologia-incidencias.md v0.2). All four layers are modelled
 /// from the start; coordination behaviour per layer arrives by
 /// slices (family in Slice 3, emergency in Slice 4, catastrophe in
-/// Slice 5). Official actors attend inside the network as members,
+/// Slice 5 — all incorporated). Official actors attend inside the
+/// network as members,
 /// never through phone numbers handed out by Eleos.
 /// </summary>
 public static class IncidentCatalog
@@ -262,46 +263,66 @@ public static class IncidentCatalog
             ],
             [NeedType.Presence]),
 
-        // ---- Layer 4 — Catastrophe (incl. wars and conflicts) ----
+        // ---- Layer 4 — Catastrophe (incl. wars and conflicts,
+        // Slice 5): a territory is struck, so the large emergency
+        // services of that territory attend inside the network;
+        // post-impact basic needs and reconstruction also open to
+        // community layers at scale. Alert/prevention information
+        // comes only from official sources, registered as external
+        // alerts with source and territory.
         new(IncidentEventType.DisasterAlertPrevention, IncidentLayer.Catastrophe,
             "Alerta / prevención", CatastropheEmergency,
             [
-                Text("phenomenon", "Fenómeno"),
+                Text("phenomenon", "Fenómeno", required: true),
                 Text("territory", "Territorio"),
                 Text("window", "Ventana temporal"),
-                Text("officialSource", "Fuente oficial"),
+                // Prevention information only from official sources:
+                // an alert without a source is not an alert.
+                Text("officialSource", "Fuente oficial", required: true),
+                Text("externalAlertReference",
+                    "Referencia de la alerta externa registrada"),
             ],
             [NeedType.Presence]),
         new(IncidentEventType.ArmedConflictCollectiveViolence, IncidentLayer.Catastrophe,
             "Conflicto armado / violencia colectiva", CatastropheEmergency,
             [
-                // Never positions of armed actors (ontology v0.2).
+                // Never positions of armed actors (ontology v0.2):
+                // no variable exists to capture them, by design.
                 Number("estimatedPeopleAffected", "Personas afectadas estimadas"),
                 Text("dominantNeeds", "Necesidades dominantes"),
                 Text("knownSafeRoutes", "Vías seguras conocidas"),
+                Bool("volunteersSafeAndPermitted",
+                    "Voluntarios seguros y permitidos en la zona"),
             ],
             [NeedType.Food, NeedType.Water, NeedType.Shelter, NeedType.Healthcare]),
         new(IncidentEventType.DisasterImpactOngoing, IncidentLayer.Catastrophe,
             "Impacto en curso", CatastropheEmergency,
             [
-                Text("phenomenon", "Fenómeno"),
+                Text("phenomenon", "Fenómeno", required: true),
                 Number("estimatedPeopleAffected", "Personas afectadas estimadas"),
                 Text("dominantNeeds", "Necesidades dominantes"),
                 Text("knownCutRoutes", "Vías cortadas conocidas"),
+                Bool("authorityPermitsVolunteers",
+                    "La autoridad permite voluntarios en la zona"),
             ],
             [NeedType.Food, NeedType.Water, NeedType.Shelter, NeedType.Healthcare]),
         new(IncidentEventType.PostDisasterBasicNeeds, IncidentLayer.Catastrophe,
             "Post-impacto: necesidades básicas", AllLayers,
             [
                 Text("dominantNeeds", "Necesidades dominantes por zona"),
+                Bool("waterAvailable", "Hay agua en la zona"),
+                Bool("electricityAvailable", "Hay electricidad en la zona"),
+                Bool("communicationsAvailable", "Hay comunicaciones en la zona"),
             ],
             [NeedType.Water, NeedType.Food, NeedType.Shelter,
              NeedType.Electricity, NeedType.CoveredSpace]),
         new(IncidentEventType.PostDisasterReunification, IncidentLayer.Catastrophe,
             "Post-impacto: reunificación", CatastropheEmergency,
             [
-                // Referral only: Eleos never publishes lists of people.
+                // Referral only: Eleos never publishes lists of
+                // people and captures no names here.
                 Text("referralService", "Servicio oficial de reunificación"),
+                Bool("referralDone", "Derivación realizada"),
             ],
             [NeedType.Accompaniment]),
         new(IncidentEventType.PostDisasterReconstruction, IncidentLayer.Catastrophe,

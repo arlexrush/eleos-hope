@@ -244,6 +244,17 @@ public sealed class CreateCaseHandler(
             "Stay with the person if it is safe and they consent.",
             "Check get_case_status for commitments, who brings what and by when."
         };
+        if (careCase.EventType
+                == IncidentEventType.PostDisasterReunification)
+            nextSteps.Insert(0,
+                "Reunification is referral only: Eleos never " +
+                "publishes lists of people; refer to the official " +
+                "reunification service of the territory.");
+        else if (careCase.EventType
+                == IncidentEventType.ArmedConflictCollectiveViolence)
+            nextSteps.Insert(0,
+                "Never report positions of armed actors; " +
+                "volunteers only where safe and permitted.");
         if (referralRequired)
             nextSteps.Insert(0, OfficialReferral.Guidance);
         else if (officialFirst)

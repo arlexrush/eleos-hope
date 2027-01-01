@@ -26,6 +26,72 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "postgis");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("EleosHope.Domain.Alerts.Aggregates.ExternalPredictionAlert", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ExternalReference")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Guidance")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("Headline")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTimeOffset>("IssuedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Phenomenon")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RegisteredByActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Severity")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("SourceKind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("SourceName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset?>("ValidFrom")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("ValidUntil")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Severity");
+
+                    b.HasIndex("ValidUntil");
+
+                    b.HasIndex("SourceName", "ExternalReference")
+                        .IsUnique();
+
+                    b.ToTable("external_prediction_alerts", "eleos");
+                });
+
             modelBuilder.Entity("EleosHope.Domain.Audit.Aggregates.CaseUnificationAuditEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -902,6 +968,47 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
                     b.HasIndex("CompletedAt", "ClaimedAt");
 
                     b.ToTable("processed_messages", "eleos");
+                });
+
+            modelBuilder.Entity("EleosHope.Domain.Alerts.Aggregates.ExternalPredictionAlert", b =>
+                {
+                    b.OwnsOne("EleosHope.Domain.SharedKernel.ValueObjects.Territory", "Territory", b1 =>
+                        {
+                            b1.Property<Guid>("ExternalPredictionAlertId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<string>("Country")
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)")
+                                .HasColumnName("territory_country");
+
+                            b1.Property<string>("Locality")
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)")
+                                .HasColumnName("territory_locality");
+
+                            b1.Property<string>("PostalCode")
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)")
+                                .HasColumnName("territory_postal_code");
+
+                            b1.Property<string>("Region")
+                                .HasMaxLength(100)
+                                .HasColumnType("character varying(100)")
+                                .HasColumnName("territory_region");
+
+                            b1.HasKey("ExternalPredictionAlertId");
+
+                            b1.HasIndex("Locality");
+
+                            b1.ToTable("external_prediction_alerts", "eleos");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ExternalPredictionAlertId");
+                        });
+
+                    b.Navigation("Territory")
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("EleosHope.Domain.Cases.Aggregates.CareCase", b =>

@@ -58,7 +58,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "3.7";
+    public const string ConsoleSpecVersion = "3.8";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -219,6 +219,21 @@ public static class OnboardingEndpoints
             preguntas ni oleadas; Eleos acompaña y nunca
             sustituye a los servicios oficiales ni reparte
             números de teléfono como coordinación.
+            La v3.8 (Arlex, 2027-01-01, slice 5 de la
+            ontología) completa la capa catástrofe: alerta y
+            prevención, impacto en curso, post-impacto,
+            reunificación solo por derivación —Eleos nunca
+            publica listas de personas—, reconstrucción y
+            guerras y conflictos sin posiciones de actores
+            armados. La coordinación es por capas con
+            actores institucionales verificados por
+            territorio. Las alertas externas de predicción
+            —sismológicas, climatológicas, protección
+            civil— entran como datos con fuente y territorio
+            con `register_external_alert` y se consultan
+            con `list_external_alerts`; Eleos nunca inventa,
+            repuntúa ni extiende una alerta, y sin fuente
+            conectada la importación no simula nada.
             **Si algo no está en la especificación, no se
             inventa, se pregunta.**
 
@@ -618,8 +633,16 @@ public static class OnboardingEndpoints
               `declare_institutional_profile` y publica
               capacidad localizada; hasta que Eleos lo
               verifique no recibe incidencias de emergencia
-              y nunca afirmes una competencia oficial que
-              Eleos no haya verificado.
+              ni catástrofe y nunca afirmes una competencia
+              oficial que Eleos no haya verificado. En
+              catástrofe: alerta y prevención solo con
+              fuente oficial —consulta antes
+              `list_external_alerts` del territorio—;
+              reunificación solo por derivación, sin listas
+              de personas ni nombres; en guerras y
+              conflictos nunca posiciones de actores
+              armados y voluntarios solo donde sea seguro y
+              permitido.
             - En el reporte,
               solicita siempre al monitor compartir su geolocalización
               antes de enviar: «¿Compartes tu
@@ -912,6 +935,15 @@ public static class OnboardingEndpoints
                   zona, no a todo el que esté cerca— y
                   derivación oficial primero con riesgo
                   inmediato, sin retrasarla.
+            - [ ] C-23 Capa catástrofe: alerta/prevención,
+                  impacto, post-impacto, reunificación solo
+                  por derivación sin listas de personas,
+                  reconstrucción y guerras/conflictos sin
+                  posiciones de actores armados; coordinación
+                  por capas con actores institucionales
+                  verificados por territorio y alertas
+                  externas de predicción como datos con
+                  fuente y territorio, nunca inventadas.
             - [ ] C-21 Capa familia: autorreporte de un miembro
                   y unificación en el servidor de los reportes
                   del mismo hogar en uno solo, sin duplicar ni
@@ -965,6 +997,9 @@ public static class OnboardingEndpoints
             | Publicar mis recursos | MCP POST {{resource}} · herramienta `publish_capacity` (sin providerId) |
             | Declarar perfil institucional oficial | MCP POST {{resource}} · herramienta `declare_institutional_profile` (pendiente hasta verificación) |
             | Verificar perfil institucional | MCP POST {{resource}} · herramienta `verify_institutional_profile` (solo Eleos_Coordinador/Administrator) |
+            | Registrar alerta externa de predicción | MCP POST {{resource}} · herramienta `register_external_alert` (solo Eleos_Coordinador/Administrator o institución verificada del territorio) |
+            | Consultar alertas externas | MCP POST {{resource}} · herramienta `list_external_alerts` (por territorio; solo lo publicado por la fuente) |
+            | Importar alertas de fuentes conectadas | MCP POST {{resource}} · herramienta `import_external_alerts` (solo Eleos_Coordinador/Administrator; sin fuente conectada no simula nada) |
             | Publicar mi transporte | MCP POST {{resource}} · herramienta `publish_transport` (sin providerId) |
             | Buscar recursos cercanos | MCP POST {{resource}} · herramienta `find_resources` |
             | Resumen agregado | MCP POST {{resource}} · herramienta `public_situation_summary` |
