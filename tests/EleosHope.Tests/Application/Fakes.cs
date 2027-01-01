@@ -1,5 +1,6 @@
 using EleosHope.Application.Abstractions;
 using EleosHope.Application.IntegrationEvents;
+using EleosHope.Domain.Alerts.Aggregates;
 using EleosHope.Domain.Audit.Aggregates;
 using EleosHope.Domain.Cases.Aggregates;
 using EleosHope.Domain.Cases.Enums;
@@ -261,4 +262,31 @@ internal sealed class FakeCaseUnificationAuditLog : ICaseUnificationAuditLog
         Task.FromResult<IReadOnlyList<CaseUnificationAuditEntry>>(
             Store.Where(e => e.CaseId == caseId || e.RelatedCaseId == caseId)
                 .OrderBy(e => e.OccurredAt).ToList());
+}
+
+internal sealed class FakeExternalPredictionAlertRepository
+    : IExternalPredictionAlertRepository
+{
+    public List<ExternalPredictionAlert> Store { get; } = [];
+    public Task<ExternalPredictionAlert?> GetBySourceReferenceAsync(
+        string sourceName, string externalReference,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(Store.FirstOrDefault(a =>
+            a.SourceName == sourceName
+            && a.ExternalReference == externalReference));
+    public Task<IReadOnlyList<ExternalPredictionAlert>> ListAsync(
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<ExternalPredictionAlert>>(
+            Store.OrderByDescending(a => a.IssuedAt).ToList());
+    public Task AddAsync(
+        ExternalPredictionAlert alert,
+        CancellationToken cancellationToken = default)
+    {
+        // Mirrors the unique (SourceName, ExternalReference) index.
+        if (Store.Any(a => a.SourceName == alert.SourceName
+                && a.ExternalReference == alert.ExternalReference))
+            throw new InvalidOperationException("Duplicate external alert.");
+        Store.Add(alert);
+        return Task.CompletedTask;
+    }
 }

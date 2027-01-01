@@ -1,3 +1,4 @@
+using EleosHope.Domain.Alerts.Aggregates;
 using EleosHope.Domain.Audit.Aggregates;
 using EleosHope.Domain.Cases.Aggregates;
 using EleosHope.Domain.Coordination.Aggregates;
@@ -25,6 +26,7 @@ public sealed class EleosHopeDbContext(DbContextOptions<EleosHopeDbContext> opti
     public DbSet<ConfirmationAuditEntry> ConfirmationAuditEntries => Set<ConfirmationAuditEntry>();
     public DbSet<CaseUnificationAuditEntry> CaseUnificationAuditEntries => Set<CaseUnificationAuditEntry>();
     public DbSet<ConsoleEmbedPass> ConsoleEmbedPasses => Set<ConsoleEmbedPass>();
+    public DbSet<ExternalPredictionAlert> ExternalPredictionAlerts => Set<ExternalPredictionAlert>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
     public DbSet<ProcessedMessage> ProcessedMessages => Set<ProcessedMessage>();
 

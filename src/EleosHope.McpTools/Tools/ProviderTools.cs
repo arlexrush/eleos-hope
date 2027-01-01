@@ -97,14 +97,14 @@ public sealed class ProviderTools(
         "verifies it; never claim official competence Eleos has not " +
         "verified. Declare service kind, territory of competence " +
         "(country plus region, locality or postal code) and the actor " +
-        "layers attended (Emergency required; Individual/Family/" +
-        "Catastrophe only as well). Then publish located capacity so " +
+        "layers attended (Emergency and/or Catastrophe required; " +
+        "Individual/Family only as well). Then publish located capacity so " +
         "coordination can propose incidents of your layer and zone.")]
     public async Task<string> DeclareInstitutionalProfile(
         [Description("Official service kind: Emergency, FireAndRescue, Health, SocialServices, CivilProtection, PublicSafety or OtherOfficial.")]
         string officialServiceKind,
         [Description("Territory of competence: country (name or code).")] string territoryCountry,
-        [Description("Attending actor layers, comma-separated: Emergency required, e.g. 'Emergency' or 'Individual,Emergency'.")]
+        [Description("Attending actor layers, comma-separated: Emergency and/or Catastrophe required, e.g. 'Emergency', 'Catastrophe' or 'Individual,Emergency,Catastrophe'.")]
         string attendingLayers,
         [Description("Territory region/province, if that is the competence level.")] string? territoryRegion = null,
         [Description("Territory locality/municipality, if that is the competence level.")] string? territoryLocality = null,

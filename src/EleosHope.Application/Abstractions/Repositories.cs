@@ -1,3 +1,4 @@
+using EleosHope.Domain.Alerts.Aggregates;
 using EleosHope.Domain.Audit.Aggregates;
 using EleosHope.Domain.Cases.Aggregates;
 using EleosHope.Domain.Coordination.Aggregates;
@@ -119,4 +120,21 @@ public interface ICaseUnificationAuditLog
     /// case), oldest first.</summary>
     Task<IReadOnlyList<CaseUnificationAuditEntry>> ListByCaseIdAsync(
         Guid caseId, CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// External prediction alerts (ontology Slice 5): registered once
+/// per source and reference, read by territory. No update path:
+/// a corrected alert is a new reference from its source.
+/// </summary>
+public interface IExternalPredictionAlertRepository
+{
+    Task<ExternalPredictionAlert?> GetBySourceReferenceAsync(
+        string sourceName, string externalReference,
+        CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<ExternalPredictionAlert>> ListAsync(
+        CancellationToken cancellationToken = default);
+    Task AddAsync(
+        ExternalPredictionAlert alert,
+        CancellationToken cancellationToken = default);
 }

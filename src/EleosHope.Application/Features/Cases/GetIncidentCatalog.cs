@@ -193,10 +193,36 @@ public sealed class GetIncidentCatalogHandler(ICurrentActor current)
                     "Never report positions of armed actors; " +
                     "volunteers only where safe and permitted.");
                 break;
+            case IncidentEventType.DisasterAlertPrevention:
+                guidance.Add(
+                    "Prevention information only from official " +
+                    "sources: name the source, and check " +
+                    "list_external_alerts for the registered " +
+                    "alert of that territory before reporting; " +
+                    "never invent or extend an alert.");
+                break;
+            case IncidentEventType.DisasterImpactOngoing:
+                guidance.Add(
+                    "Impact in course: the large emergency " +
+                    "services of the territory attend inside the " +
+                    "network; volunteers only where the authority " +
+                    "permits. With critical urgency the official " +
+                    "referral comes first.");
+                break;
+            case IncidentEventType.PostDisasterBasicNeeds:
+            case IncidentEventType.PostDisasterReconstruction:
+                guidance.Add(
+                    "Post-impact: community layers attend at " +
+                    "scale ordered by zone, alongside the " +
+                    "official services of the territory. No " +
+                    "money or donations are managed by Eleos.");
+                break;
             case IncidentEventType.PostDisasterReunification:
                 guidance.Add(
                     "Referral only: Eleos never publishes lists " +
-                    "of people.");
+                    "of people and captures no names here; refer " +
+                    "to the official reunification service of " +
+                    "the territory.");
                 break;
             case IncidentEventType.HouseholdWithoutFood:
             case IncidentEventType.HouseholdEmergency:
