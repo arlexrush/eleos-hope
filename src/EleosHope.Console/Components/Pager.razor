@@ -1,0 +1,21 @@
+@* Page controls shared by Recursos and Reportes; the page
+   itself lives in the app state, this component only asks. *@
+<div class="eleos-pager">
+    <MudButton Variant="Variant.Filled" Color="Color.Secondary"
+               Disabled="Page <= 1"
+               OnClick="() => OnPage.InvokeAsync(Page - 1)">
+        Anterior
+    </MudButton>
+    <span>Página @Page de @TotalPages</span>
+    <MudButton Variant="Variant.Filled" Color="Color.Secondary"
+               Disabled="Page >= TotalPages"
+               OnClick="() => OnPage.InvokeAsync(Page + 1)">
+        Siguiente
+    </MudButton>
+</div>
+
+@code {
+    [Parameter] public int Page { get; set; } = 1;
+    [Parameter] public int TotalPages { get; set; } = 1;
+    [Parameter] public EventCallback<int> OnPage { get; set; }
+}

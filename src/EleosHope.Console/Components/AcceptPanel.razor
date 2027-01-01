@@ -1,0 +1,91 @@
+@inject ConsoleState State
+@inject ConsoleApi Api
+
+@* Accepting declares the precise pickup address and the vehicle
+   that will carry the resources, so the map route is drawn by
+   vehicle (bicycle/scooter over cycleways, motorcycle/car/van
+   over the carriageway). Both are required; nothing invented.
+   Form state is local to this component. *@
+<div class="eleos-actions">
+    <MudText>
+        Al aceptar, indica la dirección precisa donde están los
+        recursos y el vehículo que los llevará. Solo lo verán el
+        monitor que reportó y tú, nunca en público.
+    </MudText>
+    <MudTextField @bind-Value="_address" Label="Dirección precisa de los recursos"
+                  Placeholder="Calle, número, barrio"
+                  Variant="Variant.Outlined" Immediate="true" />
+    <MudSelect @bind-Value="_vehicle" Label="Vehículo"
+               Variant="Variant.Outlined">
+        <MudSelectItem Value="@("OnFoot")">A pie</MudSelectItem>
+        <MudSelectItem Value="@("Bicycle")">Bicicleta</MudSelectItem>
+        <MudSelectItem Value="@("Scooter")">Patinete</MudSelectItem>
+        <MudSelectItem Value="@("Motorcycle")">Moto</MudSelectItem>
+        <MudSelectItem Value="@("Car")">Coche</MudSelectItem>
+        <MudSelectItem Value="@("Van")">Furgoneta</MudSelectItem>
+    </MudSelect>
+    <MudButton Variant="Variant.Filled" Color="Color.Secondary"
+               Disabled="_busy" OnClick="UsePositionAsync">
+        @(_coords is null
+            ? "Usar mi ubicación para el punto de salida"
+            : "Ubicación de salida guardada")
+    </MudButton>
+    <MudButton Variant="Variant.Filled" Color="Color.Primary"
+               Disabled="_busy" OnClick="ConfirmAsync">
+        Confirmar aceptación
+    </MudButton>
+    @if (_error is not null)
+    {
+        <p class="eleos-error" role="alert">@_error</p>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Guid CommitmentId { get; set; }
+    [Parameter] public EventCallback OnAccepted { get; set; }
+
+    private string _address = "";
+    private string _vehicle = "OnFoot";
+    private (double Lat, double Lon)? _coords;
+    private bool _busy;
+    private string? _error;
+
+    private async Task UsePositionAsync()
+    {
+        _coords = await Api.PositionAsync();
+        _error = _coords is null
+            ? "Sin ubicación; la dirección precisa basta."
+            : null;
+    }
+
+    private async Task ConfirmAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_address))
+        {
+            _error = "Indica la dirección precisa de los recursos.";
+            return;
+        }
+        _busy = true;
+        _error = null;
+        string? error;
+        try
+        {
+            error = await State.ActAsync(CommitmentId, "aceptar", new
+            {
+                pickupAddress = _address.Trim(),
+                pickupLatitude = _coords?.Lat,
+                pickupLongitude = _coords?.Lon,
+                vehicle = _vehicle
+            });
+        }
+        finally
+        {
+            // Buttons always come back, timeout included.
+            _busy = false;
+        }
+        if (error is not null)
+            _error = error;
+        else
+            await OnAccepted.InvokeAsync();
+    }
+}

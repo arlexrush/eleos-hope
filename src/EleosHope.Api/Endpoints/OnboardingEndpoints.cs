@@ -58,7 +58,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "4.8";
+    public const string ConsoleSpecVersion = "4.10";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -352,6 +352,43 @@ public static class OnboardingEndpoints
             hereda el estado anulado, y el aviso de la
             pregunta lleva el id de la contribución
             para responderla.
+            La v4.9 (Arlex, 2027-01-01) monta el
+            frontend de la consola en Blazor: componentes
+            con la librería de estilos MudBlazor y estado
+            reactivo —cada componente reacciona a su
+            propio estado y al estado general de la
+            app—, servida por el propio servidor de
+            Eleos en /consola, una sola e idéntica para
+            todos. Sustituye el HTML y JavaScript a mano
+            sin cambiar ningún contrato: dos puertas,
+            misma identidad amarrada al mandato, pase de
+            incrustación de un solo uso, encabezado solo
+            logo y usuario, mapa real con ruta al
+            confirmar la salida, Recursos y Reportes
+            paginados por distancia sin exponer personas
+            ni punto exacto antes de aceptar, cada botón
+            a su endpoint real y actualización silenciosa
+            sin repintar la página ni interrumpir la
+            lectura. El agente sigue sin construir
+            interfaz: presenta esta consola y queda para
+            el chat.
+            La v4.10 (2027-01-02, correcciones Copilot
+            PR #86) endurece esa consola Blazor sin
+            cambiar contratos: Recursos y Reportes se
+            suscriben al estado general y se pintan al
+            llegar su primera respuesta, sin quedarse en
+            «Cargando…»; la foto del recurso se sube con
+            un componente por oferta y estado propio, y
+            una foto de más de 5 MB se rechaza con error
+            visible antes de abrirla, sin dejar botones
+            muertos; aceptar otro compromiso abre el
+            formulario limpio, sin dirección ni vehículo
+            del anterior; el mapa calcula zoom y centro
+            una sola vez por ruta; y un tiempo de espera
+            agotado de red es un fallo recuperable con
+            mensaje humano —el sondeo sigue, la acción
+            avisa y los botones se reactivan—, nunca una
+            consola colgada.
             **Si algo no está en la especificación, no se
             inventa, se pregunta.**
 
@@ -1108,6 +1145,22 @@ public static class OnboardingEndpoints
                   conserva su alcance territorial real y
                   el agente lo lee antes de afirmar
                   cobertura.
+            - [ ] C-35 Correcciones Copilot PR #86:
+                  Recursos y Reportes reaccionan al
+                  estado general, foto por oferta con
+                  estado propio y rechazo visible de
+                  más de 5 MB, formulario de aceptación
+                  limpio por compromiso, mapa sin
+                  recálculo por punto y tiempo de
+                  espera de red recuperable sin botones
+                  muertos ni sondeo detenido.
+            - [ ] C-34 Consola Blazor: frontend por
+                  componentes con MudBlazor y estado
+                  reactivo general y por componente,
+                  servida por Eleos en /consola, mismos
+                  contratos, endpoints reales y
+                  actualización silenciosa; el agente no
+                  reconstruye la interfaz.
             - [ ] C-33 Correcciones Copilot PR #83:
                   la anulación recalcula desde la base
                   familiar más las contribuciones

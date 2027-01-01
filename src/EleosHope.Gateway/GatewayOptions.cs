@@ -31,6 +31,14 @@ public sealed class GatewayOptions
     public string McpPath { get; set; } = "/mcp/{**catch-all}";
     public string OAuthMetadataPath { get; set; } = "/.well-known/{**catch-all}";
     public string JoinPath { get; set; } = "/unirse/{**catch-all}";
+    // Eleos-served Blazor console: host page, data endpoints and
+    // framework files all live under /consola; MudBlazor and the
+    // console css/js are public static assets under /_content,
+    // /css and /js.
+    public string ConsolePath { get; set; } = "/consola/{**catch-all}";
+    public string ConsoleContentPath { get; set; } = "/_content/{**catch-all}";
+    public string ConsoleCssPath { get; set; } = "/css/{**catch-all}";
+    public string ConsoleJsPath { get; set; } = "/js/{**catch-all}";
     public string SituationRoomPath { get; set; } = "/sala/{**catch-all}";
     public string ConnectPath { get; set; } = "/connect/{**catch-all}";
     public string AccountPath { get; set; } = "/account/{**catch-all}";
@@ -56,6 +64,10 @@ public sealed class GatewayOptions
             Route("mcp", McpPath),
             Route("oauth-metadata", OAuthMetadataPath),
             Route("unirse", JoinPath),
+            Route("consola", ConsolePath),
+            Route("consola-content", ConsoleContentPath),
+            Route("consola-css", ConsoleCssPath),
+            Route("consola-js", ConsoleJsPath),
             Route("sala", SituationRoomPath),
             Route("auth-connect", ConnectPath, authHosts),
             Route("auth-account", AccountPath, authHosts),

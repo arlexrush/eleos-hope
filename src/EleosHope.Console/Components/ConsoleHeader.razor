@@ -1,0 +1,27 @@
+@* Header is logo + authenticated user only (Arlex, 2026-12-31):
+   painted once from the session the server confirmed, never
+   polled, never repainted by token renewal. *@
+<header class="eleos-header">
+    <div class="eleos-brand">
+        <span class="eleos-mark" aria-hidden="true">&#10084;</span>
+        <span class="eleos-name">Eleos Hope</span>
+        <span class="eleos-who">
+            @if (Session is { SignedIn: true })
+            {
+                <strong>@(Session.DisplayName ?? "Sesión activa")</strong>
+                @if (!string.IsNullOrWhiteSpace(Session.Email))
+                {
+                    <small>@Session.Email</small>
+                }
+            }
+            else
+            {
+                <strong>Sin sesión</strong>
+            }
+        </span>
+    </div>
+</header>
+
+@code {
+    [Parameter] public ConsoleSession? Session { get; set; }
+}

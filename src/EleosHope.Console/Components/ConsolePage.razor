@@ -1,0 +1,89 @@
+@page "/"
+@inject ConsoleState State
+@inject ConsoleApi Api
+@implements IDisposable
+
+@* The one Eleos console, identical for everyone, served by
+   Eleos at /consola and presented by the agent (embedded with a
+   one-time pass, or top-level). This root component subscribes
+   to the app state; every component below reacts to the shared
+   state and keeps its own local state. The silent poll refreshes
+   the flow every 15 seconds while the tab is visible; Blazor
+   diffs the DOM, so reading position and focus never jump. *@
+<ConsoleHeader Session="State.Session" />
+<main class="eleos-main">
+    @if (State.Session is null)
+    {
+        <p class="eleos-estado" role="status">Cargando tu consola…</p>
+    }
+    else if (!State.Session.SignedIn)
+    {
+        <AnonymousView PassRejected="State.Session.PassRejected" />
+    }
+    else if (State.View == ConsoleView.Recursos)
+    {
+        <CatalogView />
+    }
+    else if (State.View == ConsoleView.Reportes)
+    {
+        <ReportsView />
+    }
+    else
+    {
+        <section id="vista-consola">
+            <p class="eleos-estado" role="status">@State.IncidentsStatus</p>
+            <div id="flujos">
+                @foreach (var incident in State.Incidents)
+                {
+                    <IncidentCard @key="incident.CaseId"
+                                  Incident="incident" />
+                }
+            </div>
+        </section>
+    }
+    <p class="eleos-connect"><a href="/unirse">Conectar a mi gente</a></p>
+</main>
+<FooterNav SignedIn="State.Session?.SignedIn == true"
+           View="State.View"
+           OnShow="State.ShowViewAsync" />
+
+@code {
+    private readonly CancellationTokenSource _polling = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        State.Changed += OnStateChanged;
+        await State.InitializeAsync();
+        _ = PollAsync(_polling.Token);
+    }
+
+    private void OnStateChanged() => InvokeAsync(StateHasChanged);
+
+    private async Task PollAsync(CancellationToken cancellationToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(15));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cancellationToken))
+            {
+                if (State.Session?.SignedIn != true
+                    || State.View != ConsoleView.Consola)
+                    continue;
+                if (await Api.DocumentHiddenAsync())
+                    continue;
+                await State.RefreshIncidentsAsync();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Console closed; nothing to clean up server-side.
+        }
+    }
+
+    public void Dispose()
+    {
+        State.Changed -= OnStateChanged;
+        _polling.Cancel();
+        _polling.Dispose();
+    }
+}

@@ -1,0 +1,60 @@
+@inject ConsoleState State
+@implements IDisposable
+
+@* Reportes: emitted reports ordered by distance with consent.
+   Public area, needs, layer/type labels and distance only —
+   never the exact point, never who reported it, never the
+   affected people. This view subscribes to the app state itself
+   (Copilot PR #86): without parameters Blazor can skip it when
+   the first reports response only re-renders the root, leaving
+   «Cargando reportes…» on screen. *@
+<MudText Typo="Typo.h5">Reportes emitidos</MudText>
+<p class="eleos-estado" role="status">@State.ReportsStatus</p>
+<div class="eleos-actions">
+    <MudButton Variant="Variant.Filled" Color="Color.Secondary"
+               OnClick="State.OrderByDistanceAsync">
+        Ordenar por distancia desde mi ubicación
+    </MudButton>
+</div>
+@foreach (var item in State.Reports?.Items ?? [])
+{
+    <MudCard Class="pa-4 mb-4" @key="item.CaseId">
+        <MudText Typo="Typo.h6">
+            @item.PublicArea@(item.IsMine ? " · tu reporte" : "")
+        </MudText>
+        <p class="eleos-zone">
+            @string.Join(" · ", item.Needs.Select(Labels.Need))
+        </p>
+        <MudText>
+            @(item.DistanceKm is { } km
+                ? $"A unos {km} km"
+                : "Distancia no conocida")
+        </MudText>
+        <p class="eleos-zone">
+            @item.EventTypeLabel
+            @if (!string.IsNullOrWhiteSpace(item.LayerLabel))
+            {
+                <text> · Capa @item.LayerLabel.ToLowerInvariant()</text>
+            }
+            @if (!string.IsNullOrWhiteSpace(item.Language))
+            {
+                <text> · @item.Language</text>
+            }
+        </p>
+        <p class="eleos-zone">
+            Emitido el @item.ReportedAt.ToLocalTime().ToString("g")
+        </p>
+    </MudCard>
+}
+<Pager Page="State.Reports?.Page ?? 1"
+       TotalPages="State.Reports?.TotalPages ?? 1"
+       OnPage="State.LoadReportsAsync" />
+
+@code {
+    protected override void OnInitialized() =>
+        State.Changed += OnStateChanged;
+
+    private void OnStateChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => State.Changed -= OnStateChanged;
+}

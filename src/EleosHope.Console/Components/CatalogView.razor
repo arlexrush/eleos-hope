@@ -1,0 +1,86 @@
+@inject ConsoleState State
+@implements IDisposable
+
+@* Recursos: paginated catalogue of available resources,
+   ecommerce-style with images, ordered by distance with consent.
+   Cards show resource, image, provider and distance — never the
+   precise address. The provider's own card can upload the
+   resource photo (no people, no plates) through its own
+   per-offer upload component. This view subscribes to the app
+   state itself (Copilot PR #86): without parameters Blazor can
+   skip it when the first catalogue response only re-renders the
+   root, leaving «Cargando recursos…» on screen. *@
+<MudText Typo="Typo.h5">Recursos disponibles</MudText>
+<p class="eleos-estado" role="status">@State.CatalogStatus</p>
+<div class="eleos-actions">
+    <MudButton Variant="Variant.Filled" Color="Color.Secondary"
+               OnClick="State.OrderByDistanceAsync">
+        Ordenar por distancia desde mi ubicación
+    </MudButton>
+</div>
+<div class="eleos-grid">
+    @foreach (var item in State.Catalog?.Items ?? [])
+    {
+        <MudCard Class="eleos-item" @key="item.OfferId">
+            <img alt="Foto del recurso: @(item.Title ?? Labels.Resource(item.Resource))"
+                 loading="lazy" src="@ImageSrc(item)" />
+            <MudCardContent>
+                <MudText Typo="Typo.subtitle1">
+                    @(item.Title ?? Labels.Resource(item.Resource))
+                </MudText>
+                @if (!string.IsNullOrWhiteSpace(item.Description))
+                {
+                    <MudText Typo="Typo.body2">@item.Description</MudText>
+                }
+                <MudText Typo="Typo.body2">
+                    @item.Available × @Labels.Resource(item.Resource)
+                    · @item.ProviderName
+                </MudText>
+                <MudText Typo="Typo.body2">
+                    @(item.DistanceKm is { } km
+                        ? $"A unos {km} km"
+                        : "Distancia no conocida")
+                </MudText>
+                @if (item.IsMine)
+                {
+                    <OfferPhotoUpload @key="item.OfferId"
+                                      OfferId="item.OfferId" />
+                }
+            </MudCardContent>
+        </MudCard>
+    }
+</div>
+<Pager Page="State.Catalog?.Page ?? 1"
+       TotalPages="State.Catalog?.TotalPages ?? 1"
+       OnPage="State.LoadCatalogAsync" />
+<MudCard Class="pa-4 mb-4">
+    <MudText Typo="Typo.h6">Tu ficha de oferta</MudText>
+    <MudText>
+        Tu agente la llena contigo por chat: título, descripción,
+        cantidad, dirección y foto del recurso. Dile «quiero ofrecer
+        un recurso» y él recoge los datos; aquí ves tu ficha tal
+        como la ven los demás y puedes subir la foto del recurso
+        (sin personas, sin matrículas).
+    </MudText>
+</MudCard>
+
+@code {
+    protected override void OnInitialized() =>
+        State.Changed += OnStateChanged;
+
+    private void OnStateChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => State.Changed -= OnStateChanged;
+
+    private static string ImageSrc(CatalogItem item)
+    {
+        if (!string.IsNullOrWhiteSpace(item.ImageKey))
+            return "/consola/recursos/imagen/" + item.ImageKey;
+        var initial = Labels.Resource(item.Resource)[..1].ToUpperInvariant();
+        var svg = "<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300'>" +
+            "<rect width='400' height='300' fill='#e3efe9'/>" +
+            $"<text x='200' y='160' font-size='90' text-anchor='middle' " +
+            $"fill='#1f6f5c'>{initial}</text></svg>";
+        return "data:image/svg+xml," + Uri.EscapeDataString(svg);
+    }
+}

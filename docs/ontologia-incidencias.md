@@ -690,3 +690,58 @@ contribuciones externas que siguen vigentes.
 - Límite honesto: casos anteriores a la base familiar no la
   tienen; de ellos se usa la cantidad previa más temprana
   registrada en los efectos, sin inventar nada más.
+
+## Consola Blazor (2027-01-01, spec v4.9, C-34)
+
+El frontend de la consola se monta en Blazor por decisión de
+Arlex: componentes con la librería de estilos MudBlazor y gestión
+de estado reactiva —un estado general de la app
+(`ConsoleState`: sesión, vista, incidencias en curso, catálogo y
+reportes) al que cada componente se suscribe, más el estado
+propio de cada componente (formulario de aceptación, botones
+ocupados, ruta del mapa)—. Sustituye el HTML/CSS/JS a mano sin
+cambiar contratos: una sola consola idéntica servida por Eleos en
+`/consola`, dos puertas con la misma identidad amarrada al
+mandato, pase de incrustación de un solo uso, encabezado solo
+logo y usuario, reporte guiado por catálogo mostrado con las
+etiquetas del servidor, mapa real con ruta al confirmar la
+salida, Recursos y Reportes paginados por distancia sin exponer
+personas ni punto exacto antes de aceptar, navegación Consola /
+Recursos / Reportes / Página, cada botón a su endpoint real de
+`/consola` y actualización silenciosa cada 15 segundos sin
+repintar la página ni interrumpir la lectura.
+
+- Proyecto `src/EleosHope.Console` (Blazor WebAssembly),
+  alojado por la Api: framework bajo `/consola/_framework`,
+  MudBlazor en `/_content`, css/js propios en `/css` y `/js`;
+  el Gateway enruta `/consola`, `/_content`, `/css` y `/js`.
+- WebAssembly y no Blazor Server: dentro del marco cross-site
+  del agente, la cookie de incrustación particionada y los
+  endpoints existentes siguen funcionando tal cual; un circuito
+  SignalR exigiría otra cookie y otro antiforgery dentro del
+  marco, sin probar.
+- La página host solo pinta en meta los hechos de sesión que el
+  servidor confirmó (sesión, nombre, correo, token antiforgery,
+  pase rechazado); la identidad se lee una vez y nunca se sondea.
+- Límite honesto: la primera carga descarga el runtime
+  WebAssembly (~20 MB publicados, con compresión y caché del
+  navegador después); sin base de datos local no se pudo probar
+  en vivo en este entorno —build y publish verificados, prueba
+  en el teléfono de Arlex pendiente—.
+
+## Correcciones Copilot PR #86 (2027-01-02, spec v4.10, C-35)
+
+Siete hallazgos reales sobre la consola Blazor, corregidos sin
+cambiar contratos: `CatalogView` y `ReportsView` se suscriben a
+`ConsoleState.Changed` y se desuscriben al disponerse, para no
+quedarse en «Cargando…» cuando la primera respuesta solo
+repinta la raíz; la subida de foto vive en un componente por
+oferta (`OfferPhotoUpload`) con archivo, ocupado y error
+propios, y rechaza fotos de más de 5 MB antes de marcar
+ocupado y de abrir el stream, con error visible; el panel de
+aceptación va con `@key` por compromiso, formulario limpio al
+cambiar; el mapa calcula ajuste, zoom, centro y polilínea una
+sola vez por ruta en vez de por vértice; y los tiempos de
+espera agotados (`TaskCanceledException`) son fallo
+recuperable en lectura, acción y subida —mensaje humano,
+sondeo vivo y botones reactivados con `finally`—.

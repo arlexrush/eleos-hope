@@ -10,81 +10,75 @@ namespace EleosHope.Tests.Api;
 
 /// <summary>
 /// Eleos-served console (Arlex, 2026-12-31: «este tipo de consola
-/// por especificaciones no funciona»). One console served by Eleos
-/// at /consola, identical for everyone; the agent presents it and
-/// stays for chat. Header is logo + authenticated user only, the
-/// flow advances by real states, updates are silent datum by datum
-/// into keyed nodes (never a page repaint), buttons map to real
-/// endpoints, and identity comes from the session confirmed at
+/// por especificaciones no funciona»; Blazor frontend 2027-01-01).
+/// One console served by Eleos at /consola, identical for
+/// everyone; the agent presents it and stays for chat. The host
+/// page paints only the confirmed session facts; components
+/// render header logo + authenticated user only, the flow by real
+/// states, silent updates without repainting, buttons to real
+/// endpoints, identity from the session confirmed at
 /// join/authorise — no manual volunteer login, no password.
 /// </summary>
 public sealed class ConsoleEndpointsTests
 {
     [Fact]
-    public void SignedInPage_HeaderLogoAndUserOnly_FlowShell()
+    public void SignedInPage_BlazorHost_SessionMetaOnly()
     {
+        // Blazor console (Arlex, 2027-01-01): the server paints
+        // only the confirmed session facts into meta tags; the
+        // components render header logo + user, flow, map and
+        // footer navigation and call the real endpoints.
         var page = ConsoleEndpoints.BuildConsolePage(
             true, "Arlex", "arlex@example.org", "token-123");
 
-        Assert.Contains("Eleos Hope", page);
-        Assert.Contains("<strong>Arlex</strong>", page);
-        Assert.Contains("arlex@example.org", page);
-        Assert.DoesNotContain("Sin sesión", page);
-        Assert.DoesNotContain("Cerrar sesión", page);
-        Assert.DoesNotContain("Cambiar de cuenta", page);
-        Assert.Contains("id=\"flujos\"", page);
-        Assert.Contains("href=\"/unirse\"", page);
-        Assert.Contains("Conectar a mi gente", page);
-        // Footer pages (2026-12-31): Consola | Recursos | Reportes | Página.
-        Assert.Contains("data-view=\"recursos\"", page);
-        Assert.Contains("data-view=\"reportes\"", page);
-        Assert.Contains("Recursos disponibles", page);
-        Assert.Contains("Reportes emitidos", page);
-        Assert.Contains("/consola/recursos", page);
-        Assert.Contains("/consola/reportes", page);
-        Assert.Contains("Tu ficha de oferta", page);
-        Assert.Contains("Dirección precisa de los recursos", page);
-        Assert.Contains("Confirmar aceptación", page);
+        Assert.Contains("<title>Mi consola · Eleos Hope</title>", page);
+        Assert.Contains("<base href=\"/consola/\">", page);
+        Assert.Contains("name=\"eleos-signed-in\" content=\"1\"", page);
+        Assert.Contains("name=\"eleos-display-name\" content=\"Arlex\"", page);
+        Assert.Contains("name=\"eleos-email\" content=\"arlex@example.org\"", page);
+        Assert.Contains("name=\"eleos-antiforgery\" content=\"token-123\"", page);
+        Assert.Contains("name=\"eleos-pass-rejected\" content=\"0\"", page);
+        Assert.Contains("/_content/MudBlazor/MudBlazor.min.css", page);
+        Assert.Contains("/_content/MudBlazor/MudBlazor.min.js", page);
+        Assert.Contains("/consola/_framework/blazor.webassembly.js", page);
+        Assert.Contains("Cargando tu consola", page);
         // No credential fields, ever.
         Assert.DoesNotContain("type=\"password\"", page);
         Assert.DoesNotContain("type=\"email\"", page);
+        Assert.DoesNotContain("innerHTML", page);
     }
 
     [Fact]
-    public void AnonymousPage_HonestNoSession_JoinAndTopLevelOpen()
+    public void AnonymousPage_BlazorHost_NoSessionMeta()
     {
         var page = ConsoleEndpoints.BuildConsolePage(false, null, null, null);
 
-        Assert.Contains("Sin sesión", page);
-        Assert.Contains("Autoriza a tu agente", page);
-        Assert.Contains("Dos puertas, una consola", page);
+        Assert.Contains("name=\"eleos-signed-in\" content=\"0\"", page);
+        Assert.Contains("name=\"eleos-pass-rejected\" content=\"0\"", page);
         Assert.Contains("href=\"/unirse\"", page);
         Assert.Contains("href=\"/consola\" target=\"_top\"", page);
         Assert.DoesNotContain("type=\"password\"", page);
     }
 
     [Fact]
-    public void Script_SilentKeyedUpdates_NeverRepaintsPage()
+    public void Spec_CarriesBlazorConsoleContract()
     {
-        var page = ConsoleEndpoints.BuildConsolePage(true, "Arlex", null, "t");
+        var spec = OnboardingEndpoints.BuildConsoleSpec(
+            "https://mcp.eleoshope.org/mcp", "https://auth.eleoshope.org");
+        var flat = string.Join(" ", spec.Split(
+            (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        // Keyed nodes kept across polls; only changed data is written.
-        Assert.Contains("new Map()", page);
-        Assert.Contains("cards.get(inc.caseId)", page);
-        Assert.Contains("setText", page);
-        Assert.Contains("dataset.sig", page);
-        // The old failure mode: rebuilding the whole view each poll.
-        Assert.DoesNotContain("innerHTML", page);
-        Assert.DoesNotContain("location.reload", page);
-        // Real data and real action endpoints only.
-        Assert.Contains("/consola/datos", page);
-        Assert.Contains("/consola/compromisos/", page);
-        Assert.Contains("RequestVerificationToken", page);
-        // Flow steps and orientative route, literal.
-        Assert.Contains("Eleos está buscando ayuda", page);
-        Assert.Contains("Salida confirmada · en camino", page);
-        Assert.Contains("Ruta orientativa", page);
-        Assert.Contains("Sin ayuda en curso.", page);
+        Assert.Equal("4.10", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Contains("frontend de la consola en Blazor", flat);
+        Assert.Contains("MudBlazor", flat);
+        Assert.Contains("estado reactivo", flat);
+        Assert.Contains("cada botón a su endpoint real", flat);
+        Assert.Contains("actualización silenciosa", flat);
+        Assert.Contains("C-34 Consola Blazor", flat);
+        // The flow literals the components paint stay specified.
+        Assert.Contains("Eleos está buscando ayuda", flat);
+        Assert.Contains("Ruta orientativa", flat);
+        Assert.Contains("© OpenStreetMap", flat);
     }
 
     [Fact]
