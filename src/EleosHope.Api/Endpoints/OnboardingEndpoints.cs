@@ -58,7 +58,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "4.2";
+    public const string ConsoleSpecVersion = "4.3";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -282,6 +282,14 @@ public static class OnboardingEndpoints
             importación, una alerta rechazada no tapa a
             la válida posterior con la misma fuente y
             referencia.
+            La v4.3 (Arlex, 2027-01-01, corrección
+            Copilot PR #75) aclara el contrato de
+            `list_external_alerts`: es búsqueda parcial
+            por territorio y cada alerta conserva su
+            alcance territorial real; el agente lee ese
+            territorio antes de afirmar cobertura, sin
+            extender una alerta de localidad a toda la
+            región pedida.
             **Si algo no está en la especificación, no se
             inventa, se pregunta.**
 
@@ -1032,6 +1040,12 @@ public static class OnboardingEndpoints
                   territorio y registrarlas sigue estricto;
                   una alerta importada rechazada no suprime
                   la válida con la misma fuente y referencia.
+            - [ ] C-28 Corrección Copilot PR #75: la
+                  descripción de `list_external_alerts`
+                  dice búsqueda parcial, cada alerta
+                  conserva su alcance territorial real y
+                  el agente lo lee antes de afirmar
+                  cobertura.
             - [ ] C-20 Reporte guiado: el agente pidió
                   `get_incident_catalog`, clasificó en un solo
                   tipo y preguntó solo sus variables, sin leer
