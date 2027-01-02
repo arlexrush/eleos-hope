@@ -52,6 +52,10 @@ public sealed class ConsoleState(ConsoleApi api)
         "Cargando indicadores…";
     public string RoomScale { get; private set; } = "barrio";
     private bool _roomLoaded;
+    // Request generation (Copilot PR #96): scale buttons and
+    // the 30 s poll can overlap; only the newest request may
+    // commit, an older answer arriving late is discarded.
+    private int _roomRequestGeneration;
 
     private void Notify() => Changed?.Invoke();
 
@@ -193,12 +197,21 @@ public sealed class ConsoleState(ConsoleApi api)
 
     /// <summary>One real /sala/datos load at the chosen scale;
     /// identical data does not notify, a failure keeps the last
-    /// real room and says so.</summary>
+    /// real room and says so. Overlapping loads (scale buttons
+    /// and the silent poll) carry a generation: a stale answer
+    /// that lands after a newer request started is discarded
+    /// whole — data, status and loaded flag — so the room
+    /// never shows barrio under a ciudad button, nor an older
+    /// snapshot over newer indicators (Copilot PR #96).</summary>
     public async Task RefreshRoomAsync(string? escala = null)
     {
         if (escala is not null)
             RoomScale = escala;
-        var (value, error) = await api.SituationRoomAsync(RoomScale);
+        var generation = ++_roomRequestGeneration;
+        var requestedScale = RoomScale;
+        var (value, error) = await api.SituationRoomAsync(requestedScale);
+        if (generation != _roomRequestGeneration)
+            return;
         if (value is null)
         {
             RoomStatus = _roomLoaded

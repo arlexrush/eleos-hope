@@ -1002,3 +1002,32 @@ humana en HTML escrito a mano: `PageShell` conserva solo la
 paleta y la identidad de sesión que cada host pinta. Sigue
 sin probarse en vivo en teléfono hasta que Arlex actualice
 su PC y lo abra por el túnel.
+
+## Correcciones Copilot PR #96 (2027-01-02, spec v4.19, C-44)
+
+Dos hallazgos tras la fusión de login/consentimiento/sala
+Blazor, corregidos sin cambiar contratos:
+
+- **Recuperación de cliente desconocido antes de
+  `UseAuthentication`**: OpenIddict rechaza un `client_id`
+  desconocido dentro de `UseAuthentication()`, antes del
+  passthrough de endpoint, así que la recuperación colocada
+  después nunca corría y el agente recibía ID2052 en vez de
+  la página de recuperación o la señal `invalid_client`
+  para registrarse otra vez. La recuperación corre ahora
+  antes y, solo al pintar la página humana, autentica la
+  cookie de Identity explícitamente
+  (`IdentityConstants.ApplicationScheme`) para mostrar la
+  sesión real —nombre, correo y formularios de salida—,
+  nunca un falso «Sin sesión».
+- **Sala situacional sin respuestas viejas**: los botones de
+  escala barrio/ciudad y el refresco silencioso de 30
+  segundos pueden solaparse; cada carga lleva una generación
+  de petición y solo la más nueva confirma datos, estado y
+  marca de cargado. Una respuesta vieja que llega después de
+  una nueva se descarta entera: nunca datos de barrio bajo
+  el botón de ciudad ni una foto antigua sobre indicadores
+  nuevos.
+
+Sigue sin probarse en vivo en teléfono hasta que Arlex
+actualice su PC y lo abra por el túnel.

@@ -1,5 +1,9 @@
+using System.Net;
+using System.Text;
 using EleosHope.Api.Endpoints;
 using EleosHope.Api.Security;
+using EleosHope.Console.State;
+using Microsoft.JSInterop;
 using Xunit;
 
 namespace EleosHope.Tests.Api;
@@ -361,7 +365,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("4.18", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.19", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("get_incident_catalog", flat);
         Assert.Contains("reporte guiado por el agente", flat);
         Assert.Contains("pregunta solo las variables de ese tipo", flat);
@@ -380,7 +384,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("4.18", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.19", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("capa familia", flat);
         Assert.Contains("autorreportarse", flat);
         Assert.Contains("unifica todas las necesidades en un solo reporte", flat);
@@ -400,7 +404,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("4.18", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.19", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("capa emergencia y sanitaria", flat);
         Assert.Contains("servicios sociales de cada localidad", flat);
         Assert.Contains("perfil institucional verificado", flat);
@@ -422,7 +426,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("4.18", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.19", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("capa catástrofe", flat);
         Assert.Contains("reunificación solo por derivación", flat);
         Assert.Contains("nunca publica listas de personas", flat);
@@ -444,7 +448,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("4.18", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.19", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("vínculo monitor-familia", flat);
         Assert.Contains("¿cuál es tu vínculo con la familia?", flat);
         Assert.Contains("familyLink", flat);
@@ -462,7 +466,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("4.18", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.19", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("correcciones Copilot PR #70", flat);
         Assert.Contains("omite un nivel de competencia", flat);
         Assert.Contains("sin `layer`", flat);
@@ -476,7 +480,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("4.18", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.19", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("correcciones Copilot PR #73", flat);
         Assert.Contains("búsqueda parcial", flat);
         Assert.Contains("solo por región encuentra la alerta", flat);
@@ -493,7 +497,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("4.18", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.19", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("corrección Copilot PR #75", flat);
         Assert.Contains("cada alerta conserva su alcance territorial real", flat);
         Assert.Contains("antes de afirmar cobertura", flat);
@@ -532,7 +536,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("4.18", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.19", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains(
             "verificación del segundo miembro por confirmación del primero",
             flat);
@@ -556,7 +560,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("4.18", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.19", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("correcciones Copilot PR #79", flat);
         Assert.Contains(
             "confirmar o rechazar exige el permiso de reportar", flat);
@@ -574,7 +578,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("4.18", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.19", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("corrección Copilot PR #80", flat);
         Assert.Contains("reporta otra vez", flat);
         Assert.Contains("sigue diciendo pendiente", flat);
@@ -592,7 +596,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("4.18", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.19", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("no responde en media hora", flat);
         Assert.Contains("se anula por completo", flat);
         Assert.Contains("respuesta tardía no lo revive", flat);
@@ -607,7 +611,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("4.18", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.19", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("recálculo", flat);
         Assert.Contains("base que la propia familia declaró", flat);
         Assert.Contains("propuestas de requerimientos", flat);
@@ -621,7 +625,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("4.18", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.19", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("correcciones Copilot PR #86", flat);
         Assert.Contains("componente por oferta", flat);
         Assert.Contains("más de 5 MB", flat);
@@ -637,7 +641,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("4.18", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.19", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("límites diarios de recursos por persona", flat);
         Assert.Contains("comida 3 raciones", flat);
         Assert.Contains("multiplicado por las personas del reporte", flat);
@@ -652,7 +656,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("4.18", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.19", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("data agregada de zona", flat);
         Assert.Contains("sin personas, sin punto exacto y sin nombres", flat);
         Assert.Contains("solo justifica preguntar al monitor en diálogo", flat);
@@ -668,7 +672,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("4.18", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.19", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("código postal y nombre de barrio juntos", flat);
         Assert.Contains("sin mínimo de reportes", flat);
         Assert.Contains("supresión complementaria", flat);
@@ -682,7 +686,7 @@ public sealed class OnboardingPromptTests
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
 
-        Assert.Equal("4.18", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.19", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("app mínima", spec);
         Assert.Contains("Encabezado petróleo con", spec);
         Assert.Contains("logo y usuario", spec);
@@ -970,7 +974,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("4.18", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.19", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("página de Eleos a Blazor", flat);
         Assert.Contains("mismos componentes y estilos MudBlazor de la consola", flat);
         Assert.Contains("cuatro agentes siguen iguales", flat);
@@ -1008,7 +1012,7 @@ public sealed class OnboardingPromptTests
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        Assert.Equal("4.18", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.19", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("C-40 Correcciones Copilot PR #92", flat);
         Assert.Contains("base «/consola/» en todas las páginas", flat);
 
@@ -1099,7 +1103,7 @@ public sealed class OnboardingPromptTests
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        Assert.Equal("4.18", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.19", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("C-41 Correcciones Copilot PR #93", flat);
         Assert.Contains("loadBootResource", flat);
 
@@ -1161,7 +1165,7 @@ public sealed class OnboardingPromptTests
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        Assert.Equal("4.18", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.19", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("C-42 Corrección Copilot PR #94", flat);
         Assert.Contains(
             "la regla de bases de C-41 sustituye la regla de bases de C-40",
@@ -1185,7 +1189,7 @@ public sealed class OnboardingPromptTests
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
-        Assert.Equal("4.18", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.19", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("pasa a Blazor lo que quedaba en HTML del servidor", flat);
         Assert.Contains("login legado/Administrator", flat);
         Assert.Contains("consentimiento OAuth con sus avisos", flat);
@@ -1323,6 +1327,133 @@ public sealed class OnboardingPromptTests
             "src/EleosHope.Api/Endpoints/PageShell.cs");
         Assert.DoesNotContain("static string Wrap", shell);
         Assert.DoesNotContain("<style>", shell);
+    }
+
+
+    [Fact]
+    public async Task ConsoleSpec_V419_CopilotPr96Corrections()
+    {
+        // Copilot PR #96: unknown-client recovery must run
+        // before UseAuthentication (OpenIddict rejects the
+        // unknown client_id inside it, ID2052), painting the
+        // session from an explicit cookie authentication; the
+        // situational room discards stale answers.
+        var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
+        var flat = string.Join(" ", spec.Split(
+            (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        Assert.Equal("4.19", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Contains("correcciones Copilot PR #96", flat);
+        Assert.Contains("antes de la autenticación", flat);
+        Assert.Contains("recibía ID2052 en vez de la página de recuperación", flat);
+        Assert.Contains("señal invalid_client", flat);
+        Assert.Contains("autentica la cookie de sesión explícitamente", flat);
+        Assert.Contains("generación de petición", flat);
+        Assert.Contains("nunca datos de barrio bajo el botón de ciudad", flat);
+        Assert.Contains("C-44 Correcciones Copilot PR #96", flat);
+
+        var program = RepoFile("src/EleosHope.Api/Program.cs");
+        var recoveryAt = program.IndexOf(
+            "app.UseMiddleware<UnknownClientRecovery>();",
+            StringComparison.Ordinal);
+        var authenticationAt = program.IndexOf(
+            "app.UseAuthentication();", StringComparison.Ordinal);
+        Assert.True(recoveryAt >= 0 && authenticationAt > recoveryAt,
+            "UnknownClientRecovery must run before UseAuthentication.");
+        var recovery = RepoFile(
+            "src/EleosHope.Api/Security/UnknownClientRecovery.cs");
+        Assert.Contains("AuthenticateAsync(", recovery);
+        Assert.Contains("IdentityConstants.ApplicationScheme", recovery);
+
+        // Room generation, behaviourally: a slow barrio answer
+        // landing after the ciudad answer is discarded whole.
+        var state = new ConsoleState(new ConsoleApi(
+            new HttpClient(new RoomHandler(async request =>
+            {
+                var ciudad = request.RequestUri!.Query.Contains("ciudad");
+                if (!ciudad)
+                    await Task.Delay(250);
+                return RoomJson(ciudad ? "ciudad" : "barrio");
+            }))
+            { BaseAddress = new Uri("https://eleos.example/") },
+            new NullJsRuntime()));
+        var barrio = state.RefreshRoomAsync("barrio");
+        var ciudad = state.RefreshRoomAsync("ciudad");
+        await Task.WhenAll(barrio, ciudad);
+        Assert.Equal("ciudad", state.RoomScale);
+        Assert.Equal("ciudad", state.Room!.Scale);
+
+        // A stale failure (the silent poll) landing after a
+        // newer success must not replace it with an error.
+        var calls = 0;
+        var polled = new ConsoleState(new ConsoleApi(
+            new HttpClient(new RoomHandler(async _ =>
+            {
+                if (Interlocked.Increment(ref calls) == 1)
+                {
+                    await Task.Delay(250);
+                    return new HttpResponseMessage(
+                        HttpStatusCode.InternalServerError)
+                    {
+                        Content = new StringContent(
+                            "{\"message\":\"fallo viejo\"}",
+                            Encoding.UTF8, "application/json")
+                    };
+                }
+                return RoomJson("ciudad");
+            }))
+            { BaseAddress = new Uri("https://eleos.example/") },
+            new NullJsRuntime()));
+        var poll = polled.RefreshRoomAsync();
+        var button = polled.RefreshRoomAsync("ciudad");
+        await Task.WhenAll(poll, button);
+        Assert.Equal("ciudad", polled.Room!.Scale);
+        Assert.DoesNotContain("fallo viejo", polled.RoomStatus);
+        Assert.Contains("Actualizado", polled.RoomStatus);
+    }
+
+    private static HttpResponseMessage RoomJson(string scale) =>
+        new(HttpStatusCode.OK)
+        {
+            Content = new StringContent(
+                "{\"generatedAt\":\"2027-01-02T12:00:00+00:00\","
+                + "\"scale\":\"" + scale + "\",\"zones\":[],\"pins\":[],"
+                + "\"dashboard\":{\"config\":{\"cards\":[],\"scale\":\""
+                + scale + "\",\"zone\":null,\"periodDays\":30,"
+                + "\"resourceType\":null,\"urgency\":null},"
+                + "\"live\":{\"activeCases\":0,\"casesByUrgency\":[],"
+                + "\"pendingNeeds\":[],\"resourcesAvailable\":[],"
+                + "\"commitmentsOnTheWay\":0,\"volunteersOnDuty\":0},"
+                + "\"history\":{\"periodDays\":30,\"reportedInPeriod\":0,"
+                + "\"closedInPeriod\":0,\"closedTotal\":0,\"buckets\":[],"
+                + "\"responseTimesNote\":\"\"},"
+                + "\"mobilization\":{\"commitmentsByStatus\":[],"
+                + "\"acceptedOrCompleted\":0,\"completed\":0,"
+                + "\"acceptanceRate\":null,"
+                + "\"resourcesMobilizedByType\":[],"
+                + "\"resourcesMobilizedByZone\":[]},"
+                + "\"impactByZone\":[]}}",
+                Encoding.UTF8, "application/json")
+        };
+
+    private sealed class RoomHandler(
+        Func<HttpRequestMessage, Task<HttpResponseMessage>> respond)
+        : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, CancellationToken cancellationToken) =>
+            respond(request);
+    }
+
+    private sealed class NullJsRuntime : IJSRuntime
+    {
+        public ValueTask<TValue> InvokeAsync<TValue>(
+            string identifier, object?[]? args) =>
+            ValueTask.FromResult(default(TValue)!);
+
+        public ValueTask<TValue> InvokeAsync<TValue>(
+            string identifier, CancellationToken cancellationToken,
+            object?[]? args) =>
+            ValueTask.FromResult(default(TValue)!);
     }
 
     private static string ComponentFile(string name) =>
