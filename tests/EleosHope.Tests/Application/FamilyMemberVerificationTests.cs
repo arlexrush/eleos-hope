@@ -631,6 +631,13 @@ public class FamilyMemberVerificationTests
         public Task AddAsync(CareCase careCase,
             CancellationToken cancellationToken = default) =>
             inner.AddAsync(careCase, cancellationToken);
+        public Task<IReadOnlyList<ZonePatternReportRow>>
+            ListZonePatternReportsAsync(
+                string publicArea, string postalCode,
+                DateTimeOffset since,
+                CancellationToken cancellationToken = default) =>
+            inner.ListZonePatternReportsAsync(
+                publicArea, postalCode, since, cancellationToken);
         public Task<CareCase?> GetByExternalContributionIdAsync(
             Guid contributionId,
             CancellationToken cancellationToken = default) =>

@@ -9,22 +9,34 @@ namespace EleosHope.Application.Features.Cases;
 
 /// <summary>
 /// Aggregated zone data for pattern detection (Arlex,
-/// 2027-01-02, spec v4.12), second anti-fraud step after the
-/// daily limits: the agent may look at previous reports in the
-/// same zone ONLY in aggregate — counts by resource type,
-/// quantities, repetitions per period — never people, never
-/// the exact point, never names, never case ids or notes.
+/// 2027-01-02, spec v4.12; zone identity and disclosure
+/// controls corrected in v4.13, Copilot PR #90), second
+/// anti-fraud step after the daily limits: the agent may look
+/// at previous reports in the same zone ONLY in aggregate —
+/// counts by resource type, quantities, repetitions per
+/// period — never people, never the exact point, never names,
+/// never case ids or notes.
 ///
-/// Privacy guards, by construction:
-/// - a minimum number of reports (<see cref="MinimumReports"/>)
-///   must stand in the zone and period before any figure is
-///   shown; below it the answer is "insufficient data" with
-///   no counts at all, so a small zone cannot betray a home;
-/// - when the neighbourhood area alone is below the minimum
-///   and the agent names the locality, the aggregate widens
-///   to the locality and says so (<c>ZoneLevel</c>);
-/// - the only person-shaped figure is the caller's own report
-///   count in the zone, which is their own data.
+/// The zone is the pair postal code + neighbourhood name
+/// (Arlex, 2027-01-02): together they leave no room for
+/// doubt, unlike a neighbourhood name alone, which repeats
+/// across municipalities. Both are required and both filter
+/// the query in SQL.
+///
+/// There is no minimum number of reports gating the whole
+/// answer (Arlex, 2027-01-02: nothing taken for granted) —
+/// the zone total is always reported. What protects a home
+/// is disclosure control on every released breakdown: a
+/// subgroup backed by fewer than <see cref="SmallCellThreshold"/>
+/// reports is suppressed (a rare need type in a six-report
+/// zone would otherwise expose one household's exact
+/// quantity), with complementary suppression — when exactly
+/// one cell of a breakdown is suppressed, the smallest shown
+/// cell is suppressed too, so the total cannot reconstruct
+/// the hidden cell by subtraction. Person-shaped figures
+/// (distinct monitors, distinct days, average people) are
+/// likewise withheld below the threshold; the caller's own
+/// report count is their own data and always shown.
 ///
 /// An anti-pattern only justifies asking the monitor in
 /// dialogue; it never denies today's help and never sanctions
@@ -34,8 +46,8 @@ namespace EleosHope.Application.Features.Cases;
 /// </summary>
 public sealed record ZonePatternDataQuery(
     string PublicArea,
-    int PeriodDays = 30,
-    string? TerritoryLocality = null);
+    string PostalCode,
+    int PeriodDays = 30);
 
 public sealed record ZoneNeedAggregate(
     string NeedType,
@@ -44,24 +56,26 @@ public sealed record ZoneNeedAggregate(
     double AverageQuantityPerReport,
     double ShareOfReportsPercent);
 
+/// <summary>One period bucket; <see cref="ReportCount"/> is
+/// null when the cell is suppressed for disclosure control.</summary>
 public sealed record ZonePeriodBucket(
     string Label,
-    int ReportCount);
+    int? ReportCount);
 
 public sealed record ZonePatternDataResponse(
     string PublicArea,
-    string ZoneLevel,
+    string PostalCode,
     int PeriodDays,
-    bool InsufficientData,
     string Message,
-    int? TotalReports,
+    int TotalReports,
     int? DistinctMonitors,
     int? DistinctDaysWithReports,
-    int? OwnReportsInZone,
+    int OwnReportsInZone,
     double? AveragePeoplePerReport,
     IReadOnlyList<ZonePeriodBucket> Periods,
     IReadOnlyList<ZoneNeedAggregate> Needs,
     IReadOnlyDictionary<string, int> EventTypes,
+    bool BreakdownsSuppressed,
     string Guidance);
 
 public sealed class GetZonePatternDataHandler(
@@ -69,9 +83,12 @@ public sealed class GetZonePatternDataHandler(
     IClock clock,
     ICurrentActor current)
 {
-    /// <summary>Minimum reports in zone and period before any
-    /// aggregate figure is shown (k-anonymity floor).</summary>
-    public const int MinimumReports = 5;
+    /// <summary>A breakdown cell backed by fewer reports than
+    /// this is suppressed, with complementary suppression of
+    /// the smallest shown cell when exactly one cell hides
+    /// (Copilot PR #90). Not a gate on the whole answer: the
+    /// zone total is always reported (Arlex, 2027-01-02).</summary>
+    public const int SmallCellThreshold = 5;
 
     private const string GuidanceText =
         "Usa este agregado solo para notar patrones o "
@@ -94,121 +111,171 @@ public sealed class GetZonePatternDataHandler(
             return Result.Failure<ZonePatternDataResponse>(authorized.Error);
 
         var area = query.PublicArea?.Trim();
-        if (string.IsNullOrWhiteSpace(area))
+        // Postal code + neighbourhood name together identify
+        // the zone with no room for doubt (Arlex, 2027-01-02);
+        // either one alone is refused, never guessed.
+        var postalCode = query.PostalCode?.Trim()
+            .Replace(" ", string.Empty).ToUpperInvariant();
+        if (string.IsNullOrWhiteSpace(area)
+            || string.IsNullOrWhiteSpace(postalCode)
+            || postalCode.Length > 20)
             return Result.Failure<ZonePatternDataResponse>(
                 ApplicationErrors.Validation(
-                    "Public area is required (neighbourhood level)."));
+                    "Public area (neighbourhood name) and postal "
+                    + "code are both required: together they "
+                    + "identify the zone."));
 
         var periodDays = Math.Clamp(query.PeriodDays, 7, 90);
-        var since = clock.UtcNow.AddDays(-periodDays);
-        var all = await cases.ListAllAsync(cancellationToken);
-
-        bool InPeriod(CareCase c) => c.ReportedAt >= since;
-        var zone = all
-            .Where(c => InPeriod(c) && string.Equals(
-                c.PublicLocation.Area, area,
-                StringComparison.OrdinalIgnoreCase))
-            .ToList();
-        var zoneLevel = "area";
-
-        // Widen before suppressing: a neighbourhood below the
-        // minimum aggregates at locality level when the agent
-        // names it, and the answer says which zone it used.
-        var locality = query.TerritoryLocality?.Trim();
-        if (zone.Count < MinimumReports
-            && !string.IsNullOrWhiteSpace(locality))
-        {
-            var widened = all
-                .Where(c => InPeriod(c) && string.Equals(
-                    c.Territory.Locality, locality,
-                    StringComparison.OrdinalIgnoreCase))
-                .ToList();
-            if (widened.Count > zone.Count)
-            {
-                zone = widened;
-                zoneLevel = "locality";
-            }
-        }
-
-        if (zone.Count < MinimumReports)
-            return Result.Success(new ZonePatternDataResponse(
-                area, zoneLevel, periodDays,
-                InsufficientData: true,
-                Message: "Datos insuficientes en esta zona y "
-                    + "periodo para mostrar un agregado sin "
-                    + "riesgo de señalar un hogar; no se muestra "
-                    + "ninguna cifra. Sigue con el reporte "
-                    + "normal: la falta de agregado nunca frena "
-                    + "la ayuda.",
-                TotalReports: null,
-                DistinctMonitors: null,
-                DistinctDaysWithReports: null,
-                OwnReportsInZone: null,
-                AveragePeoplePerReport: null,
-                Periods: [],
-                Needs: [],
-                EventTypes: new Dictionary<string, int>(),
-                Guidance: GuidanceText));
-
         var now = clock.UtcNow;
-        // The newest bucket has no upper bound: a report made
-        // right now belongs to it, so the buckets partition
-        // the total instead of dropping today's report.
-        ZonePeriodBucket Bucket(string label, double fromDaysAgo, double toDaysAgo) =>
-            new(label, zone.Count(c =>
+        var since = now.AddDays(-periodDays);
+        var zone = await cases.ListZonePatternReportsAsync(
+            area, postalCode, since, cancellationToken);
+        var total = zone.Count;
+        var suppressed = false;
+
+        // Period buckets partition the total. The newest
+        // bucket has no upper bound: a report made right now
+        // belongs to it (Copilot PR #90, already corrected).
+        (string Label, int Count) Bucket(
+            string label, double fromDaysAgo, double toDaysAgo) =>
+            (label, zone.Count(c =>
                 c.ReportedAt >= now.AddDays(-fromDaysAgo)
                 && (toDaysAgo == 0
                     || c.ReportedAt < now.AddDays(-toDaysAgo))));
-        var periods = new List<ZonePeriodBucket>
+        var periodCells = new List<(string Label, int Count)>
         {
             Bucket("last7Days", 7, 0),
         };
         if (periodDays > 7)
-            periods.Add(Bucket("days8To30", Math.Min(periodDays, 30), 7));
+            periodCells.Add(Bucket(
+                "days8To30", Math.Min(periodDays, 30), 7));
         if (periodDays > 30)
-            periods.Add(Bucket("days31To90", periodDays, 30));
-
-        var needs = zone
-            .SelectMany(c => c.Needs.Select(n => (Case: c, Need: n)))
-            .GroupBy(x => x.Need.Type)
-            .Select(g => new ZoneNeedAggregate(
-                g.Key.ToString(),
-                g.Select(x => x.Case.Id).Distinct().Count(),
-                g.Sum(x => x.Need.Quantity),
-                Math.Round(g.Average(x => (double)x.Need.Quantity), 1),
-                Math.Round(
-                    100.0 * g.Select(x => x.Case.Id).Distinct().Count()
-                        / zone.Count, 1)))
-            .OrderByDescending(n => n.ReportCount)
-            .ThenBy(n => n.NeedType)
+            periodCells.Add(Bucket("days31To90", periodDays, 30));
+        var periodHidden = SuppressCells(
+            periodCells.Select(c => c.Count).ToList());
+        suppressed |= periodHidden.Any(h => h);
+        var periods = periodCells
+            .Select((c, i) => new ZonePeriodBucket(
+                c.Label, periodHidden[i] ? null : c.Count))
             .ToList();
 
-        var eventTypes = zone
+        // Need breakdown: a need type backed by few reports is
+        // omitted entirely — naming it would already point at
+        // the household — quantity and all.
+        var needCells = zone
+            .SelectMany(c => c.Needs.Select(n => (Case: c, Need: n)))
+            .GroupBy(x => x.Need.Type)
+            .Select(g => new
+            {
+                Type = g.Key,
+                ReportCount = g.Select(x => x.Case).Distinct().Count(),
+                TotalQuantity = g.Sum(x => x.Need.Quantity),
+                Average = g.Average(x => (double)x.Need.Quantity),
+            })
+            .OrderByDescending(n => n.ReportCount)
+            .ThenBy(n => n.Type.ToString())
+            .ToList();
+        var needHidden = SuppressCells(
+            needCells.Select(n => n.ReportCount).ToList(),
+            singleCellStillSensitive: true);
+        suppressed |= needHidden.Any(h => h);
+        var needs = needCells
+            .Where((_, i) => !needHidden[i])
+            .Select(n => new ZoneNeedAggregate(
+                n.Type.ToString(),
+                n.ReportCount,
+                n.TotalQuantity,
+                Math.Round(n.Average, 1),
+                Math.Round(100.0 * n.ReportCount / total, 1)))
+            .ToList();
+
+        var eventCells = zone
             .GroupBy(c => c.EventType.ToString())
-            .ToDictionary(g => g.Key, g => g.Count());
+            .Select(g => (Type: g.Key, Count: g.Count()))
+            .OrderByDescending(e => e.Count)
+            .ThenBy(e => e.Type)
+            .ToList();
+        var eventHidden = SuppressCells(
+            eventCells.Select(e => e.Count).ToList(),
+            singleCellStillSensitive: true);
+        suppressed |= eventHidden.Any(h => h);
+        var eventTypes = eventCells
+            .Where((_, i) => !eventHidden[i])
+            .ToDictionary(e => e.Type, e => e.Count);
+
+        // Every reporter counts (Copilot PR #90): the first
+        // reporter plus verified co-reporters of unified
+        // household reports, for the distinct count and for
+        // the caller's own reports alike.
+        static IEnumerable<Guid> ReportersOf(ZonePatternReportRow row) =>
+            row.CoReporterActorIds.Append(row.ReportedByActorId);
+        var personFiguresShown = total >= SmallCellThreshold;
 
         return Result.Success(new ZonePatternDataResponse(
-            area, zoneLevel, periodDays,
-            InsufficientData: false,
-            Message: zoneLevel == "locality"
-                ? "Agregado de la localidad completa: la zona "
-                    + "pedida no alcanzaba el mínimo de reportes "
-                    + "para mostrar cifras sin señalar un hogar."
-                : "Agregado de la zona pedida.",
-            TotalReports: zone.Count,
-            DistinctMonitors: zone
-                .Select(c => c.ReportedByActorId).Distinct().Count(),
-            DistinctDaysWithReports: zone
-                .Select(c => c.ReportedAt.UtcDateTime.Date)
-                .Distinct().Count(),
+            area, postalCode, periodDays,
+            Message: total == 0
+                ? "Sin reportes en esta zona (código postal y "
+                    + "barrio) y periodo. No se da nada por "
+                    + "hecho: la ausencia de agregado nunca "
+                    + "frena la ayuda."
+                : suppressed
+                    ? "Agregado de la zona pedida (código postal "
+                        + "y barrio). Algunos desgloses con "
+                        + "pocos reportes detrás se suprimen "
+                        + "para no señalar un hogar."
+                    : "Agregado de la zona pedida (código postal "
+                        + "y barrio).",
+            TotalReports: total,
+            DistinctMonitors: personFiguresShown
+                ? zone.SelectMany(ReportersOf).Distinct().Count()
+                : null,
+            DistinctDaysWithReports: personFiguresShown
+                ? zone.Select(c => c.ReportedAt.UtcDateTime.Date)
+                    .Distinct().Count()
+                : null,
             OwnReportsInZone: zone.Count(
-                c => c.ReportedByActorId == current.ActorId),
-            AveragePeoplePerReport: Math.Round(
-                zone.Average(c => (double)c.PeopleCount), 1),
+                c => ReportersOf(c).Contains(current.ActorId)),
+            AveragePeoplePerReport: personFiguresShown
+                ? Math.Round(zone.Average(c => (double)c.PeopleCount), 1)
+                : null,
             Periods: periods,
             Needs: needs,
             EventTypes: eventTypes,
+            BreakdownsSuppressed: suppressed,
             Guidance: GuidanceText));
+    }
+
+    /// <summary>
+    /// Disclosure control for one breakdown (Copilot PR #90):
+    /// cells backed by 1..<see cref="SmallCellThreshold"/>-1
+    /// reports hide; zero cells show (they point at nobody).
+    /// When exactly one cell hides, the smallest shown cell
+    /// hides too (complementary suppression), so subtracting
+    /// the shown cells from the released total cannot
+    /// reconstruct the hidden one. A lone period bucket just
+    /// restates the released total and shows; a lone need or
+    /// event type still hides, because naming it is itself
+    /// the disclosure.
+    /// </summary>
+    private static bool[] SuppressCells(
+        IReadOnlyList<int> counts,
+        bool singleCellStillSensitive = false)
+    {
+        var hidden = counts
+            .Select(c => c > 0 && c < SmallCellThreshold)
+            .ToArray();
+        if (counts.Count == 1 && !singleCellStillSensitive)
+            return [false];
+        if (hidden.Count(h => h) == 1 && counts.Count > 1)
+        {
+            var smallestShown = counts
+                .Select((count, index) => (count, index))
+                .Where(x => !hidden[x.index])
+                .OrderBy(x => x.count)
+                .First().index;
+            hidden[smallestShown] = true;
+        }
+        return hidden;
     }
 }
 

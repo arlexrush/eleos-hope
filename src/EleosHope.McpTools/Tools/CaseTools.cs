@@ -336,29 +336,34 @@ public sealed class CaseTools(
         "detection (Arlex, 2027-01-02): counts by resource type, " +
         "quantities and repetitions per period, in aggregate only " +
         "— never people, never the exact point, never names, case " +
-        "ids or notes. Below a minimum number of reports in the " +
-        "zone and period it returns insufficientData with no " +
-        "figures at all, widening to the locality first when you " +
-        "name it, so a small zone cannot betray a home. Use it to " +
-        "notice patterns or anti-patterns (the same quantities " +
-        "repeating, far more reports than the zone usually has). " +
-        "An anti-pattern only justifies asking your monitor in " +
-        "dialogue, never as an interrogation: today's help is " +
-        "never withheld or denied because of a pattern. If the " +
-        "monitor explains it, record the dialogue with " +
-        "record_pattern_dialogue as Explained and carry on; only " +
-        "a pattern that persists after the dialogue goes to human " +
-        "review.")]
+        "ids or notes. The zone is the pair postal code + " +
+        "neighbourhood name, both required: together they leave " +
+        "no room for doubt, unlike a neighbourhood name alone. " +
+        "There is no minimum gating the answer: the zone total " +
+        "is always reported, nothing taken for granted. " +
+        "Breakdown cells backed by few reports are suppressed, " +
+        "with complementary suppression so the total cannot " +
+        "reconstruct them, so a small subgroup cannot betray a " +
+        "home; breakdownsSuppressed says when that happened. " +
+        "Use it to notice patterns or anti-patterns (the same " +
+        "quantities repeating, far more reports than the zone " +
+        "usually has). An anti-pattern only justifies asking " +
+        "your monitor in dialogue, never as an interrogation: " +
+        "today's help is never withheld or denied because of a " +
+        "pattern. If the monitor explains it, record the " +
+        "dialogue with record_pattern_dialogue as Explained " +
+        "and carry on; only a pattern that persists after the " +
+        "dialogue goes to human review.")]
     public async Task<string> GetZonePatternData(
         [Description("Public area name at neighbourhood level, as reported, e.g. 'Benimàmet'.")]
         string publicArea,
+        [Description("Postal code of the zone, e.g. '46035'. Required together with the neighbourhood name: the pair identifies the zone.")]
+        string postalCode,
         [Description("Period in days, 7 to 90. Defaults to 30.")]
         int periodDays = 30,
-        [Description("Optional locality/municipality of the zone: when the area alone is below the minimum, the aggregate widens to the locality and says so.")]
-        string? territoryLocality = null,
         CancellationToken cancellationToken = default) =>
         ToolSupport.Ok(await getZonePatternData.HandleAsync(
-            new ZonePatternDataQuery(publicArea, periodDays, territoryLocality),
+            new ZonePatternDataQuery(publicArea, postalCode, periodDays),
             cancellationToken));
 
     [McpServerTool(Name = "record_pattern_dialogue"), Description(

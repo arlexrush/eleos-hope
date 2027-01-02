@@ -8,6 +8,23 @@ using EleosHope.Domain.Providers.Aggregates;
 
 namespace EleosHope.Application.Abstractions;
 
+/// <summary>One need line of a zone pattern row: type and
+/// quantity only, never the note.</summary>
+public sealed record ZonePatternNeedRow(NeedType Type, int Quantity);
+
+/// <summary>Projection for the zone pattern aggregate (Arlex,
+/// 2027-01-02, Copilot PR #90): reported-at, people count,
+/// event type, every reporter (first plus verified
+/// co-reporters) and need lines. No exact point, no names,
+/// no case id, no notes.</summary>
+public sealed record ZonePatternReportRow(
+    DateTimeOffset ReportedAt,
+    int PeopleCount,
+    IncidentEventType EventType,
+    Guid ReportedByActorId,
+    IReadOnlyList<Guid> CoReporterActorIds,
+    IReadOnlyList<ZonePatternNeedRow> Needs);
+
 /// <summary>One repository per aggregate root. Implementations live in Infrastructure.</summary>
 public interface ICareCaseRepository
 {
@@ -16,6 +33,16 @@ public interface ICareCaseRepository
     Task<IReadOnlyList<CareCase>> ListActiveAsync(CancellationToken cancellationToken = default);
     /// <summary>Every case, closed included (Administrator dashboard history/impact).</summary>
     Task<IReadOnlyList<CareCase>> ListAllAsync(CancellationToken cancellationToken = default);
+    /// <summary>Zone pattern aggregate rows (Arlex, 2027-01-02,
+    /// Copilot PR #90): filtered in SQL by postal code AND
+    /// neighbourhood name plus period, projecting only the
+    /// fields the aggregate needs — never the whole history
+    /// or the whole aggregate.</summary>
+    Task<IReadOnlyList<ZonePatternReportRow>>
+        ListZonePatternReportsAsync(
+            string publicArea, string postalCode,
+            DateTimeOffset since,
+            CancellationToken cancellationToken = default);
     Task AddAsync(CareCase careCase, CancellationToken cancellationToken = default);
     /// <summary>Case holding this external family contribution
     /// (Arlex, 2027-01-01), contributions included; the handler

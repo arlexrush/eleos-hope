@@ -11,11 +11,14 @@ namespace EleosHope.Tests.Application;
 
 /// <summary>
 /// Aggregated zone data for pattern detection (Arlex,
-/// 2027-01-02, spec v4.12): previous reports of the same zone
-/// in aggregate only — counts by resource type, quantities,
-/// repetitions per period — with a minimum number of reports
-/// and widening to the locality so a small zone cannot betray
-/// a home. An anti-pattern only justifies asking the monitor
+/// 2027-01-02, spec v4.12; v4.13 Copilot PR #90): previous
+/// reports of the same zone in aggregate only — counts by
+/// resource type, quantities, repetitions per period. The
+/// zone is postal code + neighbourhood name together, there
+/// is no minimum gating the answer, and small breakdown
+/// cells are suppressed with complementary suppression so a
+/// subgroup cannot betray a home. An anti-pattern only
+/// justifies asking the monitor
 /// in dialogue, never denying today's help; question and
 /// answer are recorded, and human review happens only when
 /// the pattern persists after the dialogue.
@@ -50,7 +53,7 @@ public class ZonePatternDataTests
 
         public CareCase Seed(
             Guid reporter, string area, DateTimeOffset reportedAt,
-            int people = 2, string? locality = null,
+            int people = 2, string postal = "46035",
             params (NeedType Type, int Quantity)[] needs)
         {
             var careCase = CareCase.Report(
@@ -59,9 +62,8 @@ public class ZonePatternDataTests
                 PublicLocation.Create(area).Value,
                 people, Urgency.Of(UrgencyLevel.High),
                 Consent.Granted(), reportedAt,
-                territory: locality is null
-                    ? null
-                    : Territory.Create(locality: locality).Value).Value;
+                territory: Territory.Create(
+                    postalCode: postal).Value).Value;
             foreach (var (type, quantity) in needs)
                 Assert.True(careCase.AddNeed(type, quantity).IsSuccess);
             Cases.Store[careCase.Id] = careCase;
@@ -69,46 +71,56 @@ public class ZonePatternDataTests
         }
 
         public void SeedZone(int reports, string area = "Benimàmet",
-            string? locality = null)
+            string postal = "46035")
         {
             for (var i = 0; i < reports; i++)
                 Seed(i == 0 ? Monitor : Guid.NewGuid(), area,
-                    Now.AddDays(-i), locality: locality,
+                    Now.AddDays(-i), postal: postal,
                     needs: [(NeedType.Food, 6), (NeedType.Water, 6)]);
         }
     }
 
     [Fact]
-    public async Task BelowMinimum_NoFiguresAtAll()
+    public async Task NoMinimum_TotalAlwaysShown_BreakdownsSuppressed()
     {
+        // Arlex, 2027-01-02: no minimum gating the answer,
+        // nothing taken for granted — the total shows even
+        // below the small-cell threshold, while every
+        // breakdown backed by those few reports is suppressed
+        // so no household is singled out.
         var world = new World();
-        world.SeedZone(GetZonePatternDataHandler.MinimumReports - 1);
+        world.SeedZone(GetZonePatternDataHandler.SmallCellThreshold - 1);
 
         var result = await world.ZoneFor(world.Monitor)
-            .HandleAsync(new ZonePatternDataQuery("Benimàmet"));
+            .HandleAsync(new ZonePatternDataQuery("Benimàmet", "46035"));
 
         Assert.True(result.IsSuccess);
-        Assert.True(result.Value.InsufficientData);
-        Assert.Null(result.Value.TotalReports);
+        Assert.Equal(4, result.Value.TotalReports);
+        Assert.Equal(1, result.Value.OwnReportsInZone);
         Assert.Null(result.Value.DistinctMonitors);
+        Assert.Null(result.Value.DistinctDaysWithReports);
+        Assert.Null(result.Value.AveragePeoplePerReport);
         Assert.Empty(result.Value.Needs);
-        Assert.Empty(result.Value.Periods);
-        Assert.Contains("ninguna cifra", result.Value.Message);
+        Assert.Empty(result.Value.EventTypes);
+        Assert.All(result.Value.Periods,
+            bucket => Assert.Null(bucket.ReportCount));
+        Assert.True(result.Value.BreakdownsSuppressed);
+        Assert.Contains("suprimen", result.Value.Message);
     }
 
     [Fact]
-    public async Task AtMinimum_AggregateCountsQuantitiesAndRepetitions()
+    public async Task Aggregate_CountsQuantitiesAndRepetitions()
     {
         var world = new World();
         world.SeedZone(6);
 
         var result = await world.ZoneFor(world.Monitor)
-            .HandleAsync(new ZonePatternDataQuery("benimàmet", 30));
+            .HandleAsync(new ZonePatternDataQuery(
+                "benimàmet", "46035", 30));
 
         Assert.True(result.IsSuccess);
         var data = result.Value;
-        Assert.False(data.InsufficientData);
-        Assert.Equal("area", data.ZoneLevel);
+        Assert.Equal("46035", data.PostalCode);
         Assert.Equal(6, data.TotalReports);
         Assert.Equal(6, data.DistinctMonitors);
         Assert.Equal(6, data.DistinctDaysWithReports);
@@ -119,27 +131,88 @@ public class ZonePatternDataTests
         Assert.Equal(36, food.TotalQuantity);
         Assert.Equal(6.0, food.AverageQuantityPerReport);
         Assert.Equal(100.0, food.ShareOfReportsPercent);
-        Assert.Equal(6, data.Periods.Sum(p => p.ReportCount));
+        Assert.Equal(6, data.Periods.Sum(p => p.ReportCount ?? 0));
+        Assert.False(data.BreakdownsSuppressed);
         Assert.Contains("nunca se", data.Guidance);
         Assert.Contains("preguntar al monitor", data.Guidance);
     }
 
     [Fact]
-    public async Task SmallArea_WidensToLocalityAndSaysSo()
+    public async Task SameNeighbourhoodDifferentPostal_NeverMixed()
     {
+        // Postal code + neighbourhood name together identify
+        // the zone (Arlex, 2027-01-02): identically named
+        // areas under another postal code never combine.
         var world = new World();
-        world.SeedZone(2, locality: "València");
-        world.SeedZone(4, area: "Campanar", locality: "València");
+        world.SeedZone(2, postal: "46035");
+        world.SeedZone(4, postal: "46001");
 
         var result = await world.ZoneFor(world.Monitor)
             .HandleAsync(new ZonePatternDataQuery(
-                "Benimàmet", 30, "València"));
+                "Benimàmet", "46035", 30));
 
         Assert.True(result.IsSuccess);
-        Assert.False(result.Value.InsufficientData);
-        Assert.Equal("locality", result.Value.ZoneLevel);
-        Assert.Equal(6, result.Value.TotalReports);
-        Assert.Contains("localidad completa", result.Value.Message);
+        Assert.Equal(2, result.Value.TotalReports);
+    }
+
+    [Fact]
+    public async Task PostalCodeRequired_NeverGuessed()
+    {
+        var world = new World();
+        world.SeedZone(6);
+
+        var result = await world.ZoneFor(world.Monitor)
+            .HandleAsync(new ZonePatternDataQuery("Benimàmet", "  "));
+
+        Assert.True(result.IsFailure);
+        Assert.Equal("app.validation", result.Error.Code);
+    }
+
+    [Fact]
+    public async Task RareNeed_SuppressedWithComplementary()
+    {
+        // Six reports pass any zone floor, yet one bed report
+        // would expose that household's exact quantity; the
+        // rare cell hides and the smallest shown cell hides
+        // with it, so the total cannot reconstruct either.
+        var world = new World();
+        world.SeedZone(6);
+        var rare = world.Seed(Guid.NewGuid(), "Benimàmet", Now,
+            needs: [(NeedType.Bed, 2)]);
+
+        var result = await world.ZoneFor(world.Monitor)
+            .HandleAsync(new ZonePatternDataQuery(
+                "Benimàmet", "46035", 30));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(7, result.Value.TotalReports);
+        Assert.DoesNotContain(result.Value.Needs,
+            n => n.NeedType == "Bed");
+        Assert.Single(result.Value.Needs);
+        Assert.True(result.Value.BreakdownsSuppressed);
+        _ = rare;
+    }
+
+    [Fact]
+    public async Task CoReporters_CountAsMonitorsAndOwnReports()
+    {
+        var world = new World();
+        CareCase? unified = null;
+        for (var i = 0; i < 6; i++)
+            unified = world.Seed(Guid.NewGuid(), "Benimàmet",
+                Now.AddDays(-i),
+                needs: [(NeedType.Food, 6), (NeedType.Water, 6)]);
+        Assert.True(unified!.AbsorbFamilyReport(
+            world.Monitor, Now, 2, Urgency.Of(UrgencyLevel.High),
+            [], [], [], null).IsSuccess);
+
+        var result = await world.ZoneFor(world.Monitor)
+            .HandleAsync(new ZonePatternDataQuery(
+                "Benimàmet", "46035", 30));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(7, result.Value.DistinctMonitors);
+        Assert.Equal(1, result.Value.OwnReportsInZone);
     }
 
     [Fact]
@@ -151,9 +224,11 @@ public class ZonePatternDataTests
             needs: [(NeedType.Food, 6)]);
 
         var result = await world.ZoneFor(world.Monitor)
-            .HandleAsync(new ZonePatternDataQuery("Benimàmet", 30));
+            .HandleAsync(new ZonePatternDataQuery(
+                "Benimàmet", "46035", 30));
 
-        Assert.True(result.Value.InsufficientData);
+        Assert.True(result.IsSuccess);
+        Assert.Equal(4, result.Value.TotalReports);
     }
 
     [Fact]
@@ -164,7 +239,7 @@ public class ZonePatternDataTests
 
         var result = await world
             .ZoneFor(world.Monitor, Scopes.CasesReport)
-            .HandleAsync(new ZonePatternDataQuery("Benimàmet"));
+            .HandleAsync(new ZonePatternDataQuery("Benimàmet", "46035"));
 
         Assert.True(result.IsFailure);
         Assert.Equal("auth.forbidden", result.Error.Code);
