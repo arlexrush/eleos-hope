@@ -61,7 +61,13 @@ public sealed class CoordinationTools(
         "whoever carries the resource, never publish it. Before accepting, ask " +
         "your person for the precise pickup address of the resources and the " +
         "vehicle that will carry them, and pass both: the map route is drawn " +
-        "by vehicle for monitor and provider, never public.")]
+        "by vehicle for monitor and provider, never public. " +
+        "Daily per-person resource limits also bind acceptance " +
+        "(food 3, water 3, blanket/clothing/hygiene 1 each, bed or " +
+        "shelter 1 combined, times the people in the report): past " +
+        "the limit Eleos blocks the acceptance, withdraws the " +
+        "proposal, releases its capacity and says so plainly; " +
+        "relay that, never retry around it.")]
     public async Task<string> AcceptCommitment(
         [Description("Commitment id.")] Guid commitmentId,
         [Description("Precise pickup address of the resources, declared by the provider on accepting.")] string? pickupAddress = null,

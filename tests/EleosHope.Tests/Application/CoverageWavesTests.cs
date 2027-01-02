@@ -41,7 +41,7 @@ public class CoverageWavesTests
     {
         var careCase = CareCase.Report(
             _monitorId, GeoPoint.Create(39.4699, -0.3763).Value,
-            PublicLocation.Create("Benimaclet").Value, 1,
+            PublicLocation.Create("Benimaclet").Value, blankets,
             Urgency.Of(UrgencyLevel.High),
             Consent.Unknown(), Now).Value;
         careCase.AddNeed(NeedType.Blanket, blankets);

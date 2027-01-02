@@ -18,7 +18,10 @@ public sealed class CaseTools(
     DecideFamilyMemberVerificationHandler decideFamilyMemberVerification,
     ListMyIncidentsHandler listMyIncidents,
     TrackCaseResourcesHandler trackCaseResources,
-    RecordOutcomeHandler recordOutcome)
+    RecordOutcomeHandler recordOutcome,
+    GetZonePatternDataHandler getZonePatternData,
+    RecordPatternDialogueHandler recordPatternDialogue,
+    ListPatternReviewsHandler listPatternReviews)
 {
     [McpServerTool(Name = "get_incident_catalog"), Description(
         "Guided report, step 1 (ontology Slice 2): call this BEFORE " +
@@ -107,6 +110,14 @@ public sealed class CaseTools(
         "familyVerificationState (pending or rejected), never " +
         "not_requested. A doubtful relation " +
         "stands alone, flagged as possibleDuplicateOfCaseId. " +
+        "Daily resource limits per person apply (Arlex, 2027-01-02): " +
+        "food 3 rations, water 3 litres, blanket, clothing and " +
+        "hygiene 1 of each kind, bed or shelter place 1 combined, " +
+        "per person per day multiplied by the people the report " +
+        "names. Past the limit Eleos blocks the resource with a " +
+        "clear message and sums nothing: relay it, ask whether the " +
+        "people count is right, and never split one need across " +
+        "reports to dodge the limit. " +
         "Relay exactly what the response confirms, never assume " +
         "a unification. " +
         "The response carries a logistics confirmation (state, summary, next steps): " +
@@ -319,4 +330,87 @@ public sealed class CaseTools(
         CancellationToken cancellationToken = default) =>
         ToolSupport.Ok(await recordOutcome.HandleAsync(
             new RecordOutcomeCommand(caseId, outcome, closureReason), cancellationToken));
+
+    [McpServerTool(Name = "get_zone_pattern_data"), Description(
+        "Aggregated previous reports of the same zone for pattern " +
+        "detection (Arlex, 2027-01-02): counts by resource type, " +
+        "quantities and repetitions per period, in aggregate only " +
+        "— never people, never the exact point, never names, case " +
+        "ids or notes. The zone is the pair postal code + " +
+        "neighbourhood name, both required: together they leave " +
+        "no room for doubt, unlike a neighbourhood name alone. " +
+        "There is no minimum gating the answer: the zone total " +
+        "is always reported, nothing taken for granted. " +
+        "Breakdown cells backed by few reports are suppressed, " +
+        "with complementary suppression so the total cannot " +
+        "reconstruct them, so a small subgroup cannot betray a " +
+        "home; breakdownsSuppressed says when that happened. " +
+        "Use it to notice patterns or anti-patterns (the same " +
+        "quantities repeating, far more reports than the zone " +
+        "usually has). An anti-pattern only justifies asking " +
+        "your monitor in dialogue, never as an interrogation: " +
+        "today's help is never withheld or denied because of a " +
+        "pattern. If the monitor explains it, record the " +
+        "dialogue with record_pattern_dialogue as Explained " +
+        "and carry on; only a pattern that persists after the " +
+        "dialogue goes to human review.")]
+    public async Task<string> GetZonePatternData(
+        [Description("Public area name at neighbourhood level, as reported, e.g. 'Benimàmet'.")]
+        string publicArea,
+        [Description("Postal code of the zone, e.g. '46035'. Required together with the neighbourhood name: the pair identifies the zone.")]
+        string postalCode,
+        [Description("Period in days, 7 to 90. Defaults to 30.")]
+        int periodDays = 30,
+        CancellationToken cancellationToken = default) =>
+        ToolSupport.Ok(await getZonePatternData.HandleAsync(
+            new ZonePatternDataQuery(publicArea, postalCode, periodDays),
+            cancellationToken));
+
+    [McpServerTool(Name = "record_pattern_dialogue"), Description(
+        "Record the pattern-validation dialogue with your monitor " +
+        "(Arlex, 2027-01-02): what you noticed in the aggregated " +
+        "zone data, the question you asked and the answer your " +
+        "monitor gave. Ask before recording, in dialogue, never " +
+        "as an accusation — many repetitions are legitimate (the " +
+        "same family, a soup kitchen, a street with many people). " +
+        "Outcome Explained closes it with no consequence; " +
+        "StillUnclear or MonitorDeclinedToAnswer goes to human " +
+        "review, still with no automatic sanction and today's " +
+        "help untouched. Never include names or identifying data " +
+        "of affected people in the summary, question or answer.")]
+    public async Task<string> RecordPatternDialogue(
+        [Description("Public area name at neighbourhood level.")]
+        string publicArea,
+        [Description("Pattern noticed in the aggregate, in human terms, without identifying data.")]
+        string patternSummary,
+        [Description("The question you asked your monitor.")]
+        string question,
+        [Description("Outcome: Explained, StillUnclear or MonitorDeclinedToAnswer.")]
+        string outcome,
+        [Description("Your monitor's answer, as they gave it. Omit only when they declined to answer.")]
+        string? answer = null,
+        [Description("Optional id of your monitor's own report the dialogue was about.")]
+        Guid? relatedCaseId = null,
+        CancellationToken cancellationToken = default) =>
+        ToolSupport.Ok(await recordPatternDialogue.HandleAsync(
+            new RecordPatternDialogueCommand(
+                publicArea, patternSummary, question, answer,
+                ToolSupport.ParseEnum<PatternDialogueOutcome>(
+                    outcome, "pattern dialogue outcome"),
+                relatedCaseId),
+            cancellationToken));
+
+    [McpServerTool(Name = "list_pattern_reviews"), Description(
+        "Human-review queue for zone patterns that persisted after " +
+        "the dialogue with the monitor (Arlex, 2027-01-02). " +
+        "Coordinator/Administrator only: each record carries the " +
+        "pattern summary, the question asked and the monitor's " +
+        "answer. A person reviews and decides; nothing here " +
+        "sanctions anyone by itself.")]
+    public async Task<string> ListPatternReviews(
+        [Description("Maximum records, 1 to 100. Defaults to 50.")]
+        int limit = 50,
+        CancellationToken cancellationToken = default) =>
+        ToolSupport.Ok(await listPatternReviews.HandleAsync(
+            limit, cancellationToken));
 }

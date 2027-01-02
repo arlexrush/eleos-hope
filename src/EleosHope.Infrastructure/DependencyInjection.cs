@@ -50,6 +50,7 @@ public static class DependencyInjection
         services.AddScoped<INotificationInbox, EfNotificationInbox>();
         services.AddScoped<IConfirmationAuditLog, EfConfirmationAuditLog>();
         services.AddScoped<ICaseUnificationAuditLog, EfCaseUnificationAuditLog>();
+        services.AddScoped<IPatternDialogueLog, EfPatternDialogueLog>();
         services.AddScoped<IConsoleEmbedPassRepository, ConsoleEmbedPassRepository>();
         services.AddScoped<IExternalPredictionAlertRepository, ExternalPredictionAlertRepository>();
         services.AddSingleton<OAuthMailSession>();

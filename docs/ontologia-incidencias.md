@@ -745,3 +745,96 @@ sola vez por ruta en vez de por vértice; y los tiempos de
 espera agotados (`TaskCanceledException`) son fallo
 recuperable en lectura, acción y subida —mensaje humano,
 sondeo vivo y botones reactivados con `finally`—.
+
+## Límites diarios de recursos por persona (2027-01-02, spec v4.11, C-36)
+
+Primer freno antifraude sobre la ayuda consumible, decisión de
+Arlex: límites por persona y día, multiplicados por la cantidad
+de personas del reporte —una persona, un múltiplo; dos, el
+doble; tres, el triple—. Al llegar al límite el recurso se
+bloquea con mensaje claro; nada se recorta en silencio, porque
+una cantidad recortada movilizaría ayuda que nadie pidió y
+ocultaría un posible error en el conteo de personas.
+
+- Bases por persona y día: comida 3 raciones, agua 3 litros,
+  manta 1, ropa 1, higiene 1 —una de cada tipo— y cama o
+  refugio 1 plaza combinada, se reporte o se ofrezca con el
+  nombre que sea: una plaza para dormir. Ducha, transporte,
+  acompañamiento, salud, espacio cubierto, electricidad y
+  presencia no llevan tope diario: Arlex fijó cifras solo para
+  los consumibles.
+- Al crear necesidades el total del grupo en el reporte,
+  necesidades ya cubiertas incluidas —la ayuda ya recibida hoy
+  cuenta para hoy—, debe caber en el límite. Al actualizar un
+  reporte unificado manda el mayor conteo de personas declarado
+  por un miembro; lo que suma un monitor externo se multiplica
+  por el conteo del propio hogar, nunca por uno que declare el
+  externo. La actualización bloqueada no toca el reporte
+  vigente: ni suma, ni pregunta de verificación, ni auditoría.
+- Al aceptar un compromiso se cuenta lo ya en escena más lo
+  que los compromisos que cubren ya traen más este: si pasa el
+  límite, la aceptación se bloquea, la propuesta se retira y
+  su capacidad se libera. Es el respaldo para necesidades
+  registradas antes del límite y reservas manuales
+demasiado grandes.
+- El mensaje al propio monitor lleva sus cifras —personas,
+  máximo y total— para que corrija el conteo; al monitor
+  externo y al proveedor solo la base pública, nunca el tamaño
+  del hogar ni lo que ya tiene.
+- Límites honestos: un reporte es la necesidad de un día y un
+  día nuevo es un reporte nuevo; Eleos aún no distingue dos
+  reportes separados sobre la misma persona sin nombre sin
+  exponerla, así que el freno es por reporte. La detección de
+  patrones entre reportes, con revisión humana y diálogo con
+  el monitor, es el paso siguiente. Declarar más personas de
+  las reales sube el límite: también lo caza ese paso, no este.
+
+## Data agregada de zona y patrones (2027-01-02, spec v4.12, C-37; correcciones v4.13, C-38)
+
+Segundo freno antifraude, decisión de Arlex: el agente puede
+consultar los reportes previos de la misma zona en agregado
+para detectar patrones o antipatrones —conteos por tipo de
+recurso, cantidades, repeticiones por periodo, monitores y
+días distintos, y los reportes propios del monitor en la
+zona—, sin personas, sin punto exacto, sin nombres, sin ids
+de caso ni notas.
+
+- Zona sin dudas (v4.13, Copilot PR #90): la zona es el
+  código postal y el nombre de barrio juntos —un barrio solo
+  se repite entre municipios— y ambos son obligatorios y
+  filtran la consulta en SQL, proyectando solo los campos
+  del agregado, nunca todo el historial.
+- Sin mínimo de reportes (Arlex, 2027-01-02): no se da
+  nada por hecho y el total de la zona siempre se muestra.
+  Lo que protege un hogar es la supresión de desgloses: una
+  celda —tipo de recurso, tipo de evento, periodo— con
+  menos de 5 reportes detrás se suprime, con supresión
+  complementaria de la celda visible más pequeña cuando
+  solo una se oculta, para que restar del total no la
+  reconstruya. Monitores y días distintos y la media de
+  personas también se retienen por debajo de ese umbral;
+  los reportes propios del monitor son su dato y siempre
+  se muestran. Los co-reporteros verificados cuentan como
+  monitores y en los reportes propios.
+- El antipatrón solo justifica preguntar. El agente valida
+  por diálogo con el monitor, sin sonar a interrogatorio:
+  muchas repeticiones son legítimas —la misma familia, un
+  comedor, una calle con mucha gente—. La ayuda de hoy nunca
+  se retiene ni se niega por un patrón.
+- La pregunta y la respuesta del monitor quedan registradas
+  en un registro append-only (`record_pattern_dialogue`,
+  con guardia de inmutabilidad también en PostgreSQL como
+  los demás audit logs, v4.13),
+  sin datos de las personas afectadas. Si el monitor lo
+  explica, queda cerrado sin consecuencia; solo si el
+  patrón persiste tras el diálogo —sin aclarar o sin
+  respuesta— pasa a revisión humana
+  (`list_pattern_reviews`, solo coordinación), sin sanción
+  automática: una persona decide.
+- Límites honestos: el agregado no distingue dos reportes
+  sobre la misma persona sin nombre, y declarar más personas
+  de las reales sigue subiendo el límite diario; el diálogo
+  y la revisión humana son el freno, no una prueba de
+  fraude. La data de zona puede delatar en desgloses muy
+  pequeños: por eso la supresión de celdas con
+  complementaria, no un mínimo que cierre la respuesta.

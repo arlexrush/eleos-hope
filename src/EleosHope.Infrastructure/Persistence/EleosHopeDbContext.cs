@@ -27,6 +27,7 @@ public sealed class EleosHopeDbContext(DbContextOptions<EleosHopeDbContext> opti
     public DbSet<CaseUnificationAuditEntry> CaseUnificationAuditEntries => Set<CaseUnificationAuditEntry>();
     public DbSet<ConsoleEmbedPass> ConsoleEmbedPasses => Set<ConsoleEmbedPass>();
     public DbSet<ExternalPredictionAlert> ExternalPredictionAlerts => Set<ExternalPredictionAlert>();
+    public DbSet<PatternDialogueRecord> PatternDialogueRecords => Set<PatternDialogueRecord>();
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
     public DbSet<ProcessedMessage> ProcessedMessages => Set<ProcessedMessage>();
 
@@ -52,6 +53,8 @@ public sealed class EleosHopeDbContext(DbContextOptions<EleosHopeDbContext> opti
         var tampered = ChangeTracker.Entries<ConfirmationAuditEntry>()
                 .Any(e => e.State is EntityState.Modified or EntityState.Deleted)
             || ChangeTracker.Entries<CaseUnificationAuditEntry>()
+                .Any(e => e.State is EntityState.Modified or EntityState.Deleted)
+            || ChangeTracker.Entries<PatternDialogueRecord>()
                 .Any(e => e.State is EntityState.Modified or EntityState.Deleted);
         if (tampered)
             throw new InvalidOperationException(

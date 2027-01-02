@@ -2,6 +2,7 @@ using EleosHope.Application.Abstractions;
 using EleosHope.Application.Common;
 using EleosHope.Application.IntegrationEvents;
 using EleosHope.Domain.Cases.Aggregates;
+using EleosHope.Domain.Cases.Services;
 using EleosHope.Domain.Coordination.Aggregates;
 using EleosHope.Domain.Coordination.Enums;
 using EleosHope.Domain.Identity.Enums;
@@ -100,6 +101,29 @@ public sealed class AcceptCommitmentHandler(
         // cancelled requirement.
         var caseBeforeAccept = await cases.GetByIdAsync(
             commitment.CaseId, cancellationToken);
+        // Daily limit per person (Arlex, 2027-01-02): accepting
+        // must not take the report past its limit, counting
+        // what is already at the scene and what covering
+        // commitments already bring, bed and shelter place as
+        // one sleeping place. This is the backstop for legacy
+        // needs recorded before the limit and for oversized
+        // manual reserves. Blocked whole: the proposal is
+        // withdrawn, its capacity released, and the message
+        // names only the public base — never the household's
+        // size or what it already holds.
+        if (caseBeforeAccept is not null
+            && commitment.Status == CommitmentStatus.Proposed
+            && now <= commitment.ExpiresAt
+            && await DailyLimitBlockAsync(
+                caseBeforeAccept, commitment, cancellationToken)
+                is { } limitError)
+        {
+            commitment.WithdrawAsCovered();
+            await CommitmentCapacity.ReleaseReservedAsync(
+                commitment, providers, cancellationToken);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+            return Result.Failure<CommitmentResponse>(limitError);
+        }
         if (caseBeforeAccept is not null
             && commitment.Status == CommitmentStatus.Proposed
             && await SurplusProposals.IsSurplusAsync(
@@ -154,6 +178,40 @@ public sealed class AcceptCommitmentHandler(
         return Result.Success(new CommitmentResponse(
             commitment.Id, commitment.Status, commitment.CaseId, logistics,
             careCase is null ? null : DeliveryPoint.For(careCase)));
+    }
+
+    /// <summary>
+    /// The daily-limit error when accepting this proposal would
+    /// pass the report's limit for its resource group, or null
+    /// when it stands (including resources with no daily cap).
+    /// </summary>
+    private async Task<Error?> DailyLimitBlockAsync(
+        CareCase careCase, Commitment proposal,
+        CancellationToken cancellationToken)
+    {
+        var resourceByOffer = (await providers.ListAsync(cancellationToken))
+            .SelectMany(p => p.CapacityOffers
+                .Select(o => (o.Id, o.Resource)))
+            .ToDictionary(x => x.Id, x => x.Resource);
+        if (!resourceByOffer.TryGetValue(proposal.OfferId, out var resource)
+            || ResourceDailyLimits.ForResource(resource) is not { } limit)
+            return null;
+        var atScene = careCase.ResourcesAtScene
+            .Where(r => ResourceDailyLimits.ForNeed(r.Type)?.Group
+                == limit.Group)
+            .Sum(r => r.Quantity);
+        var covering = (await commitments.ListByCaseIdAsync(
+                careCase.Id, cancellationToken))
+            .Where(c => c.Id != proposal.Id && c.IsCovering
+                && resourceByOffer.TryGetValue(c.OfferId, out var r)
+                && ResourceDailyLimits.ForResource(r)?.Group
+                    == limit.Group)
+            .Sum(c => c.ReservedQuantity);
+        return ResourceDailyLimits.Check(
+            limit, careCase.PeopleCount,
+            atScene + covering + proposal.ReservedQuantity,
+            revealNumbers: false,
+            code: "commitment.resource_daily_limit");
     }
 
     /// <summary>

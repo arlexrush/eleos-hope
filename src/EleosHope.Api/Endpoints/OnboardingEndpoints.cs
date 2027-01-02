@@ -58,7 +58,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "4.10";
+    public const string ConsoleSpecVersion = "4.13";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -389,6 +389,52 @@ public static class OnboardingEndpoints
             mensaje humano —el sondeo sigue, la acción
             avisa y los botones se reactivan—, nunca una
             consola colgada.
+            La v4.11 (Arlex, 2027-01-02) pone límites
+            diarios de recursos por persona, primer
+            freno antifraude sobre la ayuda consumible:
+            comida 3 raciones, agua 3 litros, manta,
+            ropa e higiene 1 de cada tipo, y cama o
+            refugio 1 plaza combinada, todo por persona
+            y día, multiplicado por las personas del
+            reporte —una persona, un múltiplo; dos, el
+            doble; tres, el triple—. Al llegar al
+            límite el recurso se bloquea con mensaje
+            claro, sin recortar en silencio: al crear o
+            actualizar necesidades y al aceptar un
+            compromiso, contando lo ya en escena y lo
+            que otros compromisos ya traen. El mensaje
+            al monitor externo y al proveedor nombra
+            solo la base pública, nunca el tamaño del
+            hogar ni lo que ya tiene. Un reporte es la
+            necesidad de un día; un día nuevo es un
+            reporte nuevo.
+            La v4.12 (Arlex, 2027-01-02) añade la data
+            agregada de zona para detectar patrones: el
+            agente consulta los reportes previos de la
+            misma zona solo en agregado —conteos por tipo
+            de recurso, cantidades y repeticiones por
+            periodo—, sin personas, sin punto exacto y
+            sin nombres. Un antipatrón solo justifica
+            preguntar al monitor en diálogo, nunca negar
+            la ayuda de hoy; la pregunta y la respuesta
+            quedan registradas, y solo si el patrón
+            persiste tras el diálogo pasa a revisión
+            humana, sin sanción automática.
+            La v4.13 (Arlex, 2027-01-02, correcciones
+            Copilot PR #90) precisa esa data: la zona se
+            identifica por código postal y nombre de
+            barrio juntos, sin lugar a dudas, y ambos
+            filtran la consulta; no hay mínimo de
+            reportes que cierre la respuesta ni se da
+            nada por hecho, el total de la zona siempre
+            se muestra; lo que protege un hogar es la
+            supresión de desgloses con pocos reportes
+            detrás, con supresión complementaria para
+            que el total no los reconstruya restando.
+            Los co-reporteros verificados cuentan como
+            monitores y en los reportes propios, y el
+            registro de diálogos es append-only también
+            en PostgreSQL, como los demás audit logs.
             **Si algo no está en la especificación, no se
             inventa, se pregunta.**
 
@@ -1145,6 +1191,35 @@ public static class OnboardingEndpoints
                   conserva su alcance territorial real y
                   el agente lo lee antes de afirmar
                   cobertura.
+            - [ ] C-37 Data agregada de zona y patrones:
+                  el agente consulta reportes previos de
+                  la zona solo en agregado, sin personas,
+                  punto exacto ni nombres; el antipatrón
+                  solo justifica preguntar al monitor en
+                  diálogo, nunca negar la ayuda de hoy;
+                  pregunta y respuesta registradas y
+                  revisión humana solo si el patrón
+                  persiste tras el diálogo.
+            - [ ] C-38 Correcciones Copilot PR #90: la
+                  zona es código postal y nombre de
+                  barrio juntos y ambos filtran en SQL
+                  solo los campos del agregado; sin
+                  mínimo de reportes, total siempre
+                  visible y nada dado por hecho;
+                  desgloses pequeños suprimidos con
+                  supresión complementaria; co-reporteros
+                  verificados cuentan; diálogos
+                  append-only también en PostgreSQL.
+            - [ ] C-36 Límites diarios por persona:
+                  comida 3, agua 3, manta, ropa e
+                  higiene 1 de cada tipo, cama o
+                  refugio 1 combinada, por persona y
+                  día multiplicado por las personas
+                  del reporte; al llegar se bloquea
+                  con mensaje claro al crear o
+                  actualizar necesidades y al aceptar,
+                  sin revelar cifras del hogar a
+                  externos ni proveedores.
             - [ ] C-35 Correcciones Copilot PR #86:
                   Recursos y Reportes reaccionan al
                   estado general, foto por oferta con
