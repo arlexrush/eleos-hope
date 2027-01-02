@@ -300,3 +300,37 @@ a:focus-visible, button:focus-visible, summary:focus-visible {
   .eleos-agents { grid-template-columns: 1fr 1fr; }
   .eleos-cards { grid-template-columns: 1fr 1fr; }
 }
+
+/* Legacy login, OAuth consent and situational room in Blazor
+   since v4.18: same MudBlazor components and Eleos identity. */
+.eleos-notice-warn { background: #fdf0d8; }
+.eleos-code {
+  overflow-wrap: anywhere; background: #e3efe9;
+  border-radius: .35rem; padding: .05rem .35rem;
+  font-size: .92em;
+}
+.eleos-submit {
+  display: flex; align-items: center; justify-content: center;
+  width: 100%; min-height: 52px; padding: .8rem 1rem;
+  border: 0; border-radius: .8rem; background: #1f6f5c;
+  color: #fff; font-size: 1.05rem; font-weight: 650;
+  cursor: pointer; font-family: inherit;
+}
+.eleos-submit-secondary { background: #0f3542; }
+.eleos-sala { max-width: 64rem; display: grid; gap: 1rem; }
+.eleos-dark-card { background: #0f3542; color: #eef4f1; }
+.eleos-dark-card .mud-typography { color: #fff; }
+.eleos-count-badge { margin: 0 .3rem .3rem 0; }
+.eleos-actions-row { grid-auto-flow: column; }
+.eleos-actions-row .mud-button { min-height: 48px; }
+.eleos-sala-map {
+  position: relative; height: 22rem; border-radius: .8rem;
+  overflow: hidden; background: #e3efe9;
+}
+.eleos-sala-pin {
+  position: absolute; width: 1.1rem; height: 1.1rem;
+  border-radius: 50%; border: 2px solid #fff;
+  transform: translate(-50%, -50%);
+}
+.eleos-sala-pin.case { background: #e8836b; }
+.eleos-sala-pin.offer { background: #1f6f5c; }

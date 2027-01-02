@@ -1,5 +1,6 @@
 using System.Net;
 using System.Security.Claims;
+using System.Text.Json;
 using EleosHope.Api.Security;
 using EleosHope.Application.Abstractions;
 using EleosHope.Domain.Identity.Enums;
@@ -79,58 +80,113 @@ public static class AuthorizationEndpoints
                 applications, authorizations, tokenManager, cancellationToken))
         {
             var boundTokens = antiforgery.GetAndStoreTokens(context);
-            var boundBody = """
-                <section class="card">
-                  <h2 class="center">Este agente ya tiene dueño</h2>
-                  <p class="center muted">Este agente solo puede
-                  autenticarse en Eleos como su dueño, la cuenta que
-                  lo autorizó. No puede autorizarse como otra
-                  cuenta.</p>
-                  <p class="center muted">Si quieres probar con otra
-                  cuenta, esa persona necesita su propio agente; o
-                  prueba con la oferta propia del dueño.</p>
-                </section>
-                """;
             return Results.Content(
-                PageShell.Wrap("Agente amarrado a su dueño", boundBody,
-                    new PageShell.SessionNav(true, boundTokens.RequestToken,
-                        user.DisplayName, user.Email)),
+                BuildBoundAgentPage(
+                    user.DisplayName, user.Email,
+                    boundTokens.RequestToken ?? ""),
                 "text/html; charset=utf-8");
         }
 
         var tokens = antiforgery.GetAndStoreTokens(context);
-        var hidden = string.Join("\n", context.Request.Query.Select(q =>
-            $"<input type=\"hidden\" name=\"{WebUtility.HtmlEncode(q.Key)}\" value=\"{WebUtility.HtmlEncode(q.Value.ToString())}\" />"));
-        var scopes = string.Join(", ", request.GetScopes().Select(WebUtility.HtmlEncode));
+        var fields = context.Request.Query
+            .Select(q => new KeyValuePair<string, string>(
+                q.Key, q.Value.ToString()))
+            .ToList();
+        var scopes = string.Join(", ", request.GetScopes());
+        return Results.Content(
+            BuildConsentPage(
+                user.DisplayName, user.Email,
+                actor.Role.ToPersistedName(), actor.IsApproved,
+                request.ClientId ?? "", scopes, fields,
+                tokens.RequestToken ?? ""),
+            "text/html; charset=utf-8");
+    }
 
-        var body = $"""
-            <section class="card">
-              <div class="page-icon"><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C7 16.5 3.5 13.3 3.5 9.6 3.5 7 5.5 5 8 5c1.7 0 3.2.9 4 2.3C12.8 5.9 14.3 5 16 5c2.5 0 4.5 2 4.5 4.6 0 3.7-3.5 6.9-8.5 10.9z"/></svg></div></div>
-              <h2 class="center">Autorizar tu agente</h2>
-              <p class="center muted">Ya estás dentro; solo falta
-              autorizar a tu agente una vez. No tendrás que loguearte
-              otra vez: la conexión queda persistente.</p>
-              <p>{WebUtility.HtmlEncode(user.DisplayName)}
-                 <span class="badge">{HomePage.RoleLabel(actor.Role.ToPersistedName())}</span></p>
-              {(actor.IsApproved ? "" : "<p class=\"notice warn\"><strong>Tu cuenta está suspendida.</strong> " +
-                  "Habla con Eleos Hope para reactivarla.</p>")}
-              <p class="center">Tu agente <strong>{WebUtility.HtmlEncode(request.ClientId)}</strong>
-                 pide estos permisos:</p>
-              <p><code>{scopes}</code></p>
-              <form method="post" action="/connect/authorize">
-                {hidden}
-                <input type="hidden" name="__RequestVerificationToken" value="{tokens.RequestToken}" />
-                <div class="actions">
-                  <button type="submit" name="decision" value="accept">Autorizar</button>
-                  <button type="submit" name="decision" value="deny" class="ghost">Denegar</button>
-                </div>
-              </form>
-              <p class="small muted center">Tu contraseña nunca pasa por el chat.
-              Puedes revocar esto cuando quieras.</p>
-            </section>
+    /// <summary>
+    /// Agent bound to its owner, in Blazor (v4.18): a different
+    /// web session gets no consent form at all and the owner's
+    /// identity is not revealed — only this notice, with the
+    /// signed-in person's own session block in the fallback.
+    /// </summary>
+    public static string BuildBoundAgentPage(
+        string? displayName, string? email, string antiforgeryToken)
+    {
+        var initial = $"""
+            {BlazorHost.SessionFallback(true, displayName, email, antiforgeryToken)}
+            <h1>Este agente ya tiene dueño</h1>
+            <p>Este agente solo puede autenticarse en Eleos como
+            su dueño, la cuenta que lo autorizó. No puede
+            autorizarse como otra cuenta.</p>
+            <p>Si quieres probar con otra cuenta, esa persona
+            necesita su propio agente; o prueba con la oferta
+            propia del dueño.</p>
+            <p role="status">Cargando la página de Eleos…</p>
             """;
-        var html = PageShell.Wrap("Autorizar agente", body, new PageShell.SessionNav(true, tokens.RequestToken, user.DisplayName, user.Email));
-        return Results.Content(html, "text/html; charset=utf-8");
+        return BlazorHost.Build(
+            "Agente amarrado a su dueño", "agente-dueno", true,
+            displayName, BlazorHost.PublicEmail(email),
+            antiforgeryToken, initial);
+    }
+
+    /// <summary>
+    /// OAuth consent in Blazor (v4.18, Arlex 2027-01-02), same
+    /// contract as the hand-written page: explicit consent on
+    /// every authorization, identity bound to the mandate
+    /// owner, granted scopes the intersection the server
+    /// computes on POST. The server paints the confirmed facts
+    /// —who, role, suspended or not, client, requested scopes
+    /// and every authorize-request field— into the host meta;
+    /// the component renders the real form posting to
+    /// /connect/authorize with those fields as hidden inputs,
+    /// the antiforgery token and the person's own accept/deny
+    /// decision. The host fallback carries that same real
+    /// form, so consenting works even if WebAssembly never
+    /// starts.
+    /// </summary>
+    public static string BuildConsentPage(
+        string? displayName, string? email, string role,
+        bool isApproved, string clientId, string scopes,
+        IReadOnlyList<KeyValuePair<string, string>> fields,
+        string antiforgeryToken)
+    {
+        var hidden = string.Join("\n", fields.Select(f =>
+            $"<input type=\"hidden\" name=\"{WebUtility.HtmlEncode(f.Key)}\" value=\"{WebUtility.HtmlEncode(f.Value)}\" />"));
+        var initial = $"""
+            {BlazorHost.SessionFallback(true, displayName, email, antiforgeryToken)}
+            <h1>Autorizar tu agente</h1>
+            <p>Ya estás dentro; solo falta autorizar a tu agente
+            una vez. No tendrás que loguearte otra vez: la
+            conexión queda persistente.</p>
+            <p>{WebUtility.HtmlEncode(displayName)}
+               <span>{HomePage.RoleLabel(role)}</span></p>
+            {(isApproved ? "" : "<p><strong>Tu cuenta está suspendida.</strong> " +
+                "Habla con Eleos Hope para reactivarla.</p>")}
+            <p>Tu agente <strong>{WebUtility.HtmlEncode(clientId)}</strong>
+               pide estos permisos:</p>
+            <p><code>{WebUtility.HtmlEncode(scopes)}</code></p>
+            <form method="post" action="/connect/authorize">
+              {hidden}
+              <input type="hidden" name="__RequestVerificationToken" value="{WebUtility.HtmlEncode(antiforgeryToken)}" />
+              <p><button type="submit" name="decision" value="accept">Autorizar</button>
+              <button type="submit" name="decision" value="deny">Denegar</button></p>
+            </form>
+            <p>Tu contraseña nunca pasa por el chat. Puedes
+            revocar esto cuando quieras.</p>
+            <p role="status">Cargando la página de Eleos…</p>
+            """;
+        return BlazorHost.Build(
+            "Autorizar agente", "autorizar", true,
+            displayName, BlazorHost.PublicEmail(email),
+            antiforgeryToken, initial,
+            new Dictionary<string, string?>
+            {
+                ["eleos-role"] = role,
+                ["eleos-client-id"] = clientId,
+                ["eleos-scopes"] = scopes,
+                ["eleos-suspended"] = isApproved ? "0" : "1",
+                ["eleos-authorize-fields"] = JsonSerializer.Serialize(
+                    fields.Select(f => new[] { f.Key, f.Value }))
+            });
     }
 
     private static async Task<IResult> AuthorizePostAsync(

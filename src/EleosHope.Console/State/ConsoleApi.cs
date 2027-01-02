@@ -42,8 +42,38 @@ public sealed class ConsoleApi(HttpClient http, IJSRuntime js)
             Prompt: NullIfEmpty(values.ElementAtOrDefault(10)),
             ChatGptLink: NullIfEmpty(values.ElementAtOrDefault(11)),
             ClaudeLink: NullIfEmpty(values.ElementAtOrDefault(12)),
-            ReturnUrl: NullIfEmpty(values.ElementAtOrDefault(13)));
+            ReturnUrl: NullIfEmpty(values.ElementAtOrDefault(13)),
+            ClientId: NullIfEmpty(values.ElementAtOrDefault(14)),
+            Scopes: NullIfEmpty(values.ElementAtOrDefault(15)),
+            Suspended: values.ElementAtOrDefault(16) == "1",
+            AuthorizeFields: ParseAuthorizeFields(
+                values.ElementAtOrDefault(17)));
         return _session;
+    }
+
+    /// <summary>The authorize request fields travel as a JSON
+    /// array of [name, value] pairs in one meta tag; a malformed
+    /// value yields no fields and the consent form then posts
+    /// only the decision, which the server rejects honestly
+    /// instead of the component inventing parameters.</summary>
+    private static List<AuthorizeField>? ParseAuthorizeFields(
+        string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+            return null;
+        try
+        {
+            var pairs = JsonSerializer.Deserialize<List<string[]>>(
+                json, Json);
+            return pairs?
+                .Where(p => p.Length == 2)
+                .Select(p => new AuthorizeField(p[0], p[1]))
+                .ToList();
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     private static string? NullIfEmpty(string? value) =>
@@ -63,6 +93,15 @@ public sealed class ConsoleApi(HttpClient http, IJSRuntime js)
     public Task<(RouteResponse? Value, string? Error)> RouteAsync(
         Guid commitmentId) =>
         GetAsync<RouteResponse>($"/consola/compromisos/{commitmentId}/ruta");
+
+    /// <summary>Situational room data from the real
+    /// /sala/datos endpoint; the server re-checks the
+    /// Administrator role on every call, so a non-administrator
+    /// session gets the server's human refusal, never data.</summary>
+    public Task<(SituationRoomResponse? Value, string? Error)>
+        SituationRoomAsync(string escala) =>
+        GetAsync<SituationRoomResponse>(
+            "/sala/datos?escala=" + Uri.EscapeDataString(escala));
 
     /// <summary>Accept/decline/departure/arrival: one real POST to
     /// the commitment endpoint; the server re-checks scope, role
@@ -161,6 +200,30 @@ public sealed class ConsoleApi(HttpClient http, IJSRuntime js)
         catch (JSException)
         {
             return ("", "", "", "");
+        }
+    }
+
+    /// <summary>What the person typed into the server-painted
+    /// fallback legacy-login form while WebAssembly downloaded
+    /// (v4.18): only the email and which field had the focus.
+    /// The password is never captured, never held by the bridge
+    /// and never read by Blazor — it lives only in the real
+    /// form field and posts directly to /account/login, so a
+    /// password typed into the fallback is retyped after
+    /// startup instead of being carried across.</summary>
+    public async Task<(string Email, string FocusedId)>
+        LoginDraftAsync()
+    {
+        try
+        {
+            var values = await js.InvokeAsync<string?[]>(
+                "eleosConsola.loginDraft");
+            return (values.ElementAtOrDefault(0) ?? "",
+                values.ElementAtOrDefault(1) ?? "");
+        }
+        catch (JSException)
+        {
+            return ("", "");
         }
     }
 

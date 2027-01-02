@@ -292,31 +292,59 @@ public static class AccountEndpoints
 
     private static IResult LoginForm(HttpContext context, IAntiforgery antiforgery, string? returnUrl)
     {
-        var safeReturn = System.Net.WebUtility.HtmlEncode(ReturnUrlPolicy.Sanitize(returnUrl));
         var tokens = antiforgery.GetAndStoreTokens(context);
         // Already signed in: no dead-end card (Arlex, 2026-12-20) —
         // go straight to the requested return or the main page.
         if (context.User.Identity?.IsAuthenticated == true)
             return Results.Redirect(ReturnUrlPolicy.Sanitize(returnUrl));
-        var body = $"""
-            <section class="card">
-              <div class="page-icon"><div class="icon sun"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="14" r="4.5"/><path d="M11.5 10.5L20 2M16 6l3 3M13.5 8.5l2 2"/></svg></div></div>
-              <h2 class="center">Entrar en Eleos Hope</h2>
-              <form method="post" action="/account/login">
-                <input type="hidden" name="__RequestVerificationToken" value="{tokens.RequestToken}" />
-                <input type="hidden" name="returnUrl" value="{safeReturn}" />
-                <label for="email">Correo</label>
-                <input id="email" type="email" name="email" required autocomplete="email" />
-                <label for="password">Contraseña</label>
-                <input id="password" type="password" name="password" required autocomplete="current-password" />
-                <div class="actions"><button type="submit">Entrar</button></div>
-              </form>
-              <p class="small muted">¿Aún no tienes cuenta?
-              <a href="/account/join?returnUrl={safeReturn}">Unirme a Eleos Hope</a></p>
-            </section>
-            """;
         return Results.Content(
-            PageShell.Wrap("Entrar", body, new PageShell.SessionNav(false)), "text/html; charset=utf-8");
+            BuildLoginPage(tokens.RequestToken ?? "",
+                ReturnUrlPolicy.Sanitize(returnUrl)),
+            "text/html; charset=utf-8");
+    }
+
+    /// <summary>
+    /// Legacy/Administrator login in Blazor (v4.18, Arlex
+    /// 2027-01-02), same contract as the hand-written page:
+    /// the web form for accounts that have a password (the
+    /// owner's Administrator key, legacy invited accounts),
+    /// posting to /account/login with antiforgery and the
+    /// sanitized return URL. Not a volunteer login and never
+    /// a way into someone else's console — console identity
+    /// stays bound to the agent owner's mandate. The host
+    /// fallback carries that same real form, so entering
+    /// works even if WebAssembly never starts; the bridge
+    /// captures only the email and the focused field from it,
+    /// never the password.
+    /// </summary>
+    public static string BuildLoginPage(
+        string antiforgeryToken, string safeReturnUrl)
+    {
+        var token = System.Net.WebUtility.HtmlEncode(antiforgeryToken);
+        var safeReturn = System.Net.WebUtility.HtmlEncode(safeReturnUrl);
+        var initial = $"""
+            {BlazorHost.SessionFallback(false, null, null, null)}
+            <h1>Entrar en Eleos Hope</h1>
+            <form id="eleos-login-fallback-form" method="post" action="/account/login">
+              <input type="hidden" name="__RequestVerificationToken" value="{token}" />
+              <input type="hidden" name="returnUrl" value="{safeReturn}" />
+              <p><label for="email">Correo</label><br>
+              <input id="email" type="email" name="email" required autocomplete="email" /></p>
+              <p><label for="password">Contraseña</label><br>
+              <input id="password" type="password" name="password" required autocomplete="current-password" /></p>
+              <p><button type="submit">Entrar</button></p>
+            </form>
+            <p>¿Aún no tienes cuenta?
+            <a href="/account/join?returnUrl={safeReturn}">Unirme a Eleos Hope</a></p>
+            <p role="status">Cargando la página de Eleos…</p>
+            """;
+        return BlazorHost.Build(
+            "Entrar", "entrar", false, null, null,
+            antiforgeryToken, initial,
+            new Dictionary<string, string?>
+            {
+                ["eleos-return-url"] = safeReturnUrl
+            });
     }
 
     private static async Task<IResult> LoginAsync(
