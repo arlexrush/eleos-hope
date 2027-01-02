@@ -328,6 +328,26 @@ internal sealed class FakeCaseUnificationAuditLog : ICaseUnificationAuditLog
                 .OrderBy(e => e.OccurredAt).ToList());
 }
 
+internal sealed class FakePatternDialogueLog : IPatternDialogueLog
+{
+    public List<PatternDialogueRecord> Store { get; } = [];
+    public Task AppendAsync(PatternDialogueRecord record, CancellationToken cancellationToken = default)
+    {
+        Store.Add(record);
+        return Task.CompletedTask;
+    }
+    public Task<IReadOnlyList<PatternDialogueRecord>> ListPendingHumanReviewAsync(
+        int limit, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<PatternDialogueRecord>>(
+            Store.Where(r => r.NeedsHumanReview)
+                .OrderByDescending(r => r.RecordedAt).Take(limit).ToList());
+    public Task<IReadOnlyList<PatternDialogueRecord>> ListByMonitorAsync(
+        Guid monitorActorId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<PatternDialogueRecord>>(
+            Store.Where(r => r.MonitorActorId == monitorActorId)
+                .OrderBy(r => r.RecordedAt).ToList());
+}
+
 internal sealed class FakeExternalPredictionAlertRepository
     : IExternalPredictionAlertRepository
 {

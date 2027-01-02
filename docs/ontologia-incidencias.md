@@ -788,3 +788,39 @@ demasiado grandes.
   patrones entre reportes, con revisión humana y diálogo con
   el monitor, es el paso siguiente. Declarar más personas de
   las reales sube el límite: también lo caza ese paso, no este.
+
+## Data agregada de zona y patrones (2027-01-02, spec v4.12, C-37)
+
+Segundo freno antifraude, decisión de Arlex: el agente puede
+consultar los reportes previos de la misma zona en agregado
+para detectar patrones o antipatrones —conteos por tipo de
+recurso, cantidades, repeticiones por periodo, monitores y
+días distintos, y los reportes propios del monitor en la
+zona—, sin personas, sin punto exacto, sin nombres, sin ids
+de caso ni notas.
+
+- Mínimo de casos: por debajo de 5 reportes en la zona y el
+  periodo no se muestra ninguna cifra, solo «datos
+  insuficientes», para que una zona pequeña no señale un
+  hogar. Antes de callar, si el agente nombra la localidad,
+  el agregado se ensancha a la localidad completa y la
+  respuesta dice qué zona usó.
+- El antipatrón solo justifica preguntar. El agente valida
+  por diálogo con el monitor, sin sonar a interrogatorio:
+  muchas repeticiones son legítimas —la misma familia, un
+  comedor, una calle con mucha gente—. La ayuda de hoy nunca
+  se retiene ni se niega por un patrón.
+- La pregunta y la respuesta del monitor quedan registradas
+  en un registro append-only (`record_pattern_dialogue`),
+  sin datos de las personas afectadas. Si el monitor lo
+  explica, queda cerrado sin consecuencia; solo si el
+  patrón persiste tras el diálogo —sin aclarar o sin
+  respuesta— pasa a revisión humana
+  (`list_pattern_reviews`, solo coordinación), sin sanción
+  automática: una persona decide.
+- Límites honestos: el agregado no distingue dos reportes
+  sobre la misma persona sin nombre, y declarar más personas
+  de las reales sigue subiendo el límite diario; el diálogo
+  y la revisión humana son el freno, no una prueba de
+  fraude. La data de zona puede delatar en zonas muy
+  pequeñas: por eso el mínimo y el ensanche.

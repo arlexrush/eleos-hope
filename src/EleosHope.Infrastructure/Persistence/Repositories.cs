@@ -475,3 +475,33 @@ public sealed class ExternalPredictionAlertRepository(EleosHopeDbContext db)
         CancellationToken cancellationToken = default) =>
         await db.ExternalPredictionAlerts.AddAsync(alert, cancellationToken);
 }
+
+/// <summary>
+/// Append-only pattern-dialogue records (Arlex, 2027-01-02,
+/// spec v4.12). No update/delete path; the DbContext guard
+/// refuses both, like the audit logs.
+/// </summary>
+public sealed class EfPatternDialogueLog(EleosHopeDbContext db)
+    : IPatternDialogueLog
+{
+    public async Task AppendAsync(
+        PatternDialogueRecord record, CancellationToken cancellationToken = default) =>
+        await db.PatternDialogueRecords.AddAsync(record, cancellationToken);
+
+    public async Task<IReadOnlyList<PatternDialogueRecord>>
+        ListPendingHumanReviewAsync(
+            int limit, CancellationToken cancellationToken = default) =>
+        await db.PatternDialogueRecords
+            .Where(r => r.Outcome != PatternDialogueOutcome.Explained)
+            .OrderByDescending(r => r.RecordedAt)
+            .Take(limit)
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<PatternDialogueRecord>>
+        ListByMonitorAsync(
+            Guid monitorActorId, CancellationToken cancellationToken = default) =>
+        await db.PatternDialogueRecords
+            .Where(r => r.MonitorActorId == monitorActorId)
+            .OrderBy(r => r.RecordedAt)
+            .ToListAsync(cancellationToken);
+}

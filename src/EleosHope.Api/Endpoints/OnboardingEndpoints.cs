@@ -58,7 +58,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "4.11";
+    public const string ConsoleSpecVersion = "4.12";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -408,6 +408,22 @@ public static class OnboardingEndpoints
             hogar ni lo que ya tiene. Un reporte es la
             necesidad de un día; un día nuevo es un
             reporte nuevo.
+            La v4.12 (Arlex, 2027-01-02) añade la data
+            agregada de zona para detectar patrones: el
+            agente consulta los reportes previos de la
+            misma zona solo en agregado —conteos por tipo
+            de recurso, cantidades y repeticiones por
+            periodo—, sin personas, sin punto exacto y
+            sin nombres. Por debajo de un mínimo de
+            reportes no se muestra ninguna cifra, y la
+            zona se ensancha a la localidad antes de
+            callar, para no señalar un hogar. Un
+            antipatrón solo justifica preguntar al
+            monitor en diálogo, nunca negar la ayuda de
+            hoy; la pregunta y la respuesta quedan
+            registradas, y solo si el patrón persiste
+            tras el diálogo pasa a revisión humana, sin
+            sanción automática.
             **Si algo no está en la especificación, no se
             inventa, se pregunta.**
 
@@ -1164,6 +1180,16 @@ public static class OnboardingEndpoints
                   conserva su alcance territorial real y
                   el agente lo lee antes de afirmar
                   cobertura.
+            - [ ] C-37 Data agregada de zona y patrones:
+                  el agente consulta reportes previos de
+                  la zona solo en agregado, con mínimo
+                  de casos y ensanche a la localidad,
+                  sin personas, punto exacto ni nombres;
+                  el antipatrón solo justifica preguntar
+                  al monitor en diálogo, nunca negar la
+                  ayuda de hoy; pregunta y respuesta
+                  registradas y revisión humana solo si
+                  el patrón persiste tras el diálogo.
             - [ ] C-36 Límites diarios por persona:
                   comida 3, agua 3, manta, ropa e
                   higiene 1 de cada tipo, cama o

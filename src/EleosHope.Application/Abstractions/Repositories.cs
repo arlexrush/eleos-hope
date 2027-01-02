@@ -197,3 +197,22 @@ public interface IExternalPredictionAlertRepository
         ExternalPredictionAlert alert,
         CancellationToken cancellationToken = default);
 }
+
+/// <summary>
+/// Append-only pattern-dialogue records (Arlex, 2027-01-02,
+/// spec v4.12): the question the agent asked its monitor
+/// about a zone pattern and the answer it received. Insert
+/// and read only, like the audit logs; human review reads
+/// the records whose pattern persisted after the dialogue.
+/// </summary>
+public interface IPatternDialogueLog
+{
+    Task AppendAsync(PatternDialogueRecord record, CancellationToken cancellationToken = default);
+    /// <summary>Records awaiting human review (outcome other
+    /// than Explained), newest first.</summary>
+    Task<IReadOnlyList<PatternDialogueRecord>> ListPendingHumanReviewAsync(
+        int limit, CancellationToken cancellationToken = default);
+    /// <summary>Dialogues held with one monitor, oldest first.</summary>
+    Task<IReadOnlyList<PatternDialogueRecord>> ListByMonitorAsync(
+        Guid monitorActorId, CancellationToken cancellationToken = default);
+}
