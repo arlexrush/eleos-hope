@@ -29,6 +29,13 @@
   ["displayName", "zone", "organization"].forEach(function (id) {
     capture(document.getElementById(id));
   });
+  // If the person is already typing when this script finishes
+  // downloading, their focusin fired before the listener below
+  // existed (v4.16, Copilot PR #93): capture the currently
+  // focused fallback field too, or the draft keeps an empty
+  // focusedId and JoinFormPage cannot restore the focus.
+  var active = document.activeElement;
+  if (capture(active)) draft.focusedId = active.id;
   document.addEventListener("input", function (e) { capture(e.target); });
   document.addEventListener("focusin", function (e) {
     if (capture(e.target)) draft.focusedId = e.target.id;

@@ -18,14 +18,20 @@ namespace EleosHope.Api.Endpoints;
 /// reads where they are and can act, instead of an eternal
 /// loading line. Blazor replaces it when it boots. Framework
 /// files stay under /consola so the embed cookie path and the
-/// Gateway routes keep covering them exactly as before, and
-/// every page —public ones included— uses base href
-/// "/consola/" (v4.15, Copilot PR #92): with base "/" Blazor
-/// requests its runtime under /_framework/, where nothing is
-/// served, and the public pages never booted. The price is
-/// that fragment links resolve against /consola/, so they are
-/// always written page-specific and absolute ("/#contenido",
-/// "/unirse#contenido"), never bare "#contenido".
+/// Gateway routes keep covering them exactly as before, but
+/// the base href must contain the page's own URL or
+/// WebAssemblyHostBuilder.CreateDefault refuses to start
+/// («The URI … is not contained by the base URI …», v4.16,
+/// Copilot PR #93): the public pages (/, /unirse, /estado,
+/// /account/join) use base "/", the console "/consola/".
+/// Boot resources are configured separately from the base:
+/// the framework script loads with autostart="false" and
+/// Blazor.start maps every "_framework/…" boot resource to
+/// "/consola/_framework/…", where they are actually served,
+/// so no page ever requests /_framework/ at the root.
+/// Fragment links stay page-specific and absolute
+/// ("/#contenido", "/unirse#contenido"), never bare
+/// "#contenido".
 /// </summary>
 public static class BlazorHost
 {
@@ -38,7 +44,7 @@ public static class BlazorHost
         string? antiforgeryToken,
         string initialHtml,
         IReadOnlyDictionary<string, string?>? extraMeta = null,
-        string baseHref = "/consola/")
+        string baseHref = "/")
     {
         static string Meta(string name, string? value) =>
             $"<meta name=\"{name}\" content=\"{WebUtility.HtmlEncode(value ?? "")}\">";
@@ -76,7 +82,16 @@ public static class BlazorHost
             </noscript>
             <script src="/js/eleos-consola.js"></script>
             <script src="/_content/MudBlazor/MudBlazor.min.js"></script>
-            <script src="/consola/_framework/blazor.webassembly.js"></script>
+            <script src="/consola/_framework/blazor.webassembly.js" autostart="false"></script>
+            <script>
+            Blazor.start({
+              loadBootResource: function (type, name, defaultUri) {
+                if (defaultUri.startsWith("_framework/"))
+                  return "/consola/" + defaultUri;
+                return defaultUri;
+              }
+            });
+            </script>
             </body></html>
             """;
     }

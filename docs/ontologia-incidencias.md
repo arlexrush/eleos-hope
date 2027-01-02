@@ -919,3 +919,32 @@ fusión y se corrige sin cambiar contratos:
   empezar vacío y deshabilitar la confirmación.
 - Sigue sin probarse en vivo en teléfono hasta que Arlex
   actualice su PC y lo abra por el túnel.
+
+## Correcciones Copilot PR #93 (2027-01-02, spec v4.16, C-41)
+
+La base `/consola/` de la v4.15 dejaba fuera las URL públicas
+y Blazor se negaba a arrancar en ellas («The URI … is not
+contained by the base URI …»); Copilot lo vio tras la fusión
+y se corrige sin cambiar contratos:
+
+- La base contiene la URL de cada página: `/` en las
+  públicas (llegada, `/unirse`, `/estado` y
+  `/account/join`) y `/consola/` en la consola. Los recursos
+  WebAssembly se sirven y se configuran por separado desde
+  `/consola/`: el script de framework carga con
+  `autostart="false"` y el arranque explícito
+  (`Blazor.start`) mapea cada recurso `_framework/…` a
+  `/consola/_framework/…` con `loadBootResource`, sin pedir
+  nunca `/_framework/` en la raíz. Los enlaces de fragmento
+  siguen absolutos por página.
+- El foco del formulario de reserva se devuelve al campo en
+  cuanto existe un identificador pendiente, consumido una
+  sola vez antes de la llamada JS y sin depender del primer
+  render: el borrador llega de forma asíncrona y el primer
+  render puede completarse con el identificador aún vacío.
+- El puente JS captura también `document.activeElement` al
+  inicializar el borrador: si la persona ya escribía cuando
+  el script terminó de descargarse, su `focusin` ocurrió
+  antes de registrar el listener y el foco se perdía.
+- Sigue sin probarse en vivo en teléfono hasta que Arlex
+  actualice su PC y lo abra por el túnel.

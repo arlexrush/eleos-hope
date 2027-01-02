@@ -53,7 +53,7 @@ public class ConsoleSessionTests
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(
             "https://eleos.example/mcp", "https://eleos.example/");
-        Assert.Equal("4.15", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.16", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("Identidad", spec);
         Assert.Contains("amarrada al dueño del agente", spec);
         Assert.Contains("no se puede autenticar", spec);

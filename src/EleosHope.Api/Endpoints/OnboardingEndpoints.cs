@@ -58,7 +58,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "4.15";
+    public const string ConsoleSpecVersion = "4.16";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -471,6 +471,24 @@ public static class OnboardingEndpoints
             de reserva de la confirmación se captura antes
             de que Blazor lo sustituya y el componente
             arranca con esos valores, sin perderlos.
+            La v4.16 (2027-01-02, correcciones Copilot
+            PR #93) separa la base de la página de los
+            recursos de arranque, porque la base
+            «/consola/» de la v4.15 dejaba fuera las URL
+            públicas y Blazor se negaba a arrancar en
+            ellas: las páginas públicas (/, /unirse,
+            /estado y /account/join) usan base «/», que
+            contiene sus URL, y la consola «/consola/»;
+            los recursos WebAssembly se sirven y se
+            configuran desde «/consola/» con
+            loadBootResource en el arranque explícito,
+            sin pedir nunca «/_framework/» en la raíz.
+            El foco del formulario de reserva se devuelve
+            al campo en cuanto existe un identificador
+            pendiente, una sola vez y sin depender del
+            primer render, y el puente JS captura también
+            el elemento activo al inicializar, por si la
+            persona ya escribía antes de que cargara.
             **Si algo no está en la especificación, no se
             inventa, se pregunta.**
 
@@ -1227,6 +1245,18 @@ public static class OnboardingEndpoints
                   conserva su alcance territorial real y
                   el agente lo lee antes de afirmar
                   cobertura.
+            - [ ] C-41 Correcciones Copilot PR #93: base
+                  «/» en las páginas públicas (/, /unirse,
+                  /estado, /account/join) y «/consola/» en
+                  la consola, con los recursos WebAssembly
+                  servidos y configurados desde
+                  «/consola/» mediante loadBootResource
+                  para que Blazor arranque en todas; el
+                  foco se restaura en cuanto existe un
+                  identificador pendiente, una sola vez y
+                  sin depender del primer render; el
+                  puente JS captura el elemento activo al
+                  inicializar el borrador.
             - [ ] C-40 Correcciones Copilot PR #92: base
                   «/consola/» en todas las páginas para que
                   Blazor arranque y fragmentos absolutos por
