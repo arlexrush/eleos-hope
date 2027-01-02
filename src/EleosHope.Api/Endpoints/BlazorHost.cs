@@ -18,7 +18,14 @@ namespace EleosHope.Api.Endpoints;
 /// reads where they are and can act, instead of an eternal
 /// loading line. Blazor replaces it when it boots. Framework
 /// files stay under /consola so the embed cookie path and the
-/// Gateway routes keep covering them exactly as before.
+/// Gateway routes keep covering them exactly as before, and
+/// every page —public ones included— uses base href
+/// "/consola/" (v4.15, Copilot PR #92): with base "/" Blazor
+/// requests its runtime under /_framework/, where nothing is
+/// served, and the public pages never booted. The price is
+/// that fragment links resolve against /consola/, so they are
+/// always written page-specific and absolute ("/#contenido",
+/// "/unirse#contenido"), never bare "#contenido".
 /// </summary>
 public static class BlazorHost
 {
@@ -31,7 +38,7 @@ public static class BlazorHost
         string? antiforgeryToken,
         string initialHtml,
         IReadOnlyDictionary<string, string?>? extraMeta = null,
-        string baseHref = "/")
+        string baseHref = "/consola/")
     {
         static string Meta(string name, string? value) =>
             $"<meta name=\"{name}\" content=\"{WebUtility.HtmlEncode(value ?? "")}\">";
@@ -72,6 +79,46 @@ public static class BlazorHost
             <script src="/consola/_framework/blazor.webassembly.js"></script>
             </body></html>
             """;
+    }
+
+    /// <summary>
+    /// Session block for the server-painted fallback (v4.15,
+    /// Copilot PR #92): the same identity and real session
+    /// actions PaginaHeader renders once Blazor boots, so a
+    /// signed-in person can still change account or sign out
+    /// when WebAssembly never starts or JavaScript is off —
+    /// /account/login and /account/join would only bounce them
+    /// back, and logout is an antiforgery-protected POST, not
+    /// a link. Anonymous visitors get the explicit «Sin
+    /// sesión» with Entrar / Registrarme, as in the header.
+    /// The console never includes this: its header is logo and
+    /// authenticated user only, no session controls.
+    /// </summary>
+    public static string SessionFallback(
+        bool signedIn, string? displayName, string? email,
+        string? antiforgeryToken)
+    {
+        if (!signedIn)
+            return "<nav aria-label=\"Sesión\">" +
+                "<span>Sin sesión</span> " +
+                "<a href=\"/account/login\">Entrar</a> · " +
+                "<a href=\"/account/join\">Registrarme</a></nav>";
+        var publicEmail = PublicEmail(email);
+        var who = (string.IsNullOrWhiteSpace(displayName) ? "" :
+                "<strong>" + WebUtility.HtmlEncode(displayName) +
+                "</strong> ") +
+            (string.IsNullOrWhiteSpace(publicEmail)
+                ? "Sesión activa"
+                : WebUtility.HtmlEncode(publicEmail));
+        var token = WebUtility.HtmlEncode(antiforgeryToken ?? "");
+        return "<nav aria-label=\"Sesión\"><span>" + who + "</span> " +
+            "<form method=\"post\" action=\"/account/logout\">" +
+            "<input type=\"hidden\" name=\"__RequestVerificationToken\" value=\"" + token + "\" />" +
+            "<input type=\"hidden\" name=\"returnUrl\" value=\"/account/login\" />" +
+            "<button type=\"submit\">Cambiar de cuenta</button></form> " +
+            "<form method=\"post\" action=\"/account/logout\">" +
+            "<input type=\"hidden\" name=\"__RequestVerificationToken\" value=\"" + token + "\" />" +
+            "<button type=\"submit\">Cerrar sesión</button></form></nav>";
     }
 
     /// <summary>The internal placeholder email of passwordless

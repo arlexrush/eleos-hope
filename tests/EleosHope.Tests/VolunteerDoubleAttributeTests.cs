@@ -126,7 +126,7 @@ public sealed class VolunteerDoubleAttributeTests
     [Fact]
     public void ConsoleSpec_V112_CarriesDoubleAttributeAndEleosCoordinador()
     {
-        Assert.Equal("4.14", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.15", OnboardingEndpoints.ConsoleSpecVersion);
         var spec = OnboardingEndpoints.BuildConsoleSpec(
             "https://mcp.eleoshope.org/mcp", "https://auth.eleoshope.org/");
         Assert.Contains("los dos atributos por defecto: monitor y", spec);

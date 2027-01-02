@@ -11,7 +11,9 @@
    the app state and re-renders itself on change. *@
 <PaginaHeader Session="State.Session" />
 <main class="eleos-main">
-    <a class="eleos-skip" href="#contenido">Saltar al contenido</a>
+    @* Absolute fragment: the host base is /consola/ on every
+       page (v4.15), so a bare #contenido would leave /. *@
+    <a class="eleos-skip" href="/#contenido">Saltar al contenido</a>
     <div id="contenido">
     @if (State.Session is not { SignedIn: true })
     {

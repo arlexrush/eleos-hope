@@ -25,11 +25,10 @@ public static class HomePage
         var publicEmail = BlazorHost.PublicEmail(email);
         if (!signedIn)
             return BlazorHost.Build("Eleos Hope", "inicio", false, null, null, null,
+                BlazorHost.SessionFallback(false, null, null, null) +
                 "<h1>Red de cuidado en Valencia</h1>" +
                 "<p>Detecta, avisa y acompaña. Sin exponer a nadie.</p>" +
-                "<p><a href=\"/unirse\">Unirme a la red</a></p>" +
-                "<p><a href=\"/account/login\">Entrar</a> · " +
-                "<a href=\"/account/join\">Registrarme</a> · " +
+                "<p><a href=\"/unirse\">Unirme a la red</a> · " +
                 "<a href=\"/estado\">Estado del servicio</a></p>" +
                 "<p role=\"status\">Cargando la página de Eleos…</p>");
 
@@ -39,6 +38,9 @@ public static class HomePage
                 " · " + RoleLabel(role)) + "</p>"; // label is a known constant, no encoding needed
         return BlazorHost.Build("Tu consola", "inicio", true,
             displayName, publicEmail, antiforgeryToken,
+            // Fallback carries identity and the real logout /
+            // change-account forms too (v4.15, Copilot PR #92).
+            BlazorHost.SessionFallback(true, displayName, email, antiforgeryToken) +
             "<h1>Ya estás dentro</h1>" + who +
             "<p>Tu sesión está activa. Reportar y ofrecer se hace " +
             "hablando con tu agente; desde aquí ves el cuidado en " +
@@ -57,6 +59,7 @@ public static class HomePage
     public static string StatusPage(bool signedIn, string? antiforgeryToken, string? displayName = null, string? email = null) =>
         BlazorHost.Build("Estado del servicio", "estado", signedIn,
             displayName, BlazorHost.PublicEmail(email), antiforgeryToken,
+            BlazorHost.SessionFallback(signedIn, displayName, email, antiforgeryToken) +
             "<h1>Eleos está en marcha</h1>" +
             "<p>El servicio responde. Si tu agente no conecta, revisa " +
             "que Eleos y el túnel estén encendidos en tu ordenador.</p>" +

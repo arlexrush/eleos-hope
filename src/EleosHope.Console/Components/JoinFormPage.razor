@@ -1,4 +1,5 @@
 @inject ConsoleState State
+@inject ConsoleApi Api
 @implements IDisposable
 
 @* Direct join confirmation in Blazor (v4.14), same contract
@@ -8,7 +9,11 @@
    agent identity — nobody registers as another person. The
    form is a real form posting to /account/join with the
    antiforgery token and sanitized return URL the server
-   painted; field values are this component's own state. *@
+   painted; field values are this component's own state,
+   seeded from whatever the person already typed into the
+   server-painted fallback form while WebAssembly downloaded
+   (v4.15, Copilot PR #92), so startup never eats their text
+   or re-disables the confirmation button. *@
 <PaginaHeader Session="State.Session" />
 <main class="eleos-main">
     <MudCard Class="pa-4">
@@ -63,9 +68,25 @@
     private string _displayName = "";
     private string _zone = "";
     private string _organization = "";
+    private string _restoreFocusId = "";
 
-    protected override void OnInitialized() =>
+    protected override async Task OnInitializedAsync()
+    {
         State.Changed += OnStateChanged;
+        var draft = await Api.JoinDraftAsync();
+        _displayName = draft.DisplayName;
+        _zone = draft.Zone;
+        _organization = draft.Organization;
+        _restoreFocusId = draft.FocusedId;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // The fallback field they were typing in was replaced;
+        // give the focus back to its Blazor twin.
+        if (firstRender && _restoreFocusId.Length > 0)
+            await Api.FocusIdAsync(_restoreFocusId);
+    }
 
     private void OnStateChanged() => InvokeAsync(StateHasChanged);
 

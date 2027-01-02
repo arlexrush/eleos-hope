@@ -140,6 +140,42 @@ public sealed class ConsoleApi(HttpClient http, IJSRuntime js)
         }
     }
 
+    /// <summary>What the person typed into the server-painted
+    /// fallback join form while WebAssembly downloaded (v4.15,
+    /// Copilot PR #92), captured by the browser bridge before
+    /// Blazor replaced that form; empty when they typed
+    /// nothing. FocusedId is the fallback field that had the
+    /// focus, so the component can hand it back.</summary>
+    public async Task<(string DisplayName, string Zone,
+        string Organization, string FocusedId)> JoinDraftAsync()
+    {
+        try
+        {
+            var values = await js.InvokeAsync<string?[]>(
+                "eleosConsola.joinDraft");
+            return (values.ElementAtOrDefault(0) ?? "",
+                values.ElementAtOrDefault(1) ?? "",
+                values.ElementAtOrDefault(2) ?? "",
+                values.ElementAtOrDefault(3) ?? "");
+        }
+        catch (JSException)
+        {
+            return ("", "", "", "");
+        }
+    }
+
+    public async Task FocusIdAsync(string id)
+    {
+        try
+        {
+            await js.InvokeVoidAsync("eleosConsola.focusId", id);
+        }
+        catch (JSException)
+        {
+            // Field not rendered: nothing honest to do.
+        }
+    }
+
     public Task<bool> DocumentHiddenAsync() =>
         js.InvokeAsync<bool>("eleosConsola.hidden").AsTask();
 

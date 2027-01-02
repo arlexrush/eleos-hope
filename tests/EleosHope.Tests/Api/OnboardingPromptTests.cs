@@ -361,7 +361,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("4.14", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.15", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("get_incident_catalog", flat);
         Assert.Contains("reporte guiado por el agente", flat);
         Assert.Contains("pregunta solo las variables de ese tipo", flat);
@@ -380,7 +380,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("4.14", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.15", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("capa familia", flat);
         Assert.Contains("autorreportarse", flat);
         Assert.Contains("unifica todas las necesidades en un solo reporte", flat);
@@ -400,7 +400,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("4.14", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.15", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("capa emergencia y sanitaria", flat);
         Assert.Contains("servicios sociales de cada localidad", flat);
         Assert.Contains("perfil institucional verificado", flat);
@@ -422,7 +422,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("4.14", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.15", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("capa catástrofe", flat);
         Assert.Contains("reunificación solo por derivación", flat);
         Assert.Contains("nunca publica listas de personas", flat);
@@ -444,7 +444,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("4.14", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.15", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("vínculo monitor-familia", flat);
         Assert.Contains("¿cuál es tu vínculo con la familia?", flat);
         Assert.Contains("familyLink", flat);
@@ -462,7 +462,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("4.14", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.15", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("correcciones Copilot PR #70", flat);
         Assert.Contains("omite un nivel de competencia", flat);
         Assert.Contains("sin `layer`", flat);
@@ -476,7 +476,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("4.14", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.15", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("correcciones Copilot PR #73", flat);
         Assert.Contains("búsqueda parcial", flat);
         Assert.Contains("solo por región encuentra la alerta", flat);
@@ -493,7 +493,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("4.14", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.15", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("corrección Copilot PR #75", flat);
         Assert.Contains("cada alerta conserva su alcance territorial real", flat);
         Assert.Contains("antes de afirmar cobertura", flat);
@@ -532,7 +532,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("4.14", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.15", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains(
             "verificación del segundo miembro por confirmación del primero",
             flat);
@@ -556,7 +556,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("4.14", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.15", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("correcciones Copilot PR #79", flat);
         Assert.Contains(
             "confirmar o rechazar exige el permiso de reportar", flat);
@@ -574,7 +574,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("4.14", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.15", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("corrección Copilot PR #80", flat);
         Assert.Contains("reporta otra vez", flat);
         Assert.Contains("sigue diciendo pendiente", flat);
@@ -592,7 +592,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("4.14", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.15", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("no responde en media hora", flat);
         Assert.Contains("se anula por completo", flat);
         Assert.Contains("respuesta tardía no lo revive", flat);
@@ -607,7 +607,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("4.14", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.15", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("recálculo", flat);
         Assert.Contains("base que la propia familia declaró", flat);
         Assert.Contains("propuestas de requerimientos", flat);
@@ -621,7 +621,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("4.14", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.15", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("correcciones Copilot PR #86", flat);
         Assert.Contains("componente por oferta", flat);
         Assert.Contains("más de 5 MB", flat);
@@ -637,7 +637,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("4.14", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.15", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("límites diarios de recursos por persona", flat);
         Assert.Contains("comida 3 raciones", flat);
         Assert.Contains("multiplicado por las personas del reporte", flat);
@@ -652,7 +652,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("4.14", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.15", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("data agregada de zona", flat);
         Assert.Contains("sin personas, sin punto exacto y sin nombres", flat);
         Assert.Contains("solo justifica preguntar al monitor en diálogo", flat);
@@ -668,7 +668,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("4.14", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.15", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("código postal y nombre de barrio juntos", flat);
         Assert.Contains("sin mínimo de reportes", flat);
         Assert.Contains("supresión complementaria", flat);
@@ -682,7 +682,7 @@ public sealed class OnboardingPromptTests
     {
         var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
 
-        Assert.Equal("4.14", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.15", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("app mínima", spec);
         Assert.Contains("Encabezado petróleo con", spec);
         Assert.Contains("logo y usuario", spec);
@@ -970,7 +970,7 @@ public sealed class OnboardingPromptTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("4.14", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.15", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("página de Eleos a Blazor", flat);
         Assert.Contains("mismos componentes y estilos MudBlazor de la consola", flat);
         Assert.Contains("cuatro agentes siguen iguales", flat);
@@ -994,6 +994,95 @@ public sealed class OnboardingPromptTests
         var flatComponent = string.Join(" ", component.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         Assert.Contains("monitor/a y proveedor/a a la vez", flatComponent);
+    }
+
+    [Fact]
+    public void ConsoleSpec_V415_CopilotPr92Corrections()
+    {
+        // Copilot PR #92 (2027-01-02): the public Blazor pages
+        // never booted (base "/" vs runtime under /consola/),
+        // their fallbacks trapped signed-in people and omitted
+        // the Claude/ChatGPT connector steps, the fallback
+        // join form lost typed text at startup, and the skip
+        // link left /unirse.
+        var spec = OnboardingEndpoints.BuildConsoleSpec(Resource, Issuer);
+        var flat = string.Join(" ", spec.Split(
+            (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        Assert.Equal("4.15", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Contains("C-40 Correcciones Copilot PR #92", flat);
+        Assert.Contains("base «/consola/» en todas las páginas", flat);
+
+        // 1+5: every public host boots from /consola/ and
+        // fragment links are page-specific absolutes.
+        var homeAnon = HomePage.Build(false, null, null, null);
+        var homeSigned = HomePage.Build(
+            true, "Arlex", "Administrator", "token-123", "arlex@example.org");
+        var status = HomePage.StatusPage(
+            true, "token-123", "Arlex", "arlex@example.org");
+        var joinSigned = OnboardingEndpoints.BuildJoinPage(
+            Resource, Issuer, true, "Arlex", "arlex@example.org", "token-123");
+        var joinForm = OnboardingEndpoints.BuildJoinFormPage("token-123", "/");
+        foreach (var html in new[]
+                 { homeAnon, homeSigned, status, joinSigned, joinForm })
+        {
+            Assert.Contains("<base href=\"/consola/\">", html);
+            Assert.DoesNotContain("<base href=\"/\">", html);
+        }
+        Assert.Contains("href=\"/unirse#contenido\"",
+            ComponentFile("JoinPage.razor"));
+        Assert.Contains("href=\"/#contenido\"",
+            ComponentFile("LandingPage.razor"));
+        Assert.DoesNotContain("href=\"#contenido\"",
+            ComponentFile("JoinPage.razor"));
+        Assert.DoesNotContain("href=\"#contenido\"",
+            ComponentFile("LandingPage.razor"));
+
+        // 2: authenticated fallbacks carry identity and both
+        // real session forms with the antiforgery token;
+        // anonymous ones say «Sin sesión» and offer no logout.
+        foreach (var html in new[] { homeSigned, status, joinSigned })
+        {
+            Assert.Equal(2, html.Split(
+                "method=\"post\" action=\"/account/logout\"").Length - 1);
+            Assert.Contains("Cambiar de cuenta", html);
+            Assert.Contains("Cerrar sesión", html);
+            Assert.Contains("name=\"__RequestVerificationToken\" value=\"token-123\"", html);
+            Assert.Contains("value=\"/account/login\"", html);
+            Assert.Contains("Arlex", html);
+            Assert.Contains("arlex@example.org", html);
+        }
+        Assert.Contains("Sin sesión", homeAnon);
+        Assert.DoesNotContain("Cerrar sesión", homeAnon);
+        // The internal placeholder email is never shown.
+        var joinLocal = OnboardingEndpoints.BuildJoinPage(
+            Resource, Issuer, true, "Vecina",
+            "voluntario-x@eleos.local", "token-123");
+        Assert.DoesNotContain("@eleos.local</span>", joinLocal);
+        Assert.Contains("Sesión activa", joinLocal);
+
+        // 3: /unirse fallback carries the MCP address and the
+        // manual connector steps for Claude and ChatGPT.
+        var join = OnboardingEndpoints.BuildJoinPage(Resource, Issuer);
+        Assert.Contains("Solo si usas Claude o ChatGPT", join);
+        Assert.Contains("<code>" + Resource + "</code>", join);
+        Assert.Contains("En Claude", join);
+        Assert.Contains("Añadir conector personalizado", join);
+        Assert.Contains("En ChatGPT", join);
+        Assert.Contains("Añadir servidor MCP", join);
+        Assert.Contains("OAuth", join);
+        Assert.Contains("No hay usuario ni contraseña de voluntario", join);
+
+        // 4: typed fallback text is captured before Blazor
+        // replaces the form and seeds the component.
+        Assert.Contains("id=\"eleos-join-fallback-form\"", joinForm);
+        var bridge = RepoFile(
+            "src/EleosHope.Console/wwwroot/js/eleos-consola.js");
+        Assert.Contains("eleos-join-fallback-form", bridge);
+        Assert.Contains("joinDraft", bridge);
+        Assert.Contains("addEventListener(\"input\"", bridge);
+        var formPage = ComponentFile("JoinFormPage.razor");
+        Assert.Contains("JoinDraftAsync", formPage);
+        Assert.Contains("_displayName = draft.DisplayName", formPage);
     }
 
     private static string ComponentFile(string name) =>
