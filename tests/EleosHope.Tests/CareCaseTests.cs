@@ -14,7 +14,7 @@ public class CareCaseTests
         var exact = GeoPoint.Create(39.4699, -0.3763).Value;
         var area = PublicLocation.Create("Benimaclet").Value;
         return CareCase.Report(
-            Guid.NewGuid(), exact, area, peopleCount: 1,
+            Guid.NewGuid(), exact, area, peopleCount: 2,
             Urgency.Of(UrgencyLevel.High), Consent.Unknown(), DateTimeOffset.UtcNow).Value;
     }
 

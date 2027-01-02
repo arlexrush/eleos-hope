@@ -31,7 +31,7 @@ public sealed class SituationalRoomTests
     {
         var careCase = CareCase.Report(
             Guid.NewGuid(), GeoPoint.Create(39.4710, -0.3910).Value,
-            PublicLocation.Create(zone).Value, 1,
+            PublicLocation.Create(zone).Value, quantity,
             Urgency.Of(urgency), Consent.Unknown(), Now).Value;
         careCase.AddNeed(need, quantity);
         return careCase;

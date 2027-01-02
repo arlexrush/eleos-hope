@@ -210,7 +210,7 @@ public sealed class CreateCaseHandler(
             current.ActorId, command.FamilyLink);
         if (match is { Relation: FamilyReportRelation.SameHouseholdEvent, Related: { } standing })
         {
-            var absorption = standing.AbsorbFamilyReport(
+            var absorbed = standing.AbsorbFamilyReport(
                 current.ActorId, now, command.PeopleCount,
                 Urgency.Of(command.Urgency, command.UrgencyReason),
                 command.Needs.Select(n => (n.Type, n.Quantity, n.Note)).ToList(),
@@ -218,6 +218,13 @@ public sealed class CreateCaseHandler(
                     .Select(r => (r.Type, r.Quantity, r.Note)).ToList(),
                 command.Variables ?? [], command.Description,
                 command.FamilyLink);
+            // Daily limit reached (Arlex, 2027-01-02): the
+            // update is blocked whole, standing report
+            // untouched, no audit or event for a sum that
+            // never landed.
+            if (absorbed.IsFailure)
+                return Result.Failure<CreateCaseResponse>(absorbed.Error);
+            var absorption = absorbed.Value;
             if (unificationAudit is not null)
                 await unificationAudit.AppendAsync(
                     CaseUnificationAuditEntry.Record(
@@ -276,13 +283,20 @@ public sealed class CreateCaseHandler(
             // names no family case, point or household variable,
             // and carries the contribution id for the outcome of
             // their own report.
-            var (contribution, absorption, verificationRequested) =
-                family.AbsorbExternalRequirements(
+            var absorbedExternal = family.AbsorbExternalRequirements(
                     current.ActorId, command.FamilyLink!.Value, now,
                     Urgency.Of(command.Urgency, command.UrgencyReason),
                     command.Needs.Select(n => (n.Type, n.Quantity, n.Note)).ToList(),
                     command.ResourcesAtScene
                         .Select(r => (r.Type, r.Quantity, r.Note)).ToList());
+            // Daily limit reached (Arlex, 2027-01-02): blocked
+            // whole, with a message carrying no household
+            // figure; no contribution, question, audit or event.
+            if (absorbedExternal.IsFailure)
+                return Result.Failure<CreateCaseResponse>(
+                    absorbedExternal.Error);
+            var (contribution, absorption, verificationRequested) =
+                absorbedExternal.Value;
             if (unificationAudit is not null)
                 await unificationAudit.AppendAsync(
                     CaseUnificationAuditEntry.Record(

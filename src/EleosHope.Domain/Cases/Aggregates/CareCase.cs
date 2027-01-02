@@ -2,6 +2,7 @@ using EleosHope.Domain.Cases.Entities;
 using EleosHope.Domain.Cases.Enums;
 using EleosHope.Domain.Cases.Events;
 using EleosHope.Domain.Cases.Ontology;
+using EleosHope.Domain.Cases.Services;
 using EleosHope.Domain.Cases.ValueObjects;
 using EleosHope.Domain.SharedKernel.Base;
 using EleosHope.Domain.SharedKernel.Results;
@@ -261,13 +262,22 @@ public sealed class CareCase : AggregateRoot<Guid>
     /// standing value and the conflict is returned for the audit, never
     /// silently overwritten. The incoming reporter stays attached.
     /// </summary>
-    public FamilyReportAbsorption AbsorbFamilyReport(
+    public Result<FamilyReportAbsorption> AbsorbFamilyReport(
         Guid reporterActorId, DateTimeOffset reportedAt, int peopleCount,
         Urgency urgency, IReadOnlyList<(NeedType Type, int Quantity, string? Note)> needs,
         IReadOnlyList<(NeedType Type, int Quantity, string? Note)> resourcesAtScene,
         IReadOnlyList<IncidentVariableInput> variables, string? description,
         FamilyLink? link = null)
     {
+        // Daily limits (Arlex, 2027-01-02) bind the unified
+        // report too, multiplied by the larger people count
+        // either member declared. Checked before any mutation:
+        // a blocked update leaves the standing report untouched.
+        var limitError = ValidateAbsorption(
+            needs, Math.Max(PeopleCount, peopleCount),
+            revealNumbers: true);
+        if (limitError is not null)
+            return Result.Failure<FamilyReportAbsorption>(limitError);
         var (addedNeeds, updatedNeeds, _) = AbsorbNeeds(reporterActorId, needs, resourcesAtScene);
         // Household baseline (Copilot PR #83): every verified
         // declaration is recorded, including a need the family
@@ -308,8 +318,8 @@ public sealed class CareCase : AggregateRoot<Guid>
         if (!string.IsNullOrWhiteSpace(description))
             _observations.Add(new Observation(
                 Guid.NewGuid(), reporterActorId, reportedAt, description.Trim()));
-        return new FamilyReportAbsorption(
-            addedNeeds, updatedNeeds, addedVariables, conflicts);
+        return Result.Success(new FamilyReportAbsorption(
+            addedNeeds, updatedNeeds, addedVariables, conflicts));
     }
 
     /// <summary>
@@ -325,14 +335,26 @@ public sealed class CareCase : AggregateRoot<Guid>
     /// its variables is granted; they may only ask for the outcome
     /// of their own report by contribution id.
     /// </summary>
-    public (ExternalFamilyContribution Contribution,
-        FamilyReportAbsorption Absorption, bool VerificationRequested)
+    public Result<(ExternalFamilyContribution Contribution,
+        FamilyReportAbsorption Absorption, bool VerificationRequested)>
         AbsorbExternalRequirements(
             Guid actorId, FamilyLink link, DateTimeOffset reportedAt,
             Urgency urgency,
             IReadOnlyList<(NeedType Type, int Quantity, string? Note)> needs,
             IReadOnlyList<(NeedType Type, int Quantity, string? Note)> resourcesAtScene)
     {
+        // Daily limits (Arlex, 2027-01-02) bind what an outsider
+        // sums in, multiplied by the household's own people
+        // count — never by a count the outsider declares. The
+        // blocking message reveals no household figure: not its
+        // size, not what it already holds. Checked before the
+        // contribution or the verification question exists, so
+        // a blocked report asks nothing and sums nothing.
+        var limitError = ValidateAbsorption(
+            needs, PeopleCount, revealNumbers: false);
+        if (limitError is not null)
+            return Result.Failure<(ExternalFamilyContribution,
+                FamilyReportAbsorption, bool)>(limitError);
         // Second household member (Arlex, 2027-01-01, option 2):
         // requirements sum at once with no access, and the first
         // household reporter is asked whether this person is of
@@ -388,8 +410,8 @@ public sealed class CareCase : AggregateRoot<Guid>
         if (urgency.Level > Urgency.Level)
             Urgency = urgency;
         Touch();
-        return (contribution, new FamilyReportAbsorption(
-            addedNeeds, updatedNeeds, 0, []), verificationRequested);
+        return Result.Success((contribution, new FamilyReportAbsorption(
+            addedNeeds, updatedNeeds, 0, []), verificationRequested));
     }
 
     /// <summary>Contributions waiting for the first household
@@ -611,6 +633,57 @@ public sealed class CareCase : AggregateRoot<Guid>
             withdrawnResources));
     }
 
+    /// <summary>
+    /// Daily-limit check for needs about to be absorbed
+    /// (Arlex, 2027-01-02), simulated exactly as
+    /// <see cref="AbsorbNeeds"/> would land them — an uncovered
+    /// need of the same type keeps the larger quantity, a
+    /// covered or absent one is created whole — against the
+    /// standing group total, covered needs included: help
+    /// already received today counts towards today's limit.
+    /// Returns the blocking error, or null when it stands.
+    /// </summary>
+    private Error? ValidateAbsorption(
+        IReadOnlyList<(NeedType Type, int Quantity, string? Note)> needs,
+        int peopleCount, bool revealNumbers)
+    {
+        foreach (var need in needs)
+            if (need.Quantity < 1)
+                return new Error("case.need_quantity",
+                    "Quantity must be at least 1.");
+        var simulated = _needs
+            .Select(n => (n.Type, n.Quantity, n.IsCovered)).ToList();
+        foreach (var need in needs)
+        {
+            var index = simulated.FindIndex(
+                n => n.Type == need.Type && !n.IsCovered);
+            if (index < 0)
+                simulated.Add((need.Type, need.Quantity, false));
+            else if (need.Quantity > simulated[index].Quantity)
+                simulated[index] = (need.Type, need.Quantity, false);
+        }
+        // Only groups this absorption touches are judged: a
+        // legacy need already over today's limit must not block
+        // an unrelated requirement from joining the report.
+        var touched = needs
+            .Select(n => ResourceDailyLimits.ForNeed(n.Type)?.Group)
+            .Where(g => g is not null).ToHashSet();
+        foreach (var group in simulated
+                     .Select(n => (Limit: ResourceDailyLimits.ForNeed(n.Type),
+                         n.Quantity))
+                     .Where(x => x.Limit is not null
+                         && touched.Contains(x.Limit.Group))
+                     .GroupBy(x => x.Limit!.Group))
+        {
+            var error = ResourceDailyLimits.Check(
+                group.First().Limit!, peopleCount,
+                group.Sum(x => x.Quantity), revealNumbers);
+            if (error is not null)
+                return error;
+        }
+        return null;
+    }
+
     private (int AddedNeeds, int UpdatedNeeds,
         List<ExternalContributionEffect> Effects) AbsorbNeeds(
         Guid actorId,
@@ -694,6 +767,21 @@ public sealed class CareCase : AggregateRoot<Guid>
     {
         if (quantity < 1)
             return Result.Failure(new Error("case.need_quantity", "Quantity must be at least 1."));
+        // Daily limit per person (Arlex, 2027-01-02): the
+        // standing group total, covered needs included, plus
+        // this quantity must fit the people this report names.
+        if (ResourceDailyLimits.ForNeed(type) is { } limit)
+        {
+            var standing = _needs
+                .Where(n => ResourceDailyLimits.ForNeed(n.Type)?.Group
+                    == limit.Group)
+                .Sum(n => n.Quantity);
+            var error = ResourceDailyLimits.Check(
+                limit, PeopleCount, standing + quantity,
+                revealNumbers: true);
+            if (error is not null)
+                return Result.Failure(error);
+        }
         _needs.Add(new CaseNeed(Guid.NewGuid(), type, quantity, note));
         _householdDeclarations.Add(new HouseholdDeclaration(
             Guid.NewGuid(), ReportedByActorId, ReportedAt,

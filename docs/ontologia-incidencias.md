@@ -745,3 +745,46 @@ sola vez por ruta en vez de por vértice; y los tiempos de
 espera agotados (`TaskCanceledException`) son fallo
 recuperable en lectura, acción y subida —mensaje humano,
 sondeo vivo y botones reactivados con `finally`—.
+
+## Límites diarios de recursos por persona (2027-01-02, spec v4.11, C-36)
+
+Primer freno antifraude sobre la ayuda consumible, decisión de
+Arlex: límites por persona y día, multiplicados por la cantidad
+de personas del reporte —una persona, un múltiplo; dos, el
+doble; tres, el triple—. Al llegar al límite el recurso se
+bloquea con mensaje claro; nada se recorta en silencio, porque
+una cantidad recortada movilizaría ayuda que nadie pidió y
+ocultaría un posible error en el conteo de personas.
+
+- Bases por persona y día: comida 3 raciones, agua 3 litros,
+  manta 1, ropa 1, higiene 1 —una de cada tipo— y cama o
+  refugio 1 plaza combinada, se reporte o se ofrezca con el
+  nombre que sea: una plaza para dormir. Ducha, transporte,
+  acompañamiento, salud, espacio cubierto, electricidad y
+  presencia no llevan tope diario: Arlex fijó cifras solo para
+  los consumibles.
+- Al crear necesidades el total del grupo en el reporte,
+  necesidades ya cubiertas incluidas —la ayuda ya recibida hoy
+  cuenta para hoy—, debe caber en el límite. Al actualizar un
+  reporte unificado manda el mayor conteo de personas declarado
+  por un miembro; lo que suma un monitor externo se multiplica
+  por el conteo del propio hogar, nunca por uno que declare el
+  externo. La actualización bloqueada no toca el reporte
+  vigente: ni suma, ni pregunta de verificación, ni auditoría.
+- Al aceptar un compromiso se cuenta lo ya en escena más lo
+  que los compromisos que cubren ya traen más este: si pasa el
+  límite, la aceptación se bloquea, la propuesta se retira y
+  su capacidad se libera. Es el respaldo para necesidades
+  registradas antes del límite y reservas manuales
+demasiado grandes.
+- El mensaje al propio monitor lleva sus cifras —personas,
+  máximo y total— para que corrija el conteo; al monitor
+  externo y al proveedor solo la base pública, nunca el tamaño
+  del hogar ni lo que ya tiene.
+- Límites honestos: un reporte es la necesidad de un día y un
+  día nuevo es un reporte nuevo; Eleos aún no distingue dos
+  reportes separados sobre la misma persona sin nombre sin
+  exponerla, así que el freno es por reporte. La detección de
+  patrones entre reportes, con revisión humana y diálogo con
+  el monitor, es el paso siguiente. Declarar más personas de
+  las reales sube el límite: también lo caza ese paso, no este.

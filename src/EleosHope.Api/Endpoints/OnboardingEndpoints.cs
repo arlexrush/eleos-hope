@@ -58,7 +58,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "4.10";
+    public const string ConsoleSpecVersion = "4.11";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -389,6 +389,25 @@ public static class OnboardingEndpoints
             mensaje humano —el sondeo sigue, la acción
             avisa y los botones se reactivan—, nunca una
             consola colgada.
+            La v4.11 (Arlex, 2027-01-02) pone límites
+            diarios de recursos por persona, primer
+            freno antifraude sobre la ayuda consumible:
+            comida 3 raciones, agua 3 litros, manta,
+            ropa e higiene 1 de cada tipo, y cama o
+            refugio 1 plaza combinada, todo por persona
+            y día, multiplicado por las personas del
+            reporte —una persona, un múltiplo; dos, el
+            doble; tres, el triple—. Al llegar al
+            límite el recurso se bloquea con mensaje
+            claro, sin recortar en silencio: al crear o
+            actualizar necesidades y al aceptar un
+            compromiso, contando lo ya en escena y lo
+            que otros compromisos ya traen. El mensaje
+            al monitor externo y al proveedor nombra
+            solo la base pública, nunca el tamaño del
+            hogar ni lo que ya tiene. Un reporte es la
+            necesidad de un día; un día nuevo es un
+            reporte nuevo.
             **Si algo no está en la especificación, no se
             inventa, se pregunta.**
 
@@ -1145,6 +1164,16 @@ public static class OnboardingEndpoints
                   conserva su alcance territorial real y
                   el agente lo lee antes de afirmar
                   cobertura.
+            - [ ] C-36 Límites diarios por persona:
+                  comida 3, agua 3, manta, ropa e
+                  higiene 1 de cada tipo, cama o
+                  refugio 1 combinada, por persona y
+                  día multiplicado por las personas
+                  del reporte; al llegar se bloquea
+                  con mensaje claro al crear o
+                  actualizar necesidades y al aceptar,
+                  sin revelar cifras del hogar a
+                  externos ni proveedores.
             - [ ] C-35 Correcciones Copilot PR #86:
                   Recursos y Reportes reaccionan al
                   estado general, foto por oferta con
