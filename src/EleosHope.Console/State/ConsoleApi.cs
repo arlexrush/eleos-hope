@@ -33,7 +33,16 @@ public sealed class ConsoleApi(HttpClient http, IJSRuntime js)
             DisplayName: NullIfEmpty(values.ElementAtOrDefault(1)),
             Email: NullIfEmpty(values.ElementAtOrDefault(2)),
             AntiforgeryToken: values.ElementAtOrDefault(3) ?? "",
-            PassRejected: values.ElementAtOrDefault(4) == "1");
+            PassRejected: values.ElementAtOrDefault(4) == "1",
+            Page: NullIfEmpty(values.ElementAtOrDefault(5)) ?? "consola",
+            Role: NullIfEmpty(values.ElementAtOrDefault(6)),
+            Resource: NullIfEmpty(values.ElementAtOrDefault(7)),
+            Issuer: NullIfEmpty(values.ElementAtOrDefault(8)),
+            JoinUrl: NullIfEmpty(values.ElementAtOrDefault(9)),
+            Prompt: NullIfEmpty(values.ElementAtOrDefault(10)),
+            ChatGptLink: NullIfEmpty(values.ElementAtOrDefault(11)),
+            ClaudeLink: NullIfEmpty(values.ElementAtOrDefault(12)),
+            ReturnUrl: NullIfEmpty(values.ElementAtOrDefault(13)));
         return _session;
     }
 
@@ -131,8 +140,136 @@ public sealed class ConsoleApi(HttpClient http, IJSRuntime js)
         }
     }
 
+    /// <summary>What the person typed into the server-painted
+    /// fallback join form while WebAssembly downloaded (v4.15,
+    /// Copilot PR #92), captured by the browser bridge before
+    /// Blazor replaced that form; empty when they typed
+    /// nothing. FocusedId is the fallback field that had the
+    /// focus, so the component can hand it back.</summary>
+    public async Task<(string DisplayName, string Zone,
+        string Organization, string FocusedId)> JoinDraftAsync()
+    {
+        try
+        {
+            var values = await js.InvokeAsync<string?[]>(
+                "eleosConsola.joinDraft");
+            return (values.ElementAtOrDefault(0) ?? "",
+                values.ElementAtOrDefault(1) ?? "",
+                values.ElementAtOrDefault(2) ?? "",
+                values.ElementAtOrDefault(3) ?? "");
+        }
+        catch (JSException)
+        {
+            return ("", "", "", "");
+        }
+    }
+
+    public async Task FocusIdAsync(string id)
+    {
+        try
+        {
+            await js.InvokeVoidAsync("eleosConsola.focusId", id);
+        }
+        catch (JSException)
+        {
+            // Field not rendered: nothing honest to do.
+        }
+    }
+
     public Task<bool> DocumentHiddenAsync() =>
         js.InvokeAsync<bool>("eleosConsola.hidden").AsTask();
+
+    /// <summary>Copy the join prompt and open the agent in one
+    /// user gesture (Muse and Gemini document no preloaded
+    /// link); false when the clipboard refused, so the component
+    /// can point at the prompt text instead of pretending.</summary>
+    public async Task<bool> JoinAgentAsync(string url, string prompt)
+    {
+        try
+        {
+            return await js.InvokeAsync<bool>(
+                "eleosConsola.joinAgent", url, prompt);
+        }
+        catch (JSException)
+        {
+            return false;
+        }
+    }
+
+    public async Task<bool> CopyTextAsync(string text)
+    {
+        try
+        {
+            return await js.InvokeAsync<bool>(
+                "eleosConsola.copyText", text);
+        }
+        catch (JSException)
+        {
+            return false;
+        }
+    }
+
+    public async Task ScrollToIdAsync(string id)
+    {
+        try
+        {
+            await js.InvokeVoidAsync("eleosConsola.scrollToId", id);
+        }
+        catch (JSException)
+        {
+            // Anchor target missing: nothing honest to do.
+        }
+    }
+
+    public async Task SelectPromptAsync()
+    {
+        try
+        {
+            await js.InvokeVoidAsync("eleosConsola.selectPrompt");
+        }
+        catch (JSException)
+        {
+            // Prompt textarea not rendered yet.
+        }
+    }
+
+    public async Task<bool> ReducedMotionAsync()
+    {
+        try
+        {
+            return await js.InvokeAsync<bool>(
+                "eleosConsola.reducedMotion");
+        }
+        catch (JSException)
+        {
+            return false;
+        }
+    }
+
+    public async Task VideoPlayAsync(string id)
+    {
+        try
+        {
+            await js.InvokeVoidAsync("eleosConsola.videoPlay", id);
+        }
+        catch (JSException)
+        {
+            // Controls remain; the flow guide keeps working.
+        }
+    }
+
+    public async Task<bool> VideoToggleAsync(string id)
+    {
+        try
+        {
+            return await js.InvokeAsync<bool>(
+                "eleosConsola.videoToggle", id);
+        }
+        catch (JSException)
+        {
+            return false;
+        }
+    }
 
     private static string WithCoords(
         string url, int page, (double Lat, double Lon)? coords)

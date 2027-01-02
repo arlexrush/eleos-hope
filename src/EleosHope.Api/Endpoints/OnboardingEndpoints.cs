@@ -58,7 +58,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "4.13";
+    public const string ConsoleSpecVersion = "4.17";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -435,6 +435,64 @@ public static class OnboardingEndpoints
             monitores y en los reportes propios, y el
             registro de diálogos es append-only también
             en PostgreSQL, como los demás audit logs.
+            La v4.14 (Arlex, 2027-01-02) pasa también la
+            página de Eleos a Blazor: la página de llegada,
+            /unirse, el estado del servicio y la
+            confirmación directa de registro usan los
+            mismos componentes y estilos MudBlazor de la
+            consola y el mismo estado reactivo —cada
+            componente reacciona a su estado y al estado
+            general de la app—, servidos por el propio
+            servidor de Eleos en una sola app. Sin cambiar
+            ningún contrato: el QR sigue apuntando a
+            /unirse, los cuatro agentes siguen iguales,
+            el registro sigue siendo nombre solo con
+            zona y organización opcionales, activación
+            inmediata y ambos atributos por defecto,
+            identidad amarrada al mandato y sin login
+            manual como otro usuario; cada botón va a su
+            endpoint real y nada se simula. El servidor
+            pinta los hechos confirmados en el host y un
+            contenido honesto con enlaces reales —y el
+            formulario real en la confirmación— por si
+            WebAssembly no arranca.
+            La v4.15 (2027-01-02, correcciones Copilot
+            PR #92) hace que esa página arranque de verdad
+            y que su fallback no deje a nadie atrapado:
+            todas las páginas usan base «/consola/», donde
+            se sirve el runtime, y los enlaces de fragmento
+            van absolutos por página («/#contenido»,
+            «/unirse#contenido»); el fallback de llegada,
+            /unirse y estado lleva la identidad y los
+            formularios reales de cambiar de cuenta y
+            cerrar sesión con antiforgery, y el de /unirse
+            la dirección MCP y los pasos de conector de
+            Claude y ChatGPT; lo escrito en el formulario
+            de reserva de la confirmación se captura antes
+            de que Blazor lo sustituya y el componente
+            arranca con esos valores, sin perderlos.
+            La v4.16 (2027-01-02, correcciones Copilot
+            PR #93) separa la base de la página de los
+            recursos de arranque, porque la base
+            «/consola/» de la v4.15 dejaba fuera las URL
+            públicas y Blazor se negaba a arrancar en
+            ellas: las páginas públicas (/, /unirse,
+            /estado y /account/join) usan base «/», que
+            contiene sus URL, y la consola «/consola/»;
+            los recursos WebAssembly se sirven y se
+            configuran desde «/consola/» con
+            loadBootResource en el arranque explícito,
+            sin pedir nunca «/_framework/» en la raíz.
+            El foco del formulario de reserva se devuelve
+            al campo en cuanto existe un identificador
+            pendiente, una sola vez y sin depender del
+            primer render, y el puente JS captura también
+            el elemento activo al inicializar, por si la
+            persona ya escribía antes de que cargara.
+            La v4.17 (2027-01-02, corrección Copilot
+            PR #94) aclara el checklist: la regla de
+            bases de C-41 sustituye la regla de bases de
+            C-40; el resto de C-40 sigue vigente.
             **Si algo no está en la especificación, no se
             inventa, se pregunta.**
 
@@ -1191,6 +1249,46 @@ public static class OnboardingEndpoints
                   conserva su alcance territorial real y
                   el agente lo lee antes de afirmar
                   cobertura.
+            - [ ] C-42 Corrección Copilot PR #94: la
+                  regla de bases de C-41 sustituye la
+                  regla de bases de C-40; el resto de
+                  C-40 sigue vigente.
+            - [ ] C-41 Correcciones Copilot PR #93: base
+                  «/» en las páginas públicas (/, /unirse,
+                  /estado, /account/join) y «/consola/» en
+                  la consola, con los recursos WebAssembly
+                  servidos y configurados desde
+                  «/consola/» mediante loadBootResource
+                  para que Blazor arranque en todas; esta
+                  regla de bases sustituye la de C-40; el
+                  foco se restaura en cuanto existe un
+                  identificador pendiente, una sola vez y
+                  sin depender del primer render; el
+                  puente JS captura el elemento activo al
+                  inicializar el borrador.
+            - [ ] C-40 Correcciones Copilot PR #92: base
+                  «/consola/» en todas las páginas para que
+                  Blazor arranque (regla de bases sustituida
+                  por C-41; el resto de C-40 sigue vigente)
+                  y fragmentos absolutos por página; fallback
+                  autenticado con identidad y formularios
+                  reales de cambiar de cuenta y cerrar
+                  sesión; fallback de /unirse con dirección
+                  MCP y pasos de conector Claude y ChatGPT;
+                  lo escrito en el formulario de reserva no
+                  se pierde al arrancar Blazor.
+            - [ ] C-39 Página Blazor: llegada, /unirse,
+                  estado y confirmación directa en Blazor
+                  con los mismos componentes MudBlazor y
+                  estado reactivo de la consola, mismos
+                  contratos —QR a /unirse, cuatro agentes
+                  iguales, nombre solo, zona y
+                  organización opcionales, activación
+                  inmediata, ambos atributos, identidad
+                  amarrada al mandato, sin login manual
+                  como otro usuario—, cada botón a su
+                  endpoint real y fallback honesto del
+                  host si WebAssembly no arranca.
             - [ ] C-37 Data agregada de zona y patrones:
                   el agente consulta reportes previos de
                   la zona solo en agregado, sin personas,
@@ -1365,143 +1463,6 @@ public static class OnboardingEndpoints
                 "https://claude.ai/new?q=" + encoded);
     }
 
-    /// <summary>
-    /// Per-agent connector instructions (Arlex, 2026-12-20): Claude and
-    /// ChatGPT cannot self-create a custom MCP connector from the join
-    /// prompt, so /unirse shows the person the exact steps to add Eleos
-    /// once, with the server URL ready to copy. Steps checked against
-    /// Anthropic/OpenAI help on 2026-12-20; menu labels may move, so the
-    /// text names the destination, not only the clicks.
-    /// </summary>
-    public static string BuildConnectorInstructions(string resource, string? issuer = null)
-    {
-        var url = WebUtility.HtmlEncode(resource);
-        var joinUrl = WebUtility.HtmlEncode(
-            issuer is null ? "/unirse" : BuildJoinUrl(issuer));
-        return $$"""
-            <section class="card" id="conector">
-              <div class="section-head">
-                <h2>Solo si usas Claude o ChatGPT</h2>
-                <p>Esos dos agentes necesitan que añadas Eleos una vez,
-                a mano. Con Muse o Gemini no hace falta este paso.</p>
-              </div>
-              <p class="center"><code>{{url}}</code></p>
-              <div class="actions">
-                <button type="button" class="secondary" onclick="copyEleosUrl()">
-                Copiar la dirección de Eleos</button>
-              </div>
-              <p id="urlCopied" class="notice center" hidden><strong>Dirección
-              copiada.</strong> Pégala donde te pide tu agente.</p>
-              <details class="agent-help">
-                <summary>Uso Claude</summary>
-                <div class="body">
-                <h3>En Claude</h3>
-                <ol>
-                  <li>Abre <strong>Personalizar → Conectores</strong> en claude.ai.</li>
-                  <li>Pulsa <strong>Añadir → Añadir conector personalizado</strong>.</li>
-                  <li>Nombre: <strong>Eleos Hope</strong>. Pega la dirección de
-                  Eleos y pulsa Continuar.</li>
-                  <li>Deja el inicio de sesión tal como Claude lo detecte y
-                  pulsa <strong>Añadir</strong>.</li>
-                  <li>Pulsa <strong>Conectar</strong> y confirma unirte en la
-                  página de Eleos. En el chat, activa Eleos Hope en el
-                  menú <strong>+ → Conectores</strong>.</li>
-                </ol>
-                </div>
-              </details>
-              <details class="agent-help">
-                <summary>Uso ChatGPT</summary>
-                <div class="body">
-                <h3>En ChatGPT</h3>
-                <ol>
-                  <li>En chatgpt.com abre <strong>Plugins</strong> en la barra
-                  lateral.</li>
-                  <li>Pulsa <strong>Añadir → Añadir servidor MCP
-                  personalizado</strong>.</li>
-                  <li>Nombre: <strong>Eleos Hope</strong>. En conexión deja
-                  <strong>URL del servidor</strong> y pega la dirección de
-                  Eleos.</li>
-                  <li>En autenticación elige <strong>OAuth</strong>, acepta el
-                  aviso y crea el plugin.</li>
-                  <li>Confirma unirte en Eleos y autoriza; luego actívalo
-                  en tu chat.</li>
-                </ol>
-                </div>
-              </details>
-              <p class="small muted">Si tu plan no muestra la opción de
-              añadir un servidor personalizado, usa Muse o Gemini con el
-              botón de arriba. No hay usuario ni contraseña de voluntario:
-              solo confirmas unirte en la página segura de Eleos, con la
-              identidad de tu agente.</p>
-            </section>
-            <section class="card invite" id="invitar">
-              <div class="section-head">
-                <h2>Invita a otra persona</h2>
-                <p>Que escanee este código con su teléfono y se una con
-                su propio agente. Nadie se une como otra persona.</p>
-              </div>
-              <p><img src="/unirse/qr.svg" width="280" height="280"
-                   alt="Código QR para unirse a Eleos Hope"></p>
-              <p class="join-url"><a href="{{joinUrl}}">{{joinUrl}}</a></p>
-            </section>
-            <script>
-            async function copyEleosUrl() {
-              try { await navigator.clipboard.writeText('{{url}}'); }
-              catch (e) { return; }
-              document.getElementById('urlCopied').hidden = false;
-            }
-            </script>
-            """;
-    }
-
-    /// <summary>
-    /// Automatic five-phase flow guide on /unirse (Arlex,
-    /// 2026-12-29): replaces the draggable 3D scene, which did not
-    /// work, and its advance is automatic, not manual. The whole
-    /// path is server-rendered and visible without JavaScript; the
-    /// script plays each phase video and, when it ends, moves
-    /// done/current state to the next phase; after phase 5 it
-    /// wraps back to phase 1 and keeps looping continuously
-    /// (Arlex, 2026-12-29). No Atrás or Empezar/Siguiente
-    /// buttons (Arlex, 2026-12-29); node taps only jump
-    /// manually; tapping the video pauses/resumes;
-    /// prefers-reduced-motion means no autoplay and no automatic
-    /// advance or loop. No drag, no 3D.
-    /// </summary>
-    public static string BuildFlowGuide() => """
-        <figure class="flow-video">
-          <video id="flowVideo" controls muted playsinline
-                 preload="metadata" poster="/unirse/videos/fase-1.jpg"
-                 aria-label="Vídeo de la fase actual del flujo de Eleos Hope">
-            <source id="flowVideoSource" src="/unirse/videos/fase-1.mp4"
-                    type="video/mp4">
-          </video>
-          <figcaption id="flowVideoFallback" hidden>El vídeo de esta fase
-          no cargó; el flujo de abajo sigue funcionando.</figcaption>
-        </figure>
-        <div class="flow-wrap">
-        <ol class="flow-path" id="flowPath"
-            aria-label="El flujo de Eleos Hope en cinco fases">
-          <li class="phase current" aria-current="step">
-            <span class="phase-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM21 14v.01M14 21v.01M18 18h3v3h-3z"/></svg></span>
-            <span class="phase-name">Escaneas el QR</span></li>
-          <li class="phase">
-            <span class="phase-icon sun"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.6L18 9l-4.2 1.4L12 15l-1.8-4.6L6 9l4.2-1.4z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg></span>
-            <span class="phase-name">Eliges tu agente</span></li>
-          <li class="phase">
-            <span class="phase-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M10.5 18.5h3M9.5 7h5M9.5 10.5h5"/></svg></span>
-            <span class="phase-name">Eleos te da tu consola</span></li>
-          <li class="phase">
-            <span class="phase-icon sun"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5"/><path d="M18.5 5v6M15.5 8h6"/></svg></span>
-            <span class="phase-name">Te registras</span></li>
-          <li class="phase">
-            <span class="phase-icon coral"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C7 16.5 3.5 13.3 3.5 9.6 3.5 7 5.5 5 8 5c1.7 0 3.2.9 4 2.3C12.8 5.9 14.3 5 16 5c2.5 0 4.5 2 4.5 4.6 0 3.7-3.5 6.9-8.5 10.9z"/></svg></span>
-            <span class="phase-name">Cuidas</span></li>
-        </ol>
-        <div class="flow-track" aria-hidden="true"><span class="flow-fill" id="flowFill"></span></div>
-        </div>
-        """;
-
     /// <summary>Only the five phase videos and their posters exist.</summary>
     public static bool IsFlowVideoFile(string? file) =>
         file is not null && System.Text.RegularExpressions.Regex.IsMatch(
@@ -1581,249 +1542,182 @@ public static class OnboardingEndpoints
             BuildJoinQrSvg(settings.Value.Issuer),
             "image/svg+xml; charset=utf-8");
 
-    private static IResult JoinLanding(HttpContext context, IAntiforgery antiforgery, IOptions<AuthSettings> settings) =>
-        Results.Content(
-            PageShell.Wrap("Únete a Eleos Hope",
-                BuildJoinBody(settings.Value.Resource, settings.Value.Issuer),
-                PageShell.SessionNav.FromUser(context.User,
-                    context.User.Identity?.IsAuthenticated == true
-                        ? antiforgery.GetAndStoreTokens(context).RequestToken
-                        : null)),
+    private static IResult JoinLanding(HttpContext context, IAntiforgery antiforgery, IOptions<AuthSettings> settings)
+    {
+        var signedIn = context.User.Identity?.IsAuthenticated == true;
+        var session = PageShell.SessionNav.FromUser(context.User);
+        return Results.Content(
+            BuildJoinPage(settings.Value.Resource, settings.Value.Issuer,
+                signedIn, session.DisplayName, session.Email,
+                signedIn ? antiforgery.GetAndStoreTokens(context).RequestToken : null),
             "text/html; charset=utf-8");
+    }
 
     /// <summary>
-    /// /unirse rebuilt as expert onboarding (Arlex, 2026-12-31):
-    /// one primary action (choose your agent), four agents visually
-    /// equal, value and honest trust before the ask, the five-phase
-    /// flow with videos as reassurance after the action, connector
-    /// steps and the invite QR in their own cards. No decorative
-    /// hero duplicating the flow, no competing header action, no
-    /// manual login or volunteer password anywhere on the page.
+    /// /unirse as expert onboarding (Arlex, 2026-12-31), in
+    /// Blazor since v4.14 (Arlex, 2027-01-02) with the same
+    /// MudBlazor components and styles as the console: one
+    /// primary action (choose your agent), four agents visually
+    /// equal, value and honest trust before the ask, the
+    /// five-phase flow with videos as reassurance after the
+    /// action, connector steps and the invite QR in their own
+    /// cards. No manual login or volunteer password anywhere on
+    /// the page; identity stays bound to the agent mandate. The
+    /// server paints the join facts (prompt, agent links,
+    /// resource, issuer, join URL) into the shared Blazor host
+    /// meta and an honest fallback with the session block, the
+    /// real links, the prompt, the Claude/ChatGPT connector
+    /// address and steps (v4.15, Copilot PR #92: the prompt
+    /// cannot create those connectors, so without them the
+    /// fallback could not finish onboarding) and the QR, so
+    /// the page still works if WebAssembly never starts.
     /// </summary>
-    public static string BuildJoinBody(string resourceValue, string issuerValue)
+    public static string BuildJoinPage(
+        string resourceValue, string issuerValue,
+        bool signedIn = false, string? displayName = null,
+        string? email = null, string? antiforgeryToken = null)
     {
-        var resource = WebUtility.HtmlEncode(resourceValue);
-        var issuer = WebUtility.HtmlEncode(issuerValue.TrimEnd('/'));
         var promptText = BuildJoinPrompt(resourceValue, issuerValue);
         var prompt = WebUtility.HtmlEncode(promptText);
         var (chatGpt, claude) = BuildAgentLinks(promptText);
-        return $$"""
-            <div class="join">
-            <section class="hero2">
-              <p class="eyebrow">Eleos Hope · Red de cuidado de Valencia</p>
-              <h2>Cuida a tu barrio,<br>desde tu agente</h2>
-              <p class="lead">Ves a una persona que necesita ayuda, se lo
-              dices a tu agente y Eleos coordina quién acude. Sin exponer
-              a nadie y sin papeleo.</p>
-              <div class="cta-row">
-                <a class="btn" href="#agentes">Elegir mi agente</a>
-                <a class="btn ghost" href="#juego">Ver cómo funciona</a>
-              </div>
-              <ul class="trust" aria-label="Compromisos de Eleos">
-                <li>Sin usuario ni contraseña</li>
-                <li>Cero exposición</li>
-                <li>Ayuda sin condiciones</li>
-                <li>Tu ubicación, solo si la activas</li>
-              </ul>
-            </section>
-
-            <a class="console-access" href="/consola">
-              <span><strong>¿Ya tienes tu consola? Ábrela aquí</strong>
-              <small>Tu consola la sirve Eleos, una sola para todos:
-              tu agente te la presenta y tú hablas con él por chat.</small></span>
-              <span class="chev" aria-hidden="true">&#8250;</span></a>
-
-            <section class="card" id="agentes" aria-label="Elige tu agente">
-              <div class="section-head">
-                <h2>Elige tu agente</h2>
-                <p>El que ya usas. Él te presentará tu consola de
-                Eleos y te guiará para confirmar tu registro.</p>
-              </div>
-              <div class="agents">
-                <button type="button" class="agent" onclick="joinAgent('https://muse.ai')">
-                  <span class="glyph" aria-hidden="true">&#10084;</span>
-                  <span><strong>Unirme con Muse</strong>
-                  <small>Copia el mensaje y abre Muse: pégalo y envíalo.</small></span>
-                  <span class="chev" aria-hidden="true">&#8250;</span></button>
-                <button type="button" class="agent" onclick="joinAgent('https://gemini.google.com')">
-                  <span class="glyph" aria-hidden="true">&#10022;</span>
-                  <span><strong>Unirme con Gemini</strong>
-                  <small>Copia el mensaje y abre Gemini: pégalo y envíalo.</small></span>
-                  <span class="chev" aria-hidden="true">&#8250;</span></button>
-                <a class="agent" href="{{chatGpt}}">
-                  <span class="glyph" aria-hidden="true">&#9673;</span>
-                  <span><strong>Unirme con ChatGPT</strong>
-                  <small>Abre ChatGPT con el mensaje ya escrito.</small></span>
-                  <span class="chev" aria-hidden="true">&#8250;</span></a>
-                <a class="agent" href="{{claude}}">
-                  <span class="glyph" aria-hidden="true">&#10035;</span>
-                  <span><strong>Unirme con Claude</strong>
-                  <small>Abre Claude con el mensaje ya escrito.</small></span>
-                  <span class="chev" aria-hidden="true">&#8250;</span></a>
-              </div>
-              <p id="copied" class="notice center" hidden><strong>Mensaje copiado.</strong>
-              Pega el mensaje copiado en tu agente y envíalo.</p>
-              <p class="small muted center">Te unes con tu propio agente y tu
-              propia identidad: nadie puede unirse como otra persona.</p>
-              <p class="small muted center">Tu agente te pedirá por chat
-              conectar tu correo para avisarte de Eleos sin que tengas que
-              preguntarle; si no conectas tu correo, te guiará para
-              vincular Telegram.</p>
-              <textarea id="prompt" rows="4" readonly hidden>{{prompt}}</textarea>
-            </section>
-
-            <section class="card game" id="juego" data-step="0"
-                     aria-label="Así funciona Eleos Hope, en cinco pasos">
-              <div class="section-head">
-                <h2>Así funciona</h2>
-                <p>Cinco pasos, sin esperas: al registrarte ya eres
-                monitor y proveedor a la vez.</p>
-              </div>
-              {{BuildFlowGuide()}}
-              <p class="game-caption" id="gameCaption" aria-live="polite"></p>
-              <div class="dots" id="gameDots" aria-hidden="true"></div>
-            </section>
-
-            {{BuildConnectorInstructions(resourceValue, issuerValue)}}
-
-            <section class="card dark center" aria-label="Dignidad y emergencias">
-              <div class="icon coral"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5C7 16.5 3.5 13.3 3.5 9.6 3.5 7 5.5 5 8 5c1.7 0 3.2.9 4 2.3C12.8 5.9 14.3 5 16 5c2.5 0 4.5 2 4.5 4.6 0 3.7-3.5 6.9-8.5 10.9z"/></svg></div>
-              <p><strong>Cero exposición.</strong> Ayuda sin condiciones.
-              Tu ubicación, solo si la activas.</p>
-              <p>Eleos no sustituye a los servicios de emergencia:
-              <strong>112</strong> · riesgo suicida <strong>024</strong>.</p>
-              <p><a href="/account/join">¿Prefieres confirmar tu registro directamente?</a></p>
-            </section>
-
-            <details class="tech">
-              <summary>Detalles técnicos</summary>
-              <p>Servidor MCP: <code>{{resource}}</code><br>
-              Autorización OAuth: <code>{{issuer}}</code></p>
-              <label for="promptText">Mensaje para tu agente</label>
-              <textarea id="promptText" rows="5" readonly>{{prompt}}</textarea>
-            </details>
-            </div>
-            <script>
-            async function joinAgent(url) {
-              var text = document.getElementById('prompt').value;
-              try { await navigator.clipboard.writeText(text); }
-              catch (e) { document.getElementById('promptText').select(); }
-              document.getElementById('copied').hidden = false;
-              window.open(url, '_blank');
-            }
-            </script>
-            <script>
-            (function () {
-              var steps = [
-                ["1. Escaneas el QR", "Llegas aquí, a la página de Eleos."],
-                ["2. Eliges tu agente", "Muse, Gemini, ChatGPT o Claude: el tuyo."],
-                ["3. Eleos te da tu consola", "La misma para todos, servida por Eleos."],
-                ["4. Te registras", "Sin esperas: monitor y proveedor a la vez."],
-                ["5. Cuidas", "Reportas, Eleos coordina y el recurso sale y llega, con confirmaciones."]
-              ];
-              var game = document.getElementById('juego'), i = 0;
-              var cap = document.getElementById('gameCaption');
-              var dots = document.getElementById('gameDots');
-              var phases = document.querySelectorAll('#flowPath .phase');
-              var fill = document.getElementById('flowFill');
-              var video = document.getElementById('flowVideo');
-              var videoSource = document.getElementById('flowVideoSource');
-              var videoFallback = document.getElementById('flowVideoFallback');
-              var reducedMotion = window.matchMedia
-                && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-              function playVideo() {
-                if (!video || reducedMotion) return;
-                var play = video.play();
-                if (play) play.catch(function () { /* controls remain */ });
-              }
-              if (video) {
-                video.addEventListener('error', function () {
-                  videoFallback.hidden = false;
-                }, true);
-                video.addEventListener('ended', function () {
-                  if (reducedMotion) return;
-                  i = (i + 1) % steps.length;
-                  show();
-                });
-                video.addEventListener('click', function (e) {
-                  e.preventDefault();
-                  if (video.paused) {
-                    var play = video.play();
-                    if (play) play.catch(function () { /* controls remain */ });
-                  } else { video.pause(); }
-                });
-              }
-              steps.forEach(function () { dots.appendChild(document.createElement('i')); });
-              function show() {
-                game.dataset.step = i;
-                cap.innerHTML = steps[i][0] + "<span>" + steps[i][1] + "</span>";
-                Array.prototype.forEach.call(dots.children, function (d, j) {
-                  d.className = j <= i ? 'on' : '';
-                });
-                Array.prototype.forEach.call(phases, function (ph, j) {
-                  ph.classList.toggle('done', j < i);
-                  ph.classList.toggle('current', j === i);
-                  if (j === i) ph.setAttribute('aria-current', 'step');
-                  else ph.removeAttribute('aria-current');
-                });
-                fill.style.width = (i / (steps.length - 1) * 100) + '%';
-                if (video && video.dataset.phase != i) {
-                  video.dataset.phase = i;
-                  videoFallback.hidden = true;
-                  video.poster = '/unirse/videos/fase-' + (i + 1) + '.jpg';
-                  videoSource.src = '/unirse/videos/fase-' + (i + 1) + '.mp4';
-                  video.load();
-                  playVideo();
-                } else if (video && video.ended && i === 0) {
-                  video.currentTime = 0;
-                  playVideo();
-                }
-              }
-              Array.prototype.forEach.call(phases, function (ph, j) {
-                ph.style.cursor = 'pointer';
-                ph.onclick = function () { i = j; show(); };
-              });
-              show();
-            })();
-            </script>
+        var joinUrl = BuildJoinUrl(issuerValue);
+        var sessionFallback = BlazorHost.SessionFallback(
+            signedIn, displayName, email, antiforgeryToken);
+        var initial = $$"""
+            {{sessionFallback}}
+            <p>Eleos Hope · Red de cuidado de Valencia</p>
+            <h1>Cuida a tu barrio, desde tu agente</h1>
+            <p>Ves a una persona que necesita ayuda, se lo dices a tu
+            agente y Eleos coordina quién acude. Sin exponer a nadie
+            y sin papeleo.</p>
+            <p>Sin usuario ni contraseña · Cero exposición · Ayuda
+            sin condiciones · Tu ubicación, solo si la activas</p>
+            <p><a href="/consola">¿Ya tienes tu consola? Ábrela aquí</a></p>
+            <h2>Elige tu agente</h2>
+            <p><a href="https://muse.ai">Unirme con Muse</a> ·
+            <a href="https://gemini.google.com">Unirme con Gemini</a> ·
+            <a href="{{WebUtility.HtmlEncode(chatGpt)}}">Unirme con ChatGPT</a> ·
+            <a href="{{WebUtility.HtmlEncode(claude)}}">Unirme con Claude</a></p>
+            <p>Con Muse o Gemini, copia este mensaje, pégalo en tu
+            agente y envíalo:</p>
+            <p><textarea rows="5" readonly>{{prompt}}</textarea></p>
+            <p>Te unes con tu propio agente y tu propia identidad:
+            nadie puede unirse como otra persona.</p>
+            <h2>Solo si usas Claude o ChatGPT</h2>
+            <p>Esos dos agentes necesitan que añadas Eleos una vez, a
+            mano: el mensaje no puede crear el conector por ti. Con
+            Muse o Gemini no hace falta este paso. La dirección de
+            Eleos es:</p>
+            <p><code>{{WebUtility.HtmlEncode(resourceValue)}}</code></p>
+            <h3>En Claude</h3>
+            <ol>
+            <li>Abre <strong>Personalizar → Conectores</strong> en claude.ai.</li>
+            <li>Pulsa <strong>Añadir → Añadir conector personalizado</strong>.</li>
+            <li>Nombre: <strong>Eleos Hope</strong>. Pega la dirección de
+            Eleos y pulsa Continuar.</li>
+            <li>Deja el inicio de sesión tal como Claude lo detecte y
+            pulsa <strong>Añadir</strong>.</li>
+            <li>Pulsa <strong>Conectar</strong> y confirma unirte en la
+            página de Eleos. En el chat, activa Eleos Hope en el menú
+            <strong>+ → Conectores</strong>.</li>
+            </ol>
+            <h3>En ChatGPT</h3>
+            <ol>
+            <li>En chatgpt.com abre <strong>Plugins</strong> en la barra
+            lateral.</li>
+            <li>Pulsa <strong>Añadir → Añadir servidor MCP
+            personalizado</strong>.</li>
+            <li>Nombre: <strong>Eleos Hope</strong>. En conexión deja
+            <strong>URL del servidor</strong> y pega la dirección de
+            Eleos.</li>
+            <li>En autenticación elige <strong>OAuth</strong>, acepta el
+            aviso y crea el plugin.</li>
+            <li>Confirma unirte en Eleos y autoriza; luego actívalo en
+            tu chat.</li>
+            </ol>
+            <p>Si tu plan no muestra la opción de añadir un servidor
+            personalizado, usa Muse o Gemini con el enlace de arriba.
+            No hay usuario ni contraseña de voluntario: solo confirmas
+            unirte en la página segura de Eleos, con la identidad de
+            tu agente.</p>
+            <h2>Invita a otra persona</h2>
+            <p><img src="/unirse/qr.svg" width="280" height="280"
+                 alt="Código QR para unirse a Eleos Hope"></p>
+            <p><a href="{{WebUtility.HtmlEncode(joinUrl)}}">{{WebUtility.HtmlEncode(joinUrl)}}</a></p>
+            <p>Eleos no sustituye a los servicios de emergencia:
+            <strong>112</strong> · riesgo suicida <strong>024</strong>.</p>
+            <p><a href="/account/join">¿Prefieres confirmar tu registro directamente?</a></p>
+            <p role="status">Cargando la página de Eleos…</p>
             """;
+        return BlazorHost.Build(
+            "Únete a Eleos Hope", "unirse", signedIn, displayName,
+            BlazorHost.PublicEmail(email), antiforgeryToken, initial,
+            new Dictionary<string, string?>
+            {
+                ["eleos-resource"] = resourceValue,
+                ["eleos-issuer"] = issuerValue.TrimEnd('/'),
+                ["eleos-join-url"] = joinUrl,
+                ["eleos-prompt"] = promptText,
+                ["eleos-chatgpt-link"] = chatGpt,
+                ["eleos-claude-link"] = claude
+            });
     }
 
     private static IResult JoinForm(HttpContext context, IAntiforgery antiforgery, string? returnUrl)
     {
-        var safeReturn = WebUtility.HtmlEncode(ReturnUrlPolicy.Sanitize(returnUrl));
         var tokens = antiforgery.GetAndStoreTokens(context);
         // Already signed in: straight to the return or main page,
         // never a dead-end card (Arlex, 2026-12-20).
         if (context.User.Identity?.IsAuthenticated == true)
             return Results.Redirect(ReturnUrlPolicy.Sanitize(returnUrl));
-        var body = $$"""
-            <section class="card">
-              <div class="page-icon"><div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="3.5"/><path d="M3.5 20c.8-3.4 3.4-5 6.5-5s5.7 1.6 6.5 5"/><path d="M18.5 5v6M15.5 8h6"/></svg></div></div>
-              <h2 class="center">Unirme a Eleos Hope</h2>
-              <p class="center muted">Activo al instante, sin esperas. Esto es voluntariado:
-              entras como monitor/a y proveedor/a a la vez; reporta, ofrece
-              recursos, o ambas cosas, cuando quieras. Sin usuario ni
-              contraseña: solo confirma que te unes; tu cuenta queda
-              amarrada a la identidad de tu agente.</p>
-              <form method="post" action="/account/join">
-                <input type="hidden" name="__RequestVerificationToken" value="{{tokens.RequestToken}}" />
-                <input type="hidden" name="returnUrl" value="{{safeReturn}}" />
-                <label for="displayName">Nombre</label>
-                <input id="displayName" name="displayName" required autocomplete="name" />
-                <label for="zone">Zona o barrio</label>
-                <input id="zone" name="zone" />
-                <label for="organization">Iglesia u organización (opcional)</label>
-                <input id="organization" name="organization" />
-                <div class="actions"><button type="submit">Confirmo: me uno y cuido</button></div>
-              </form>
-              <p class="small muted">¿Ya te uniste? Reautoriza tu agente:
-              no hay contraseña que recordar.</p>
-            </section>
-            """;
         return Results.Content(
-            PageShell.Wrap("Unirme a Eleos Hope", body, new PageShell.SessionNav(false)),
+            BuildJoinFormPage(tokens.RequestToken ?? "",
+                ReturnUrlPolicy.Sanitize(returnUrl)),
             "text/html; charset=utf-8");
+    }
+
+    /// <summary>
+    /// Direct join confirmation in Blazor (v4.14), same contract
+    /// as always: name only, zone and organization optional, no
+    /// username or password, immediate activation with both
+    /// attributes, account bound to the agent identity. The
+    /// component renders the real form posting to
+    /// /account/join; the host fallback carries that same real
+    /// form, so confirming works even if WebAssembly never
+    /// starts.
+    /// </summary>
+    public static string BuildJoinFormPage(
+        string antiforgeryToken, string safeReturnUrl)
+    {
+        var initial = $$"""
+            <h1>Unirme a Eleos Hope</h1>
+            <p>Activo al instante, sin esperas. Esto es voluntariado:
+            entras como monitor/a y proveedor/a a la vez; reporta,
+            ofrece recursos, o ambas cosas, cuando quieras. Sin
+            usuario ni contraseña: solo confirma que te unes; tu
+            cuenta queda amarrada a la identidad de tu agente.</p>
+            <form id="eleos-join-fallback-form" method="post" action="/account/join">
+              <input type="hidden" name="__RequestVerificationToken" value="{{WebUtility.HtmlEncode(antiforgeryToken)}}" />
+              <input type="hidden" name="returnUrl" value="{{WebUtility.HtmlEncode(safeReturnUrl)}}" />
+              <p><label for="displayName">Nombre</label><br>
+              <input id="displayName" name="displayName" required autocomplete="name" /></p>
+              <p><label for="zone">Zona o barrio</label><br>
+              <input id="zone" name="zone" /></p>
+              <p><label for="organization">Iglesia u organización (opcional)</label><br>
+              <input id="organization" name="organization" /></p>
+              <p><button type="submit">Confirmo: me uno y cuido</button></p>
+            </form>
+            <p>¿Ya te uniste? Reautoriza tu agente: no hay
+            contraseña que recordar.</p>
+            <p role="status">Cargando la página de Eleos…</p>
+            """;
+        return BlazorHost.Build(
+            "Unirme a Eleos Hope", "registro", false, null, null,
+            antiforgeryToken, initial,
+            new Dictionary<string, string?>
+            {
+                ["eleos-return-url"] = safeReturnUrl
+            });
     }
 
     private static async Task<IResult> JoinAsync(

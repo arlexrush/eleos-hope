@@ -838,3 +838,123 @@ de caso ni notas.
   fraude. La data de zona puede delatar en desgloses muy
   pequeños: por eso la supresión de celdas con
   complementaria, no un mínimo que cierre la respuesta.
+
+## Página Blazor (2027-01-02, spec v4.14, C-39)
+
+La página de Eleos pasa a Blazor por decisión de Arlex, con los
+mismos componentes y estilos MudBlazor de la consola y el mismo
+estado reactivo: cada componente reacciona a su propio estado y
+al estado general de la app.
+
+- Una sola app WebAssembly (`src/EleosHope.Console`) sirve
+  consola, página de llegada (`/`), `/unirse`, estado del
+  servicio (`/estado`) y confirmación directa de registro
+  (`/account/join`). El servidor pinta en el host compartido
+  (`BlazorHost`) qué página es (`eleos-page`) y los hechos
+  confirmados —sesión, nombre, correo, token antiforgery y,
+  en /unirse, prompt, enlaces de agente, recurso, issuer y URL
+  de unión— en meta que los componentes leen una vez; la
+  identidad nunca se sondea y ninguna credencial llega al
+  cliente.
+- Componentes de página: `EleosRoot` (elige página por el
+  host), `PaginaHeader` (identidad y acciones de sesión, con
+  los formularios reales de cierre), `LandingPage`,
+  `StatusPage`, `JoinPage`, `AgentChoice` (cuatro agentes
+  iguales; Muse y Gemini copian el mensaje y abren, ChatGPT y
+  Claude abren con el mensaje precargado), `FlowGuide` (cinco
+  fases con vídeo, avance automático en bucle, sin botones
+  Atrás ni Empezar/Siguiente, `prefers-reduced-motion` sin
+  autoplay), `ConnectorHelp` (pasos Claude/ChatGPT y QR de
+  invitación a /unirse) y `JoinFormPage`.
+- Contratos intactos: QR a `/unirse`, cuatro botones de agente
+  iguales, registro con nombre solo y zona/organización
+  opcionales, activación inmediata, ambos atributos por
+  defecto, identidad amarrada al mandato, sin login manual
+  como otro usuario, cada botón a su endpoint real y nada
+  simulado. El formulario de confirmación es un formulario
+  real que publica a `/account/join` con token antiforgery y
+  returnUrl saneado.
+- Fallback honesto del host: contenido pintado por el servidor
+  con enlaces reales —y el formulario real en la
+  confirmación— dentro de `#app`, sustituido por Blazor al
+  arrancar; si WebAssembly no arranca, la persona sigue
+  pudiendo unirse, confirmar o abrir su consola. Sin
+  JavaScript, el `noscript` dice lo mismo con enlaces.
+- Límites honestos: login de cuentas legadas/Administrator,
+  consentimiento OAuth y sala situacional siguen en HTML del
+  servidor (`PageShell`); no eran parte de esta slice. La
+  primera carga descarga el runtime WebAssembly, después
+  caché. No probado en vivo en teléfono hasta que Arlex
+  actualice su PC y lo abra por el túnel.
+
+## Correcciones Copilot PR #92 (2027-01-02, spec v4.15, C-40)
+
+La página Blazor de la v4.14 no arrancaba en las páginas
+públicas y su fallback dejaba huecos; Copilot lo vio tras la
+fusión y se corrige sin cambiar contratos:
+
+- Todas las páginas usan base `/consola/`, donde se sirve el
+  runtime WebAssembly; con base `/` Blazor lo pedía en
+  `/_framework/` y la llegada, `/unirse`, estado y
+  confirmación se quedaban en el fallback. Los enlaces de
+  fragmento van absolutos por página (`/#contenido`,
+  `/unirse#contenido`), nunca `#contenido` a secas, que con
+  esa base sacaba de la página.
+- El fallback pintado por el servidor de llegada, `/unirse`
+  y estado lleva la identidad y los formularios reales de
+  cambiar de cuenta y cerrar sesión con antiforgery —los
+  mismos de `PaginaHeader`—, para que con sesión iniciada
+  nadie quede atrapado si WebAssembly no arranca o no hay
+  JavaScript; anónimo, «Sin sesión» con Entrar y
+  Registrarme. La consola no los lleva: su encabezado sigue
+  siendo logo y usuario autenticado.
+- El fallback de `/unirse` lleva la dirección MCP y los
+  pasos de conector de Claude y ChatGPT, porque el mensaje
+  no puede crear esos conectores: sin ellos, sin Blazor no
+  se podía completar la unión por esos agentes.
+- Lo escrito en el formulario de reserva de la confirmación
+  mientras descarga WebAssembly se captura en el puente JS
+  antes de que Blazor lo sustituya y `JoinFormPage` arranca
+  con esos valores —y devuelve el foco al campo—, en vez de
+  empezar vacío y deshabilitar la confirmación.
+- Sigue sin probarse en vivo en teléfono hasta que Arlex
+  actualice su PC y lo abra por el túnel.
+
+## Correcciones Copilot PR #93 (2027-01-02, spec v4.16, C-41)
+
+La base `/consola/` de la v4.15 dejaba fuera las URL públicas
+y Blazor se negaba a arrancar en ellas («The URI … is not
+contained by the base URI …»); Copilot lo vio tras la fusión
+y se corrige sin cambiar contratos:
+
+- La base contiene la URL de cada página: `/` en las
+  públicas (llegada, `/unirse`, `/estado` y
+  `/account/join`) y `/consola/` en la consola. Los recursos
+  WebAssembly se sirven y se configuran por separado desde
+  `/consola/`: el script de framework carga con
+  `autostart="false"` y el arranque explícito
+  (`Blazor.start`) mapea cada recurso `_framework/…` a
+  `/consola/_framework/…` con `loadBootResource`, sin pedir
+  nunca `/_framework/` en la raíz. Los enlaces de fragmento
+  siguen absolutos por página.
+- El foco del formulario de reserva se devuelve al campo en
+  cuanto existe un identificador pendiente, consumido una
+  sola vez antes de la llamada JS y sin depender del primer
+  render: el borrador llega de forma asíncrona y el primer
+  render puede completarse con el identificador aún vacío.
+- El puente JS captura también `document.activeElement` al
+  inicializar el borrador: si la persona ya escribía cuando
+  el script terminó de descargarse, su `focusin` ocurrió
+  antes de registrar el listener y el foco se perdía.
+- Sigue sin probarse en vivo en teléfono hasta que Arlex
+  actualice su PC y lo abra por el túnel.
+
+## Corrección Copilot PR #94 (2027-01-02, spec v4.17, C-42)
+
+El checklist conservaba dos reglas de bases aparentemente
+vigentes: C-40 pedía base `/consola/` en todas las páginas y
+C-41, base `/` en las públicas y `/consola/` en la consola.
+Se aclara sin cambiar el comportamiento: la regla de bases de
+C-41 sustituye la regla de bases de C-40; el resto de C-40
+—fragmentos absolutos, fallbacks con sesión y conector, y no
+perder lo escrito en el formulario de reserva— sigue vigente.

@@ -1,0 +1,134 @@
+@inject ConsoleApi Api
+
+@* Five-phase flow guide (Arlex, 2026-12-29): whole path
+   visible, current phase highlighted, done phases marked, each
+   phase video served by Eleos from SeaweedFS. Advance is
+   automatic when a phase video ends and wraps from phase 5
+   back to phase 1, looping continuously; no Atrás or
+   Empezar/Siguiente buttons, node taps only jump manually,
+   tapping the video pauses/resumes, prefers-reduced-motion
+   means no autoplay and no automatic advance. No drag, no 3D.
+   Phase is this component's own state; a video that does not
+   load says so and the flow below keeps working. *@
+<section class="eleos-section" id="juego" data-step="@_phase"
+         aria-label="Así funciona Eleos Hope, en cinco pasos">
+    <MudCard Class="pa-4 eleos-center">
+        <MudText Typo="Typo.h5">Así funciona</MudText>
+        <MudText Class="eleos-muted">
+            Cinco pasos, sin esperas: al registrarte ya eres
+            monitor y proveedor a la vez.
+        </MudText>
+        <figure class="eleos-flow-figure">
+            <video @key="_phase" id="flowVideo" class="eleos-flow-video"
+                   controls muted playsinline preload="metadata"
+                   poster="@($"/unirse/videos/fase-{_phase + 1}.jpg")"
+                   src="@($"/unirse/videos/fase-{_phase + 1}.mp4")"
+                   aria-label="Vídeo de la fase actual del flujo de Eleos Hope"
+                   @onended="OnVideoEndedAsync"
+                   @onclick="OnVideoTapAsync" @onclick:preventDefault
+                   @onerror="OnVideoError"></video>
+            @if (_videoFailed)
+            {
+                <figcaption class="eleos-muted">
+                    El vídeo de esta fase no cargó; el flujo de
+                    abajo sigue funcionando.
+                </figcaption>
+            }
+        </figure>
+        <div class="eleos-flow-wrap">
+            <ol class="eleos-flow-path" id="flowPath"
+                aria-label="El flujo de Eleos Hope en cinco fases">
+                @for (var i = 0; i < Phases.Length; i++)
+                {
+                    var index = i;
+                    <li class="eleos-phase @(index < _phase ? "done" : index == _phase ? "current" : "")"
+                        aria-current="@(index == _phase ? "step" : null)"
+                        @onclick="() => ShowPhaseAsync(index)">
+                        <span class="eleos-phase-icon @Phases[index].Tone"
+                              aria-hidden="true">@Phases[index].Glyph</span>
+                        <span class="eleos-phase-name">@Phases[index].Name</span>
+                    </li>
+                }
+            </ol>
+            <div class="eleos-flow-track" aria-hidden="true">
+                <span class="eleos-flow-fill"
+                      style="width:@(_phase * 25)%"></span>
+            </div>
+        </div>
+        <p class="eleos-game-caption" aria-live="polite">
+            @Phases[_phase].Caption
+            <span>@Phases[_phase].Detail</span>
+        </p>
+        <div class="eleos-dots" aria-hidden="true">
+            @for (var i = 0; i < Phases.Length; i++)
+            {
+                <i class="@(i <= _phase ? "on" : "")"></i>
+            }
+        </div>
+    </MudCard>
+</section>
+
+@code {
+    private sealed record Phase(
+        string Name, string Glyph, string Tone,
+        string Caption, string Detail);
+
+    private static readonly Phase[] Phases =
+    [
+        new("Escaneas el QR", "▦", "",
+            "1. Escaneas el QR",
+            "Llegas aquí, a la página de Eleos."),
+        new("Eliges tu agente", "✦", "sun",
+            "2. Eliges tu agente",
+            "Muse, Gemini, ChatGPT o Claude: el tuyo."),
+        new("Eleos te da tu consola", "▤", "",
+            "3. Eleos te da tu consola",
+            "La misma para todos, servida por Eleos."),
+        new("Te registras", "＋", "sun",
+            "4. Te registras",
+            "Sin esperas: monitor y proveedor a la vez."),
+        new("Cuidas", "❤", "coral",
+            "5. Cuidas",
+            "Reportas, Eleos coordina y el recurso sale y llega, con confirmaciones.")
+    ];
+
+    private int _phase;
+    private bool _videoFailed;
+    private bool _reducedMotion;
+    private bool _playOnRender;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _reducedMotion = await Api.ReducedMotionAsync();
+        _playOnRender = !_reducedMotion;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_playOnRender)
+            return;
+        _playOnRender = false;
+        await Api.VideoPlayAsync("flowVideo");
+    }
+
+    private async Task ShowPhaseAsync(int index)
+    {
+        _phase = index;
+        _videoFailed = false;
+        _playOnRender = !_reducedMotion;
+        StateHasChanged();
+        await Task.CompletedTask;
+    }
+
+    private async Task OnVideoEndedAsync()
+    {
+        if (_reducedMotion)
+            return;
+        await ShowPhaseAsync((_phase + 1) % Phases.Length);
+    }
+
+    private async Task OnVideoTapAsync() =>
+        await Api.VideoToggleAsync("flowVideo");
+
+    private void OnVideoError() => _videoFailed = true;
+}

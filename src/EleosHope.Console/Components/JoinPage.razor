@@ -1,0 +1,101 @@
+@inject ConsoleState State
+@inject ConsoleApi Api
+@implements IDisposable
+
+@* /unirse in Blazor (v4.14), same expert onboarding as the
+   hand-written page (Arlex, 2026-12-31): one primary action
+   (choose your agent), four agents visually equal, value and
+   honest trust before the ask, the five-phase flow with videos
+   after the action, connector steps and the invite QR in their
+   own cards, dignity and emergencies at the end, technical
+   details collapsed. No manual login or volunteer password
+   anywhere; identity bound to the agent mandate. *@
+<PaginaHeader Session="State.Session" />
+<main class="eleos-main">
+    @* Absolute fragment: the host base is /consola/ on every
+       page (v4.15), so a bare #contenido would leave /unirse. *@
+    <a class="eleos-skip" href="/unirse#contenido">Saltar al contenido</a>
+    <div class="eleos-join" id="contenido">
+        <section class="eleos-hero">
+            <p class="eleos-eyebrow">Eleos Hope · Red de cuidado de Valencia</p>
+            <h1>Cuida a tu barrio,<br />desde tu agente</h1>
+            <p class="eleos-lead">
+                Ves a una persona que necesita ayuda, se lo dices
+                a tu agente y Eleos coordina quién acude. Sin
+                exponer a nadie y sin papeleo.
+            </p>
+            <div class="eleos-cta-row">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                           OnClick="() => Api.ScrollToIdAsync(AgentesId)">
+                    Elegir mi agente
+                </MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Secondary"
+                           OnClick="() => Api.ScrollToIdAsync(JuegoId)">
+                    Ver cómo funciona
+                </MudButton>
+            </div>
+            <ul class="eleos-trust" aria-label="Compromisos de Eleos">
+                <li>Sin usuario ni contraseña</li>
+                <li>Cero exposición</li>
+                <li>Ayuda sin condiciones</li>
+                <li>Tu ubicación, solo si la activas</li>
+            </ul>
+        </section>
+
+        <a class="eleos-console-access" href="/consola">
+            <span>
+                <strong>¿Ya tienes tu consola? Ábrela aquí</strong>
+                <small>Tu consola la sirve Eleos, una sola para
+                todos: tu agente te la presenta y tú hablas con
+                él por chat.</small>
+            </span>
+            <span class="eleos-chev" aria-hidden="true">&#8250;</span>
+        </a>
+
+        <AgentChoice />
+        <FlowGuide />
+        <ConnectorHelp />
+
+        <section class="eleos-section" aria-label="Dignidad y emergencias">
+            <MudCard Class="pa-4 eleos-dark eleos-center">
+                <div class="eleos-icon coral" aria-hidden="true">&#10084;</div>
+                <p>
+                    <strong>Cero exposición.</strong> Ayuda sin
+                    condiciones. Tu ubicación, solo si la activas.
+                </p>
+                <p>
+                    Eleos no sustituye a los servicios de
+                    emergencia: <strong>112</strong> · riesgo
+                    suicida <strong>024</strong>.
+                </p>
+                <p>
+                    <a href="/account/join">¿Prefieres confirmar tu registro directamente?</a>
+                </p>
+            </MudCard>
+        </section>
+
+        <details class="eleos-tech">
+            <summary>Detalles técnicos</summary>
+            <p>
+                Servidor MCP: <code>@State.Session?.Resource</code><br />
+                Autorización OAuth: <code>@State.Session?.Issuer</code>
+            </p>
+            <label for="promptText">Mensaje para tu agente</label>
+            <textarea id="promptText" class="eleos-textarea" rows="5"
+                      readonly>@State.Session?.Prompt</textarea>
+        </details>
+    </div>
+</main>
+<PaginaFooter />
+
+@code {
+    private const string AgentesId = "agentes";
+    private const string JuegoId = "juego";
+
+    protected override void OnInitialized() =>
+        State.Changed += OnStateChanged;
+
+    private void OnStateChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => State.Changed -= OnStateChanged;
+}

@@ -33,6 +33,7 @@ public sealed class ConsoleEndpointsTests
 
         Assert.Contains("<title>Mi consola · Eleos Hope</title>", page);
         Assert.Contains("<base href=\"/consola/\">", page);
+        Assert.Contains("name=\"eleos-page\" content=\"consola\"", page);
         Assert.Contains("name=\"eleos-signed-in\" content=\"1\"", page);
         Assert.Contains("name=\"eleos-display-name\" content=\"Arlex\"", page);
         Assert.Contains("name=\"eleos-email\" content=\"arlex@example.org\"", page);
@@ -68,7 +69,7 @@ public sealed class ConsoleEndpointsTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("4.13", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.17", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("frontend de la consola en Blazor", flat);
         Assert.Contains("MudBlazor", flat);
         Assert.Contains("estado reactivo", flat);

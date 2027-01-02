@@ -1,0 +1,33 @@
+@inject ConsoleState State
+@implements IDisposable
+
+@* Human service-status page behind «Estado del servicio»:
+   the link used to land on raw JSON and feel like it went
+   nowhere; /health stays the machine probe. *@
+<PaginaHeader Session="State.Session" />
+<main class="eleos-main">
+    <MudCard Class="pa-4 eleos-center">
+        <div class="eleos-icon coral" aria-hidden="true">&#10084;</div>
+        <MudText Typo="Typo.h5">Eleos está en marcha</MudText>
+        <MudText Class="eleos-muted">
+            El servicio responde. Si tu agente no conecta, revisa
+            que Eleos y el túnel estén encendidos en tu ordenador.
+        </MudText>
+        <div class="eleos-actions">
+            <MudButton Href="/" Variant="Variant.Filled"
+                       Color="Color.Primary">
+                Volver a la consola
+            </MudButton>
+        </div>
+    </MudCard>
+</main>
+<PaginaFooter />
+
+@code {
+    protected override void OnInitialized() =>
+        State.Changed += OnStateChanged;
+
+    private void OnStateChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => State.Changed -= OnStateChanged;
+}

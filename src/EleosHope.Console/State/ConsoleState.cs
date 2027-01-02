@@ -49,7 +49,9 @@ public sealed class ConsoleState(ConsoleApi api)
     {
         Session = await api.SessionAsync();
         Notify();
-        if (Session.SignedIn)
+        // The landing and join pages share this state but never
+        // load console data: incidents belong to /consola alone.
+        if (Session.SignedIn && Session.Page == "consola")
             await RefreshIncidentsAsync();
     }
 
