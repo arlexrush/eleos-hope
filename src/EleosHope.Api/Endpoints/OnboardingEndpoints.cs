@@ -58,7 +58,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "4.16";
+    public const string ConsoleSpecVersion = "4.17";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -489,6 +489,10 @@ public static class OnboardingEndpoints
             primer render, y el puente JS captura también
             el elemento activo al inicializar, por si la
             persona ya escribía antes de que cargara.
+            La v4.17 (2027-01-02, corrección Copilot
+            PR #94) aclara el checklist: la regla de
+            bases de C-41 sustituye la regla de bases de
+            C-40; el resto de C-40 sigue vigente.
             **Si algo no está en la especificación, no se
             inventa, se pregunta.**
 
@@ -1245,13 +1249,18 @@ public static class OnboardingEndpoints
                   conserva su alcance territorial real y
                   el agente lo lee antes de afirmar
                   cobertura.
+            - [ ] C-42 Corrección Copilot PR #94: la
+                  regla de bases de C-41 sustituye la
+                  regla de bases de C-40; el resto de
+                  C-40 sigue vigente.
             - [ ] C-41 Correcciones Copilot PR #93: base
                   «/» en las páginas públicas (/, /unirse,
                   /estado, /account/join) y «/consola/» en
                   la consola, con los recursos WebAssembly
                   servidos y configurados desde
                   «/consola/» mediante loadBootResource
-                  para que Blazor arranque en todas; el
+                  para que Blazor arranque en todas; esta
+                  regla de bases sustituye la de C-40; el
                   foco se restaura en cuanto existe un
                   identificador pendiente, una sola vez y
                   sin depender del primer render; el
@@ -1259,13 +1268,15 @@ public static class OnboardingEndpoints
                   inicializar el borrador.
             - [ ] C-40 Correcciones Copilot PR #92: base
                   «/consola/» en todas las páginas para que
-                  Blazor arranque y fragmentos absolutos por
-                  página; fallback autenticado con identidad
-                  y formularios reales de cambiar de cuenta
-                  y cerrar sesión; fallback de /unirse con
-                  dirección MCP y pasos de conector Claude
-                  y ChatGPT; lo escrito en el formulario de
-                  reserva no se pierde al arrancar Blazor.
+                  Blazor arranque (regla de bases sustituida
+                  por C-41; el resto de C-40 sigue vigente)
+                  y fragmentos absolutos por página; fallback
+                  autenticado con identidad y formularios
+                  reales de cambiar de cuenta y cerrar
+                  sesión; fallback de /unirse con dirección
+                  MCP y pasos de conector Claude y ChatGPT;
+                  lo escrito en el formulario de reserva no
+                  se pierde al arrancar Blazor.
             - [ ] C-39 Página Blazor: llegada, /unirse,
                   estado y confirmación directa en Blazor
                   con los mismos componentes MudBlazor y

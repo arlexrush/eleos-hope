@@ -69,7 +69,7 @@ public sealed class ConsoleEndpointsTests
         var flat = string.Join(" ", spec.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
-        Assert.Equal("4.16", OnboardingEndpoints.ConsoleSpecVersion);
+        Assert.Equal("4.17", OnboardingEndpoints.ConsoleSpecVersion);
         Assert.Contains("frontend de la consola en Blazor", flat);
         Assert.Contains("MudBlazor", flat);
         Assert.Contains("estado reactivo", flat);

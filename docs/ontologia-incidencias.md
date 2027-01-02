@@ -948,3 +948,13 @@ y se corrige sin cambiar contratos:
   antes de registrar el listener y el foco se perdía.
 - Sigue sin probarse en vivo en teléfono hasta que Arlex
   actualice su PC y lo abra por el túnel.
+
+## Corrección Copilot PR #94 (2027-01-02, spec v4.17, C-42)
+
+El checklist conservaba dos reglas de bases aparentemente
+vigentes: C-40 pedía base `/consola/` en todas las páginas y
+C-41, base `/` en las públicas y `/consola/` en la consola.
+Se aclara sin cambiar el comportamiento: la regla de bases de
+C-41 sustituye la regla de bases de C-40; el resto de C-40
+—fragmentos absolutos, fallbacks con sesión y conector, y no
+perder lo escrito en el formulario de reserva— sigue vigente.
