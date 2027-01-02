@@ -3,11 +3,14 @@
 
 @* One Blazor app for every page Eleos serves itself (Arlex,
    2027-01-02, spec v4.14): console, landing, /unirse, status
-   and the direct join confirmation. The server paints which
-   page this host is into meta; this root reads the shared
-   state once and renders that page's components. Navigation
-   between pages stays real links to real endpoints, each host
-   painting its own confirmed session facts. *@
+   and the direct join confirmation; since v4.18 also the
+   legacy/Administrator login, the OAuth consent and its
+   notice pages, and the Administrator situational room. The
+   server paints which page this host is into meta; this root
+   reads the shared state once and renders that page's
+   components. Navigation between pages stays real links to
+   real endpoints, each host painting its own confirmed
+   session facts. *@
 @if (State.Session is null)
 {
     <main class="eleos-main">
@@ -29,6 +32,23 @@ else if (State.Session.Page == "estado")
 else if (State.Session.Page == "registro")
 {
     <JoinFormPage />
+}
+else if (State.Session.Page == "entrar")
+{
+    <LoginPage />
+}
+else if (State.Session.Page == "autorizar")
+{
+    <ConsentPage />
+}
+else if (State.Session.Page == "sala")
+{
+    <SituationRoomPage />
+}
+else if (State.Session.Page is "agente-dueno"
+    or "agente-registro" or "sala-sin-permiso")
+{
+    <NoticePage />
 }
 else
 {

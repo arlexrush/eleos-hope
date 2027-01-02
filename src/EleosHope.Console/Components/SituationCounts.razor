@@ -1,0 +1,23 @@
+@* Counted kinds of the situational room as badges, labels
+   from the shared Labels table; an empty list renders
+   nothing, never an invented zero. *@
+@if (Counts is { Count: > 0 })
+{
+    @if (!string.IsNullOrWhiteSpace(Title))
+    {
+        <p class="eleos-muted">@Title</p>
+    }
+    <p>
+        @foreach (var count in Counts)
+        {
+            <span class="eleos-badge eleos-count-badge">
+                @Labels.CountKind(count.Kind): @count.Count
+            </span>
+        }
+    </p>
+}
+
+@code {
+    [Parameter] public List<SituationCount>? Counts { get; set; }
+    [Parameter] public string? Title { get; set; }
+}
