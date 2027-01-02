@@ -2,11 +2,8 @@
 <MudPopoverProvider />
 <MudDialogProvider />
 <MudSnackbarProvider />
-<Router AppAssembly="@typeof(App).Assembly">
-    <Found Context="routeData">
-        <RouteView RouteData="@routeData" />
-    </Found>
-    <NotFound>
-        <ConsolePage />
-    </NotFound>
-</Router>
+@* No router: the server host says which page this is
+   (eleos-page meta) and EleosRoot renders it. Page-to-page
+   navigation is real links to real endpoints, so every host
+   paints its own confirmed session facts. *@
+<EleosRoot />

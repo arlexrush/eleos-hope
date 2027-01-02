@@ -1,4 +1,3 @@
-@page "/"
 @inject ConsoleState State
 @inject ConsoleApi Api
 @implements IDisposable
@@ -50,10 +49,11 @@
 @code {
     private readonly CancellationTokenSource _polling = new();
 
-    protected override async Task OnInitializedAsync()
+    protected override void OnInitialized()
     {
+        // EleosRoot already initialized the shared state; this
+        // page only subscribes and starts the silent poll.
         State.Changed += OnStateChanged;
-        await State.InitializeAsync();
         _ = PollAsync(_polling.Token);
     }
 

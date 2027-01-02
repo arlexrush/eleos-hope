@@ -1,0 +1,48 @@
+@inject ConsoleState State
+@implements IDisposable
+
+@* One Blazor app for every page Eleos serves itself (Arlex,
+   2027-01-02, spec v4.14): console, landing, /unirse, status
+   and the direct join confirmation. The server paints which
+   page this host is into meta; this root reads the shared
+   state once and renders that page's components. Navigation
+   between pages stays real links to real endpoints, each host
+   painting its own confirmed session facts. *@
+@if (State.Session is null)
+{
+    <main class="eleos-main">
+        <p class="eleos-estado" role="status">Cargando Eleos…</p>
+    </main>
+}
+else if (State.Session.Page == "inicio")
+{
+    <LandingPage />
+}
+else if (State.Session.Page == "unirse")
+{
+    <JoinPage />
+}
+else if (State.Session.Page == "estado")
+{
+    <StatusPage />
+}
+else if (State.Session.Page == "registro")
+{
+    <JoinFormPage />
+}
+else
+{
+    <ConsolePage />
+}
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        State.Changed += OnStateChanged;
+        await State.InitializeAsync();
+    }
+
+    private void OnStateChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => State.Changed -= OnStateChanged;
+}

@@ -1,0 +1,54 @@
+@* Page header (landing, /unirse, status, join confirmation):
+   same identity as the console header, plus the session actions
+   where they always sat (Arlex, 2026-12-20): Entrar /
+   Registrarme when anonymous, Cambiar de cuenta / Cerrar sesión
+   when signed in, who is signed in always visible or an
+   explicit «Sin sesión» (2026-12-29), so nobody acts thinking
+   they are another account. Logout is the real form post to
+   /account/logout with the antiforgery token the server
+   painted; no manual volunteer login is introduced here. *@
+<header class="eleos-header">
+    <div class="eleos-brand eleos-brand-wide">
+        <span class="eleos-mark" aria-hidden="true">&#10084;</span>
+        <span class="eleos-brand-text">
+            <span class="eleos-name">Eleos Hope
+                <span class="eleos-badge">Red Valencia</span></span>
+            <small>Misericordia que se mueve · Privacidad y dignidad primero</small>
+        </span>
+        <a class="eleos-header-link" href="/consola">Mi consola</a>
+    </div>
+    <nav class="eleos-session" aria-label="Sesión">
+        @if (Session is { SignedIn: true })
+        {
+            <span class="eleos-session-user">
+                @if (!string.IsNullOrWhiteSpace(Session.DisplayName))
+                {
+                    <strong>@Session.DisplayName</strong>
+                }
+                @(string.IsNullOrWhiteSpace(Session.Email)
+                    ? "Sesión activa" : Session.Email)
+            </span>
+            <form method="post" action="/account/logout">
+                <input type="hidden" name="__RequestVerificationToken"
+                       value="@Session.AntiforgeryToken" />
+                <input type="hidden" name="returnUrl" value="/account/login" />
+                <button type="submit" class="eleos-header-link">Cambiar de cuenta</button>
+            </form>
+            <form method="post" action="/account/logout">
+                <input type="hidden" name="__RequestVerificationToken"
+                       value="@Session.AntiforgeryToken" />
+                <button type="submit" class="eleos-header-link">Cerrar sesión</button>
+            </form>
+        }
+        else
+        {
+            <span class="eleos-session-user">Sin sesión</span>
+            <a class="eleos-header-link" href="/account/login">Entrar</a>
+            <a class="eleos-header-link" href="/account/join">Registrarme</a>
+        }
+    </nav>
+</header>
+
+@code {
+    [Parameter] public ConsoleSession? Session { get; set; }
+}
