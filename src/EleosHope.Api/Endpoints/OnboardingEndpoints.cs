@@ -58,7 +58,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "4.14";
+    public const string ConsoleSpecVersion = "4.15";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -456,6 +456,21 @@ public static class OnboardingEndpoints
             contenido honesto con enlaces reales —y el
             formulario real en la confirmación— por si
             WebAssembly no arranca.
+            La v4.15 (2027-01-02, correcciones Copilot
+            PR #92) hace que esa página arranque de verdad
+            y que su fallback no deje a nadie atrapado:
+            todas las páginas usan base «/consola/», donde
+            se sirve el runtime, y los enlaces de fragmento
+            van absolutos por página («/#contenido»,
+            «/unirse#contenido»); el fallback de llegada,
+            /unirse y estado lleva la identidad y los
+            formularios reales de cambiar de cuenta y
+            cerrar sesión con antiforgery, y el de /unirse
+            la dirección MCP y los pasos de conector de
+            Claude y ChatGPT; lo escrito en el formulario
+            de reserva de la confirmación se captura antes
+            de que Blazor lo sustituya y el componente
+            arranca con esos valores, sin perderlos.
             **Si algo no está en la especificación, no se
             inventa, se pregunta.**
 
@@ -1212,6 +1227,15 @@ public static class OnboardingEndpoints
                   conserva su alcance territorial real y
                   el agente lo lee antes de afirmar
                   cobertura.
+            - [ ] C-40 Correcciones Copilot PR #92: base
+                  «/consola/» en todas las páginas para que
+                  Blazor arranque y fragmentos absolutos por
+                  página; fallback autenticado con identidad
+                  y formularios reales de cambiar de cuenta
+                  y cerrar sesión; fallback de /unirse con
+                  dirección MCP y pasos de conector Claude
+                  y ChatGPT; lo escrito en el formulario de
+                  reserva no se pierde al arrancar Blazor.
             - [ ] C-39 Página Blazor: llegada, /unirse,
                   estado y confirmación directa en Blazor
                   con los mismos componentes MudBlazor y
@@ -1500,9 +1524,12 @@ public static class OnboardingEndpoints
     /// the page; identity stays bound to the agent mandate. The
     /// server paints the join facts (prompt, agent links,
     /// resource, issuer, join URL) into the shared Blazor host
-    /// meta and an honest fallback with the real links, the QR
-    /// and the prompt, so the page still works if WebAssembly
-    /// never starts.
+    /// meta and an honest fallback with the session block, the
+    /// real links, the prompt, the Claude/ChatGPT connector
+    /// address and steps (v4.15, Copilot PR #92: the prompt
+    /// cannot create those connectors, so without them the
+    /// fallback could not finish onboarding) and the QR, so
+    /// the page still works if WebAssembly never starts.
     /// </summary>
     public static string BuildJoinPage(
         string resourceValue, string issuerValue,
@@ -1513,7 +1540,10 @@ public static class OnboardingEndpoints
         var prompt = WebUtility.HtmlEncode(promptText);
         var (chatGpt, claude) = BuildAgentLinks(promptText);
         var joinUrl = BuildJoinUrl(issuerValue);
+        var sessionFallback = BlazorHost.SessionFallback(
+            signedIn, displayName, email, antiforgeryToken);
         var initial = $$"""
+            {{sessionFallback}}
             <p>Eleos Hope · Red de cuidado de Valencia</p>
             <h1>Cuida a tu barrio, desde tu agente</h1>
             <p>Ves a una persona que necesita ayuda, se lo dices a tu
@@ -1532,6 +1562,43 @@ public static class OnboardingEndpoints
             <p><textarea rows="5" readonly>{{prompt}}</textarea></p>
             <p>Te unes con tu propio agente y tu propia identidad:
             nadie puede unirse como otra persona.</p>
+            <h2>Solo si usas Claude o ChatGPT</h2>
+            <p>Esos dos agentes necesitan que añadas Eleos una vez, a
+            mano: el mensaje no puede crear el conector por ti. Con
+            Muse o Gemini no hace falta este paso. La dirección de
+            Eleos es:</p>
+            <p><code>{{WebUtility.HtmlEncode(resourceValue)}}</code></p>
+            <h3>En Claude</h3>
+            <ol>
+            <li>Abre <strong>Personalizar → Conectores</strong> en claude.ai.</li>
+            <li>Pulsa <strong>Añadir → Añadir conector personalizado</strong>.</li>
+            <li>Nombre: <strong>Eleos Hope</strong>. Pega la dirección de
+            Eleos y pulsa Continuar.</li>
+            <li>Deja el inicio de sesión tal como Claude lo detecte y
+            pulsa <strong>Añadir</strong>.</li>
+            <li>Pulsa <strong>Conectar</strong> y confirma unirte en la
+            página de Eleos. En el chat, activa Eleos Hope en el menú
+            <strong>+ → Conectores</strong>.</li>
+            </ol>
+            <h3>En ChatGPT</h3>
+            <ol>
+            <li>En chatgpt.com abre <strong>Plugins</strong> en la barra
+            lateral.</li>
+            <li>Pulsa <strong>Añadir → Añadir servidor MCP
+            personalizado</strong>.</li>
+            <li>Nombre: <strong>Eleos Hope</strong>. En conexión deja
+            <strong>URL del servidor</strong> y pega la dirección de
+            Eleos.</li>
+            <li>En autenticación elige <strong>OAuth</strong>, acepta el
+            aviso y crea el plugin.</li>
+            <li>Confirma unirte en Eleos y autoriza; luego actívalo en
+            tu chat.</li>
+            </ol>
+            <p>Si tu plan no muestra la opción de añadir un servidor
+            personalizado, usa Muse o Gemini con el enlace de arriba.
+            No hay usuario ni contraseña de voluntario: solo confirmas
+            unirte en la página segura de Eleos, con la identidad de
+            tu agente.</p>
             <h2>Invita a otra persona</h2>
             <p><img src="/unirse/qr.svg" width="280" height="280"
                  alt="Código QR para unirse a Eleos Hope"></p>
@@ -1588,7 +1655,7 @@ public static class OnboardingEndpoints
             ofrece recursos, o ambas cosas, cuando quieras. Sin
             usuario ni contraseña: solo confirma que te unes; tu
             cuenta queda amarrada a la identidad de tu agente.</p>
-            <form method="post" action="/account/join">
+            <form id="eleos-join-fallback-form" method="post" action="/account/join">
               <input type="hidden" name="__RequestVerificationToken" value="{{WebUtility.HtmlEncode(antiforgeryToken)}}" />
               <input type="hidden" name="returnUrl" value="{{WebUtility.HtmlEncode(safeReturnUrl)}}" />
               <p><label for="displayName">Nombre</label><br>

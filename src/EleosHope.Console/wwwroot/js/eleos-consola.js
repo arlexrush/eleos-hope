@@ -6,7 +6,44 @@
 // agent, scroll to a section, flow-video play/pause, reduced
 // motion). No UI logic lives here; components and state are
 // Blazor.
+//
+// Join-form draft (v4.15, Copilot PR #92): the confirmation
+// host paints a real fallback form while WebAssembly
+// downloads. Whatever the person types into it is captured
+// here — this script loads before Blazor starts — so when
+// Blazor replaces the form, JoinFormPage seeds its fields
+// from the draft instead of starting empty. Only the
+// fallback form is captured, never the Blazor one.
+(function () {
+  var draft = { displayName: "", zone: "", organization: "", focusedId: "" };
+  window.__eleosJoinDraft = draft;
+  function capture(el) {
+    if (el && el.id in draft && el.form
+        && el.form.id === "eleos-join-fallback-form") {
+      draft[el.id] = el.value;
+      return true;
+    }
+    return false;
+  }
+  // Anything typed or autofilled before this script ran.
+  ["displayName", "zone", "organization"].forEach(function (id) {
+    capture(document.getElementById(id));
+  });
+  document.addEventListener("input", function (e) { capture(e.target); });
+  document.addEventListener("focusin", function (e) {
+    if (capture(e.target)) draft.focusedId = e.target.id;
+  });
+})();
 window.eleosConsola = {
+  joinDraft: function () {
+    var d = window.__eleosJoinDraft || {};
+    return [d.displayName || "", d.zone || "",
+            d.organization || "", d.focusedId || ""];
+  },
+  focusId: function (id) {
+    var el = document.getElementById(id);
+    if (el) el.focus();
+  },
   sessionMeta: function () {
     function meta(name) {
       var el = document.querySelector('meta[name="' + name + '"]');

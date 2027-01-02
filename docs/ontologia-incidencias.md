@@ -886,3 +886,36 @@ al estado general de la app.
   primera carga descarga el runtime WebAssembly, después
   caché. No probado en vivo en teléfono hasta que Arlex
   actualice su PC y lo abra por el túnel.
+
+## Correcciones Copilot PR #92 (2027-01-02, spec v4.15, C-40)
+
+La página Blazor de la v4.14 no arrancaba en las páginas
+públicas y su fallback dejaba huecos; Copilot lo vio tras la
+fusión y se corrige sin cambiar contratos:
+
+- Todas las páginas usan base `/consola/`, donde se sirve el
+  runtime WebAssembly; con base `/` Blazor lo pedía en
+  `/_framework/` y la llegada, `/unirse`, estado y
+  confirmación se quedaban en el fallback. Los enlaces de
+  fragmento van absolutos por página (`/#contenido`,
+  `/unirse#contenido`), nunca `#contenido` a secas, que con
+  esa base sacaba de la página.
+- El fallback pintado por el servidor de llegada, `/unirse`
+  y estado lleva la identidad y los formularios reales de
+  cambiar de cuenta y cerrar sesión con antiforgery —los
+  mismos de `PaginaHeader`—, para que con sesión iniciada
+  nadie quede atrapado si WebAssembly no arranca o no hay
+  JavaScript; anónimo, «Sin sesión» con Entrar y
+  Registrarme. La consola no los lleva: su encabezado sigue
+  siendo logo y usuario autenticado.
+- El fallback de `/unirse` lleva la dirección MCP y los
+  pasos de conector de Claude y ChatGPT, porque el mensaje
+  no puede crear esos conectores: sin ellos, sin Blazor no
+  se podía completar la unión por esos agentes.
+- Lo escrito en el formulario de reserva de la confirmación
+  mientras descarga WebAssembly se captura en el puente JS
+  antes de que Blazor lo sustituya y `JoinFormPage` arranca
+  con esos valores —y devuelve el foco al campo—, en vez de
+  empezar vacío y deshabilitar la confirmación.
+- Sigue sin probarse en vivo en teléfono hasta que Arlex
+  actualice su PC y lo abra por el túnel.
