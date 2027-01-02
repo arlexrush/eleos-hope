@@ -1,0 +1,95 @@
+@inject ConsoleState State
+@implements IDisposable
+
+@* OAuth consent in Blazor (v4.18), same contract as always:
+   explicit consent on every authorization, the agent bound to
+   its owner (a different session never reaches this page),
+   granted scopes the intersection the server computes with
+   the mandate. The form is the real form posting to
+   /connect/authorize with every authorize-request field the
+   server painted as a hidden input, the antiforgery token,
+   and the person's own accept/deny decision — the component
+   decides nothing and simulates nothing. *@
+<PaginaHeader Session="State.Session" />
+<main class="eleos-main">
+    <MudCard Class="pa-4">
+        <div class="eleos-icon coral" aria-hidden="true">&#10084;</div>
+        <MudText Typo="Typo.h5" Class="eleos-center">
+            Autorizar tu agente
+        </MudText>
+        <MudText Class="eleos-muted eleos-center">
+            Ya estás dentro; solo falta autorizar a tu agente una
+            vez. No tendrás que loguearte otra vez: la conexión
+            queda persistente.
+        </MudText>
+        <p>
+            @State.Session?.DisplayName
+            @if (!string.IsNullOrWhiteSpace(RoleLabel))
+            {
+                <span class="eleos-badge">@RoleLabel</span>
+            }
+        </p>
+        @if (State.Session?.Suspended == true)
+        {
+            <p class="eleos-notice eleos-notice-warn">
+                <strong>Tu cuenta está suspendida.</strong>
+                Habla con Eleos Hope para reactivarla.
+            </p>
+        }
+        <p class="eleos-center">
+            Tu agente <strong>@State.Session?.ClientId</strong>
+            pide estos permisos:
+        </p>
+        <p><code class="eleos-code">@State.Session?.Scopes</code></p>
+        <form method="post" action="/connect/authorize">
+            @foreach (var field in State.Session?.AuthorizeFields ?? [])
+            {
+                <input type="hidden" name="@field.Name"
+                       value="@field.Value" />
+            }
+            <input type="hidden" name="__RequestVerificationToken"
+                   value="@State.Session?.AntiforgeryToken" />
+            @* Native submit buttons on purpose: the decision
+               name/value pair is the contract the server reads,
+               so it must reach the form exactly as written. *@
+            <div class="eleos-actions">
+                <button type="submit" name="decision" value="accept"
+                        class="eleos-submit">
+                    Autorizar
+                </button>
+                <button type="submit" name="decision" value="deny"
+                        class="eleos-submit eleos-submit-secondary">
+                    Denegar
+                </button>
+            </div>
+        </form>
+        <p class="eleos-small eleos-muted eleos-center">
+            Tu contraseña nunca pasa por el chat. Puedes revocar
+            esto cuando quieras.
+        </p>
+    </MudCard>
+</main>
+<PaginaFooter />
+
+@code {
+    protected override void OnInitialized() =>
+        State.Changed += OnStateChanged;
+
+    private void OnStateChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => State.Changed -= OnStateChanged;
+
+    // Same human labels the server used; unknown roles are
+    // shown as the server sent them, never guessed.
+    private string? RoleLabel => State.Session?.Role switch
+    {
+        null or "" => null,
+        "Volunteer" => "Voluntario/a · monitor y proveedor",
+        "Monitor" => "Monitor/a",
+        "Provider" => "Proveedor/a",
+        "Eleos_Coordinador" or "EleosCoordinador" or "Coordinator"
+            => "Eleos_Coordinador",
+        "Administrator" => "Administración",
+        var role => role
+    };
+}

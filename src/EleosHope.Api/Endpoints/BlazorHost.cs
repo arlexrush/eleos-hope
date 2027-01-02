@@ -7,23 +7,28 @@ namespace EleosHope.Api.Endpoints;
 /// (Arlex, 2027-01-02, spec v4.14): the landing page, /unirse,
 /// /estado, the direct join confirmation and the console are one
 /// WebAssembly app (EleosHope.Console, MudBlazor components,
-/// reactive state), so they share this host. The server paints
-/// only the facts it confirmed — which page, signed in or not,
-/// display name, email, antiforgery token, plus page facts like
-/// the join prompt — into meta tags the components read once;
-/// identity is never polled and no credential reaches the
-/// client. The initial HTML inside #app is honest server-painted
-/// content with real links (and, for the join confirmation, the
-/// real form): if WebAssembly never starts, the person still
-/// reads where they are and can act, instead of an eternal
-/// loading line. Blazor replaces it when it boots. Framework
-/// files stay under /consola so the embed cookie path and the
-/// Gateway routes keep covering them exactly as before, but
-/// the base href must contain the page's own URL or
+/// reactive state), so they share this host; since v4.18 the
+/// legacy/Administrator login, the OAuth consent and its
+/// notice pages and the Administrator situational room share
+/// it too — no human page is hand-written HTML any more. The
+/// server paints only the facts it confirmed — which page,
+/// signed in or not, display name, email, antiforgery token,
+/// plus page facts like the join prompt or the consent
+/// request — into meta tags the components read once; identity
+/// is never polled and no credential reaches the client. The
+/// initial HTML inside #app is honest server-painted content
+/// with real links (and, where the page acts, the real form):
+/// if WebAssembly never starts, the person still reads where
+/// they are and can act, instead of an eternal loading line.
+/// Blazor replaces it when it boots. Framework files stay
+/// under /consola so the embed cookie path and the Gateway
+/// routes keep covering them exactly as before, but the base
+/// href must contain the page's own URL or
 /// WebAssemblyHostBuilder.CreateDefault refuses to start
 /// («The URI … is not contained by the base URI …», v4.16,
-/// Copilot PR #93): the public pages (/, /unirse, /estado,
-/// /account/join) use base "/", the console "/consola/".
+/// Copilot PR #93): every page outside /consola (/, /unirse,
+/// /estado, /account/join, /account/login, /connect/authorize,
+/// /sala) uses base "/", the console "/consola/".
 /// Boot resources are configured separately from the base:
 /// the framework script loads with autostart="false" and
 /// Blazor.start maps every "_framework/…" boot resource to

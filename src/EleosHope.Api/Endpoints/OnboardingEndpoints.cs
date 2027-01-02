@@ -58,7 +58,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "4.17";
+    public const string ConsoleSpecVersion = "4.18";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -493,6 +493,30 @@ public static class OnboardingEndpoints
             PR #94) aclara el checklist: la regla de
             bases de C-41 sustituye la regla de bases de
             C-40; el resto de C-40 sigue vigente.
+            La v4.18 (Arlex, 2027-01-02) pasa a Blazor
+            lo que quedaba en HTML del servidor: el
+            login legado/Administrator, el
+            consentimiento OAuth con sus avisos —agente
+            amarrado a su dueño y registro desconocido
+            que debe registrarse otra vez— y la sala
+            situacional, con los mismos componentes
+            MudBlazor y el mismo estado reactivo de la
+            consola y la página. Sin cambiar ningún
+            contrato: identidad amarrada al mandato y
+            sin login manual como otro usuario; el
+            login es solo la puerta web de las cuentas
+            con contraseña y su contraseña nunca la
+            captura ni la lee Blazor, va en el
+            formulario real directo al servidor;
+            antiforgery y returnUrl saneado como
+            siempre; el consentimiento sigue explícito
+            en cada autorización y su formulario real
+            devuelve todos los campos de la petición;
+            la sala sigue solo para administración,
+            con su resumen real pintado en el fallback
+            y refresco silencioso cada 30 segundos.
+            Ya no queda ninguna página humana en HTML
+            escrito a mano.
             **Si algo no está en la especificación, no se
             inventa, se pregunta.**
 
@@ -1249,6 +1273,24 @@ public static class OnboardingEndpoints
                   conserva su alcance territorial real y
                   el agente lo lee antes de afirmar
                   cobertura.
+            - [ ] C-43 Login, consentimiento y sala
+                  Blazor: login legado/Administrator,
+                  consentimiento OAuth con sus avisos y
+                  sala situacional en Blazor con los
+                  mismos componentes MudBlazor y estado
+                  reactivo, mismos contratos —identidad
+                  amarrada al mandato, sin login manual
+                  como otro usuario, contraseña nunca
+                  capturada ni leída por Blazor,
+                  antiforgery, returnUrl saneado,
+                  consentimiento explícito con todos
+                  los campos de la petición, sala solo
+                  administración—, cada botón a su
+                  endpoint real, base «/» en estas
+                  páginas como en el resto de públicas,
+                  y fallback honesto del host con el
+                  formulario o resumen real si
+                  WebAssembly no arranca.
             - [ ] C-42 Corrección Copilot PR #94: la
                   regla de bases de C-41 sustituye la
                   regla de bases de C-40; el resto de

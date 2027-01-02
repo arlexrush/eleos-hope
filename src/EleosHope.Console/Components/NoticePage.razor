@@ -1,0 +1,83 @@
+@inject ConsoleState State
+@implements IDisposable
+
+@* Human notice pages of the OAuth and situational-room flows
+   in Blazor (v4.18): the agent bound to its owner (a different
+   session gets no consent form and the owner's identity is
+   not revealed), the unknown agent registration that must
+   re-register, and the situational room without permission
+   (Administrator only). Same texts and real links as the
+   hand-written pages; the server decides which notice this
+   host is and paints the confirmed session facts. *@
+<PaginaHeader Session="State.Session" />
+<main class="eleos-main">
+    <MudCard Class="pa-4 eleos-center">
+        @if (State.Session?.Page == "agente-dueno")
+        {
+            <MudText Typo="Typo.h5">Este agente ya tiene dueño</MudText>
+            <MudText Class="eleos-muted">
+                Este agente solo puede autenticarse en Eleos como
+                su dueño, la cuenta que lo autorizó. No puede
+                autorizarse como otra cuenta.
+            </MudText>
+            <MudText Class="eleos-muted">
+                Si quieres probar con otra cuenta, esa persona
+                necesita su propio agente; o prueba con la oferta
+                propia del dueño.
+            </MudText>
+        }
+        else if (State.Session?.Page == "agente-registro")
+        {
+            <MudText Typo="Typo.h5">
+                Tu agente necesita registrarse otra vez
+            </MudText>
+            <MudText Class="eleos-muted">
+                Eleos no conoce el registro que tu agente trae
+                guardado, así que no puede autorizarlo. No es tu
+                cuenta: es el registro del agente.
+            </MudText>
+            <MudText Class="eleos-muted">
+                Desconecta el conector de Eleos en tu agente y
+                vuelve a conectarlo: al conectar se registra de
+                nuevo y la autorización sigue desde ahí.
+            </MudText>
+            <div class="eleos-actions">
+                <MudButton Href="/unirse" Variant="Variant.Filled"
+                           Color="Color.Primary">
+                    Volver a unirse
+                </MudButton>
+            </div>
+        }
+        else
+        {
+            <MudText Typo="Typo.h5">Sala situacional</MudText>
+            <MudText>
+                Esta sala es solo para administración: muestra
+                todo el sistema, con la geografía de cada
+                incidencia y cada oferta. Tu cuenta de
+                voluntario/a no tiene ese permiso.
+            </MudText>
+            <MudText Class="eleos-muted">
+                Reportar y ofrecer se hace hablando con tu
+                agente; ahí ves la ayuda de tus propias
+                incidencias.
+            </MudText>
+            <div class="eleos-actions">
+                <MudButton Href="/" Variant="Variant.Filled"
+                           Color="Color.Primary">
+                    Volver a mi consola
+                </MudButton>
+            </div>
+        }
+    </MudCard>
+</main>
+<PaginaFooter />
+
+@code {
+    protected override void OnInitialized() =>
+        State.Changed += OnStateChanged;
+
+    private void OnStateChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => State.Changed -= OnStateChanged;
+}

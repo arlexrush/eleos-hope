@@ -43,6 +43,16 @@ public sealed class ConsoleState(ConsoleApi api)
     private bool _catalogLoaded;
     private bool _reportsLoaded;
 
+    /// <summary>Situational room (Administrator only, v4.18):
+    /// the last real /sala/datos answer and its geographic
+    /// scale. A failed refresh keeps the last real room and
+    /// says so, like the console poll.</summary>
+    public SituationRoomResponse? Room { get; private set; }
+    public string RoomStatus { get; private set; } =
+        "Cargando indicadores…";
+    public string RoomScale { get; private set; } = "barrio";
+    private bool _roomLoaded;
+
     private void Notify() => Changed?.Invoke();
 
     public async Task InitializeAsync()
@@ -50,9 +60,13 @@ public sealed class ConsoleState(ConsoleApi api)
         Session = await api.SessionAsync();
         Notify();
         // The landing and join pages share this state but never
-        // load console data: incidents belong to /consola alone.
+        // load console data: incidents belong to /consola alone,
+        // room data to /sala alone (and only the Administrator
+        // host paints that page; the endpoint re-checks).
         if (Session.SignedIn && Session.Page == "consola")
             await RefreshIncidentsAsync();
+        if (Session.SignedIn && Session.Page == "sala")
+            await RefreshRoomAsync();
     }
 
     public async Task ShowViewAsync(ConsoleView view)
@@ -175,6 +189,34 @@ public sealed class ConsoleState(ConsoleApi api)
         if (error is null)
             await RefreshIncidentsAsync();
         return error;
+    }
+
+    /// <summary>One real /sala/datos load at the chosen scale;
+    /// identical data does not notify, a failure keeps the last
+    /// real room and says so.</summary>
+    public async Task RefreshRoomAsync(string? escala = null)
+    {
+        if (escala is not null)
+            RoomScale = escala;
+        var (value, error) = await api.SituationRoomAsync(RoomScale);
+        if (value is null)
+        {
+            RoomStatus = _roomLoaded
+                ? "Sin conexión con Eleos ahora mismo; se muestra el último estado real, reintentando…"
+                : error ?? "Eleos no responde ahora.";
+            Notify();
+            return;
+        }
+        _roomLoaded = true;
+        var status = "Actualizado " +
+            value.GeneratedAt.ToLocalTime().ToString("HH:mm:ss") +
+            " · indicadores en vivo, se refresca solo cada 30 segundos";
+        if (status == RoomStatus && Room is not null
+            && value.GeneratedAt == Room.GeneratedAt)
+            return;
+        Room = value;
+        RoomStatus = status;
+        Notify();
     }
 
     public async Task<string?> UploadOfferImageAsync(

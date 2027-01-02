@@ -1,0 +1,397 @@
+@inject ConsoleState State
+@inject ConsoleApi Api
+@implements IDisposable
+
+@* Situational room in Blazor (v4.18): the Administrator's
+   view of the whole system, exact geography included — never
+   public, never a volunteer view; the server paints this
+   page only for an Administrator session and /sala/datos
+   re-checks the role on every call. Same dashboard as the
+   hand-written page: administrative report always visible,
+   cards in the Administrator's persisted order (unlisted
+   cards hidden), schematic pin map projected from the exact
+   positions (no external tiles), pin/urgency filters and
+   barrio/ciudad scale as this component's local state, live
+   indicators refreshed silently every 30 seconds while the
+   tab is visible. A failed refresh keeps the last real room
+   and says so; nothing is simulated. *@
+<PaginaHeader Session="State.Session" />
+<main class="eleos-main eleos-sala">
+    <section class="eleos-center">
+        <MudText Typo="Typo.h4">Sala situacional</MudText>
+        <MudText Class="eleos-muted">
+            Dashboard de administración, configurable por lenguaje
+            natural a través de tu agente: todo el sistema en el
+            mapa, indicadores en vivo, históricos, movilización e
+            impacto. Solo tú ves esta geografía exacta.
+        </MudText>
+    </section>
+
+    <MudCard Class="pa-4 eleos-dark-card">
+        <MudText Typo="Typo.h6">Reporte administrativo</MudText>
+        <p>@ReportLine</p>
+    </MudCard>
+
+    @if (State.Room is { } room)
+    {
+        @foreach (var card in room.Dashboard.Config.Cards)
+        {
+            @switch (card)
+            {
+                case "map":
+                    <MudCard Class="pa-4">
+                        <div class="eleos-sala-map" role="img"
+                             aria-label="Mapa de incidencias y ofertas">
+                            @foreach (var pin in PositionedPins)
+                            {
+                                <span class="eleos-sala-pin @(pin.Pin.Kind == "case" ? "case" : "offer")"
+                                      style="left:@(Percent(pin.X))%;top:@(Percent(pin.Y))%"
+                                      title="@PinText(pin.Pin)"
+                                      aria-label="@PinText(pin.Pin)"></span>
+                            }
+                        </div>
+                        <p class="eleos-small eleos-muted">@MapLegend</p>
+                        <div class="eleos-actions eleos-actions-row"
+                             role="group" aria-label="Filtrar pines">
+                            <MudButton Variant="@FilterVariant("all")"
+                                       Color="Color.Primary"
+                                       OnClick="@(() => _pinFilter = "all")">
+                                Todo
+                            </MudButton>
+                            <MudButton Variant="@FilterVariant("case")"
+                                       Color="Color.Primary"
+                                       OnClick="@(() => _pinFilter = "case")">
+                                Incidencias
+                            </MudButton>
+                            <MudButton Variant="@FilterVariant("offer")"
+                                       Color="Color.Primary"
+                                       OnClick="@(() => _pinFilter = "offer")">
+                                Ofertas
+                            </MudButton>
+                        </div>
+                        <label class="eleos-label" for="fltUrgency">
+                            Urgencia de las incidencias
+                        </label>
+                        <select id="fltUrgency" class="eleos-input"
+                                @bind="_urgencyFilter">
+                            <option value="">Todas</option>
+                            <option value="Critical">Crítica</option>
+                            <option value="High">Alta</option>
+                            <option value="Medium">Media</option>
+                            <option value="Low">Baja</option>
+                        </select>
+                        @if (VisiblePins.Count == 0)
+                        {
+                            <p class="eleos-muted">
+                                Sin pines con este filtro.
+                            </p>
+                        }
+                        else
+                        {
+                            <ul>
+                                @foreach (var pin in VisiblePins)
+                                {
+                                    <li @key="pin.Id">@PinText(pin)</li>
+                                }
+                            </ul>
+                        }
+                    </MudCard>
+                    break;
+                case "live":
+                    <MudCard Class="pa-4">
+                        <MudText Typo="Typo.h6">En vivo</MudText>
+                        <p>
+                            <strong>@room.Dashboard.Live.ActiveCases</strong>
+                            activas
+                        </p>
+                        <SituationCounts
+                            Counts="room.Dashboard.Live.CasesByUrgency" />
+                        <SituationCounts Title="Necesidades pendientes:"
+                            Counts="room.Dashboard.Live.PendingNeeds" />
+                        <SituationCounts Title="Recursos disponibles:"
+                            Counts="room.Dashboard.Live.ResourcesAvailable" />
+                        <p>
+                            Ayuda en camino:
+                            <strong>@room.Dashboard.Live.CommitmentsOnTheWay</strong>
+                            · Voluntarios de servicio:
+                            <strong>@room.Dashboard.Live.VolunteersOnDuty</strong>
+                        </p>
+                    </MudCard>
+                    break;
+                case "history":
+                    <MudCard Class="pa-4">
+                        <MudText Typo="Typo.h6">Histórico</MudText>
+                        <p>
+                            Últimos @room.Dashboard.History.PeriodDays
+                            días:
+                            <strong>@room.Dashboard.History.ReportedInPeriod</strong>
+                            reportadas,
+                            <strong>@room.Dashboard.History.ClosedInPeriod</strong>
+                            de ellas resueltas;
+                            @room.Dashboard.History.ClosedTotal
+                            resueltas en total.
+                        </p>
+                        <ul>
+                            @foreach (var bucket in room.Dashboard.History.Buckets.Where(b => b.Reported > 0))
+                            {
+                                <li @key="bucket.Period">
+                                    @bucket.Period: @bucket.Reported
+                                    reportadas, @bucket.Closed resueltas
+                                </li>
+                            }
+                        </ul>
+                        <p class="eleos-small eleos-muted">
+                            @room.Dashboard.History.ResponseTimesNote
+                        </p>
+                    </MudCard>
+                    break;
+                case "mobilization":
+                    <MudCard Class="pa-4">
+                        <MudText Typo="Typo.h6">Movilización</MudText>
+                        <SituationCounts
+                            Counts="room.Dashboard.Mobilization.CommitmentsByStatus" />
+                        <p>
+                            Aceptados o completados:
+                            <strong>@room.Dashboard.Mobilization.AcceptedOrCompleted</strong>
+                            · Completados:
+                            <strong>@room.Dashboard.Mobilization.Completed</strong>
+                            @if (room.Dashboard.Mobilization.AcceptanceRate is { } rate)
+                            {
+                                <text> · Aceptación: <strong>@Math.Round(rate * 100)%</strong></text>
+                            }
+                        </p>
+                        <SituationCounts Title="Recursos movilizados por tipo:"
+                            Counts="room.Dashboard.Mobilization.ResourcesMobilizedByType" />
+                        <SituationCounts Title="Por zona:"
+                            Counts="room.Dashboard.Mobilization.ResourcesMobilizedByZone" />
+                    </MudCard>
+                    break;
+                case "impact":
+                    <MudCard Class="pa-4">
+                        <MudText Typo="Typo.h6">Impacto por zona</MudText>
+                        @if (room.Dashboard.ImpactByZone.Count == 0)
+                        {
+                            <p class="eleos-muted">
+                                Sin actividad por zona todavía.
+                            </p>
+                        }
+                        else
+                        {
+                            <ul>
+                                @foreach (var zone in room.Dashboard.ImpactByZone)
+                                {
+                                    <li @key="zone.Zone">
+                                        <strong>@zone.Zone</strong>:
+                                        @zone.CasesTotal casos
+                                        (@zone.CasesActive activos,
+                                        @zone.CasesClosed resueltos
+                                        @if (zone.ResolvedShare is { } share)
+                                        {
+                                            <text>, @Math.Round(share * 100)% resuelto</text>
+                                        }
+                                        ) · @zone.ResourcesMobilized
+                                        recursos movilizados ·
+                                        @zone.ResourcesAvailable
+                                        disponibles ·
+                                        @zone.VolunteersOnDuty
+                                        voluntarios de servicio
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    </MudCard>
+                    break;
+                case "zones":
+                    @if (room.Zones.Count == 0)
+                    {
+                        <MudCard Class="pa-4 eleos-center">
+                            <p>Sin actividad registrada todavía.</p>
+                        </MudCard>
+                    }
+                    else
+                    {
+                        <section class="eleos-cards" aria-label="Zonas">
+                            @foreach (var zone in room.Zones)
+                            {
+                                <MudCard Class="pa-4" @key="zone.Zone">
+                                    <MudText Typo="Typo.h6">
+                                        @zone.Zone
+                                    </MudText>
+                                    <p>
+                                        <strong>@(zone.ActiveCases?.ToString() ?? "—")</strong>
+                                        situaciones activas
+                                    </p>
+                                    <SituationCounts
+                                        Counts="zone.CasesByUrgency" />
+                                    @if (zone.Needs.Count > 0)
+                                    {
+                                        <SituationCounts Title="Necesidades:"
+                                            Counts="zone.Needs" />
+                                    }
+                                    @if (zone.ResourcesAvailable.Count > 0)
+                                    {
+                                        <SituationCounts Title="Recursos disponibles:"
+                                            Counts="zone.ResourcesAvailable" />
+                                    }
+                                    else
+                                    {
+                                        <p class="eleos-muted">
+                                            Sin recursos publicados
+                                            ahora mismo.
+                                        </p>
+                                    }
+                                    <p>
+                                        Ayuda en camino:
+                                        <strong>@zone.CommitmentsOnTheWay</strong>
+                                        · Voluntarios de servicio:
+                                        <strong>@zone.VolunteersOnDuty</strong>
+                                    </p>
+                                </MudCard>
+                            }
+                        </section>
+                    }
+                    break;
+            }
+        }
+    }
+
+    <div class="eleos-actions eleos-actions-row" role="group"
+         aria-label="Escala geográfica">
+        <MudButton Variant="@ScaleVariant("barrio")"
+                   Color="Color.Primary"
+                   OnClick="@(() => State.RefreshRoomAsync("barrio"))">
+            Por barrio
+        </MudButton>
+        <MudButton Variant="@ScaleVariant("ciudad")"
+                   Color="Color.Primary"
+                   OnClick="@(() => State.RefreshRoomAsync("ciudad"))">
+            Toda Valencia
+        </MudButton>
+    </div>
+    <p class="eleos-small eleos-muted eleos-center" aria-live="polite">
+        @State.RoomStatus
+    </p>
+</main>
+<PaginaFooter />
+
+@code {
+    private readonly CancellationTokenSource _polling = new();
+    private string _pinFilter = "all";
+    private string _urgencyFilter = "";
+
+    protected override void OnInitialized()
+    {
+        State.Changed += OnStateChanged;
+        _ = PollAsync(_polling.Token);
+    }
+
+    private void OnStateChanged() => InvokeAsync(StateHasChanged);
+
+    private async Task PollAsync(CancellationToken cancellationToken)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(30));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cancellationToken))
+            {
+                if (State.Session?.Page != "sala")
+                    continue;
+                if (await Api.DocumentHiddenAsync())
+                    continue;
+                await State.RefreshRoomAsync();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Room closed; nothing to clean up server-side.
+        }
+    }
+
+    public void Dispose()
+    {
+        State.Changed -= OnStateChanged;
+        _polling.Cancel();
+        _polling.Dispose();
+    }
+
+    private string ReportLine => State.Room is { } room
+        ? $"{room.Dashboard.Live.ActiveCases} incidencias activas · " +
+          $"{room.Dashboard.Live.CommitmentsOnTheWay} ayudas en camino · " +
+          $"{room.Dashboard.Live.VolunteersOnDuty} voluntarios de servicio · " +
+          $"{room.Dashboard.Mobilization.Completed} compromisos completados · " +
+          $"{room.Dashboard.History.ClosedTotal} casos resueltos en total."
+        : "Cargando indicadores…";
+
+    private List<SituationPin> VisiblePins =>
+        (State.Room?.Pins ?? [])
+        .Where(p => _pinFilter == "all" || p.Kind == _pinFilter)
+        .Where(p => _urgencyFilter.Length == 0
+            || p.Kind != "case" || p.Urgency == _urgencyFilter)
+        .ToList();
+
+    private string MapLegend
+    {
+        get
+        {
+            var pins = VisiblePins;
+            var cases = pins.Count(p => p.Kind == "case");
+            return $"{pins.Count} pines: {cases} incidencias " +
+                $"(coral) y {pins.Count - cases} ofertas (verde).";
+        }
+    }
+
+    private sealed record Positioned(SituationPin Pin, double X, double Y);
+
+    // Schematic projection over the pins' bounding box, as the
+    // hand-written page did; computed once per render of the
+    // visible set, never per pin.
+    private List<Positioned> PositionedPins
+    {
+        get
+        {
+            var pins = VisiblePins;
+            if (pins.Count == 0)
+                return [];
+            var minLat = pins.Min(p => p.Latitude);
+            var maxLat = pins.Max(p => p.Latitude);
+            var minLon = pins.Min(p => p.Longitude);
+            var maxLon = pins.Max(p => p.Longitude);
+            var padLat = Math.Max((maxLat - minLat) * 0.15, 0.005);
+            var padLon = Math.Max((maxLon - minLon) * 0.15, 0.005);
+            return pins.Select(p => new Positioned(
+                p,
+                (p.Longitude - (minLon - padLon))
+                    / ((maxLon + padLon) - (minLon - padLon)) * 100,
+                (1 - (p.Latitude - (minLat - padLat))
+                    / ((maxLat + padLat) - (minLat - padLat))) * 100))
+                .ToList();
+        }
+    }
+
+    private static string Percent(double value) =>
+        value.ToString("0.##",
+            System.Globalization.CultureInfo.InvariantCulture);
+
+    private static string PinText(SituationPin pin)
+    {
+        if (pin.Kind == "case")
+            return $"Incidencia en {pin.Zone} · " +
+                $"{Labels.Urgency(pin.Urgency)} · " +
+                $"{pin.Quantity} persona(s)" +
+                (pin.Needs.Count > 0
+                    ? " · necesita " + string.Join(", ",
+                        pin.Needs.Select(n =>
+                            $"{Labels.CountKind(n.Kind)} x{n.Count}"))
+                    : "");
+        return $"Oferta de {Labels.CountKind(pin.Resource ?? "")} " +
+            $"x{pin.Quantity} · {pin.Provider} · {pin.Zone}" +
+            (string.IsNullOrWhiteSpace(pin.Address)
+                ? "" : $" · {pin.Address}");
+    }
+
+    private Variant FilterVariant(string filter) =>
+        _pinFilter == filter ? Variant.Filled : Variant.Outlined;
+
+    private Variant ScaleVariant(string escala) =>
+        State.RoomScale == escala ? Variant.Filled : Variant.Outlined;
+}

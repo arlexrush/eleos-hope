@@ -321,8 +321,8 @@ app.UseRateLimiter();
 // instance/database): answer invalid_client / human recovery
 // page before OpenIddict's ID2052 dead end, so the agent
 // re-registers instead of looping on reauthorization.
-app.UseMiddleware<UnknownClientRecovery>();
 app.UseAuthentication();
+app.UseMiddleware<UnknownClientRecovery>();
 // Embed session (Arlex, 2026-12-31): inside the agent's cross-site
 // frame the Lax session cookie does not travel, so /consola also
 // accepts the partitioned embed cookie redeemed from a one-time
