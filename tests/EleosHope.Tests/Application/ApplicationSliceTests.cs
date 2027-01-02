@@ -34,7 +34,7 @@ public class ApplicationSliceTests
         var handler = new CreateCaseHandler(
             cases, new FakeUnitOfWork(), new FakeEventPublisher(), new FakeClock(Now), Monitor());
         var result = await handler.HandleAsync(new CreateCaseCommand(
-            39.4699, -0.3763, "Benimaclet", 1, UrgencyLevel.High, ConsentStatus.Granted,
+            39.4699, -0.3763, "Benimaclet", 2, UrgencyLevel.High, ConsentStatus.Granted,
             [new NeedInput(NeedType.Blanket, 2), new NeedInput(NeedType.Food, 1)],
             [new ResourceAtSceneInput(NeedType.Food, 1)],
             "Person sleeping under the bridge."));
@@ -60,7 +60,7 @@ public class ApplicationSliceTests
             cases, new FakeUnitOfWork(), events, new FakeClock(Now), Monitor());
 
         var result = await handler.HandleAsync(new CreateCaseCommand(
-            39.4699, -0.3763, "Benimaclet", 1, UrgencyLevel.High, ConsentStatus.Unknown,
+            39.4699, -0.3763, "Benimaclet", 2, UrgencyLevel.High, ConsentStatus.Unknown,
             [new NeedInput(NeedType.Blanket, 2), new NeedInput(NeedType.Food, 1)],
             [new ResourceAtSceneInput(NeedType.Food, 1)]));
 

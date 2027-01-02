@@ -107,6 +107,14 @@ public sealed class CaseTools(
         "familyVerificationState (pending or rejected), never " +
         "not_requested. A doubtful relation " +
         "stands alone, flagged as possibleDuplicateOfCaseId. " +
+        "Daily resource limits per person apply (Arlex, 2027-01-02): " +
+        "food 3 rations, water 3 litres, blanket, clothing and " +
+        "hygiene 1 of each kind, bed or shelter place 1 combined, " +
+        "per person per day multiplied by the people the report " +
+        "names. Past the limit Eleos blocks the resource with a " +
+        "clear message and sums nothing: relay it, ask whether the " +
+        "people count is right, and never split one need across " +
+        "reports to dodge the limit. " +
         "Relay exactly what the response confirms, never assume " +
         "a unification. " +
         "The response carries a logistics confirmation (state, summary, next steps): " +
