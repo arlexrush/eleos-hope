@@ -36,6 +36,9 @@ public static class DependencyInjection
         services.AddScoped<FindResourcesHandler>();
         services.AddScoped<ResourceCatalogHandler>();
         services.AddScoped<ReportsCatalogHandler>();
+        services.AddScoped<GetZonePatternDataHandler>();
+        services.AddScoped<RecordPatternDialogueHandler>();
+        services.AddScoped<ListPatternReviewsHandler>();
         services.AddScoped<ReserveResourceHandler>();
         services.AddScoped<AcceptCommitmentHandler>();
         services.AddScoped<DeclineInvitationHandler>();

@@ -24,6 +24,29 @@ internal sealed class FakeCareCaseRepository : ICareCaseRepository
             Store.Values.Where(c => c.Status != CaseStatus.Closed).ToList());
     public Task<IReadOnlyList<CareCase>> ListAllAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<CareCase>>(Store.Values.ToList());
+    public Task<IReadOnlyList<ZonePatternReportRow>>
+        ListZonePatternReportsAsync(
+            string publicArea, string postalCode,
+            DateTimeOffset since,
+            CancellationToken cancellationToken = default) =>
+        // Mirrors the SQL filter: postal code AND neighbourhood
+        // name plus period, aggregate fields only.
+        Task.FromResult<IReadOnlyList<ZonePatternReportRow>>(
+            Store.Values
+                .Where(c => c.ReportedAt >= since
+                    && string.Equals(c.Territory.PostalCode,
+                        postalCode, StringComparison.Ordinal)
+                    && string.Equals(c.PublicLocation.Area,
+                        publicArea.Trim(),
+                        StringComparison.OrdinalIgnoreCase))
+                .Select(c => new ZonePatternReportRow(
+                    c.ReportedAt, c.PeopleCount, c.EventType,
+                    c.ReportedByActorId,
+                    c.Reporters.Select(r => r.ActorId).ToList(),
+                    c.Needs.Select(n =>
+                        new ZonePatternNeedRow(n.Type, n.Quantity))
+                        .ToList()))
+                .ToList());
     public Task AddAsync(CareCase careCase, CancellationToken cancellationToken = default)
     {
         Store[careCase.Id] = careCase;
@@ -326,6 +349,26 @@ internal sealed class FakeCaseUnificationAuditLog : ICaseUnificationAuditLog
         Task.FromResult<IReadOnlyList<CaseUnificationAuditEntry>>(
             Store.Where(e => e.CaseId == caseId || e.RelatedCaseId == caseId)
                 .OrderBy(e => e.OccurredAt).ToList());
+}
+
+internal sealed class FakePatternDialogueLog : IPatternDialogueLog
+{
+    public List<PatternDialogueRecord> Store { get; } = [];
+    public Task AppendAsync(PatternDialogueRecord record, CancellationToken cancellationToken = default)
+    {
+        Store.Add(record);
+        return Task.CompletedTask;
+    }
+    public Task<IReadOnlyList<PatternDialogueRecord>> ListPendingHumanReviewAsync(
+        int limit, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<PatternDialogueRecord>>(
+            Store.Where(r => r.NeedsHumanReview)
+                .OrderByDescending(r => r.RecordedAt).Take(limit).ToList());
+    public Task<IReadOnlyList<PatternDialogueRecord>> ListByMonitorAsync(
+        Guid monitorActorId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<PatternDialogueRecord>>(
+            Store.Where(r => r.MonitorActorId == monitorActorId)
+                .OrderBy(r => r.RecordedAt).ToList());
 }
 
 internal sealed class FakeExternalPredictionAlertRepository

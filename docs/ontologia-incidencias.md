@@ -788,3 +788,53 @@ demasiado grandes.
   patrones entre reportes, con revisión humana y diálogo con
   el monitor, es el paso siguiente. Declarar más personas de
   las reales sube el límite: también lo caza ese paso, no este.
+
+## Data agregada de zona y patrones (2027-01-02, spec v4.12, C-37; correcciones v4.13, C-38)
+
+Segundo freno antifraude, decisión de Arlex: el agente puede
+consultar los reportes previos de la misma zona en agregado
+para detectar patrones o antipatrones —conteos por tipo de
+recurso, cantidades, repeticiones por periodo, monitores y
+días distintos, y los reportes propios del monitor en la
+zona—, sin personas, sin punto exacto, sin nombres, sin ids
+de caso ni notas.
+
+- Zona sin dudas (v4.13, Copilot PR #90): la zona es el
+  código postal y el nombre de barrio juntos —un barrio solo
+  se repite entre municipios— y ambos son obligatorios y
+  filtran la consulta en SQL, proyectando solo los campos
+  del agregado, nunca todo el historial.
+- Sin mínimo de reportes (Arlex, 2027-01-02): no se da
+  nada por hecho y el total de la zona siempre se muestra.
+  Lo que protege un hogar es la supresión de desgloses: una
+  celda —tipo de recurso, tipo de evento, periodo— con
+  menos de 5 reportes detrás se suprime, con supresión
+  complementaria de la celda visible más pequeña cuando
+  solo una se oculta, para que restar del total no la
+  reconstruya. Monitores y días distintos y la media de
+  personas también se retienen por debajo de ese umbral;
+  los reportes propios del monitor son su dato y siempre
+  se muestran. Los co-reporteros verificados cuentan como
+  monitores y en los reportes propios.
+- El antipatrón solo justifica preguntar. El agente valida
+  por diálogo con el monitor, sin sonar a interrogatorio:
+  muchas repeticiones son legítimas —la misma familia, un
+  comedor, una calle con mucha gente—. La ayuda de hoy nunca
+  se retiene ni se niega por un patrón.
+- La pregunta y la respuesta del monitor quedan registradas
+  en un registro append-only (`record_pattern_dialogue`,
+  con guardia de inmutabilidad también en PostgreSQL como
+  los demás audit logs, v4.13),
+  sin datos de las personas afectadas. Si el monitor lo
+  explica, queda cerrado sin consecuencia; solo si el
+  patrón persiste tras el diálogo —sin aclarar o sin
+  respuesta— pasa a revisión humana
+  (`list_pattern_reviews`, solo coordinación), sin sanción
+  automática: una persona decide.
+- Límites honestos: el agregado no distingue dos reportes
+  sobre la misma persona sin nombre, y declarar más personas
+  de las reales sigue subiendo el límite diario; el diálogo
+  y la revisión humana son el freno, no una prueba de
+  fraude. La data de zona puede delatar en desgloses muy
+  pequeños: por eso la supresión de celdas con
+  complementaria, no un mínimo que cierre la respuesta.

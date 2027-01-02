@@ -289,6 +289,53 @@ namespace EleosHope.Infrastructure.Persistence.Migrations
                     b.ToTable("care_cases", "eleos");
                 });
 
+            modelBuilder.Entity("EleosHope.Domain.Cases.Aggregates.PatternDialogueRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Answer")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<Guid>("MonitorActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("PatternSummary")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("PublicArea")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("Question")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("RelatedCaseId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MonitorActorId", "RecordedAt");
+
+                    b.HasIndex("Outcome", "RecordedAt");
+
+                    b.ToTable("pattern_dialogue_records", "eleos");
+                });
+
             modelBuilder.Entity("EleosHope.Domain.Cases.Entities.CaseNeed", b =>
                 {
                     b.Property<Guid>("Id")

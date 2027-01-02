@@ -57,6 +57,44 @@ public sealed class CareCaseRepository(EleosHopeDbContext db) : ICareCaseReposit
             .AsSplitQuery()
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<ZonePatternReportRow>>
+        ListZonePatternReportsAsync(
+            string publicArea, string postalCode,
+            DateTimeOffset since,
+            CancellationToken cancellationToken = default)
+    {
+        // Filtered in SQL by postal code AND neighbourhood name
+        // plus period (Arlex, 2027-01-02, Copilot PR #90): the
+        // pair identifies the zone with no room for doubt, and
+        // only the aggregate fields are projected — the whole
+        // history and the whole aggregate never load.
+        var area = publicArea.Trim().ToLowerInvariant();
+        var rows = await db.CareCases
+            .AsNoTracking()
+            .Where(c => c.ReportedAt >= since
+                && c.Territory.PostalCode == postalCode
+                && c.PublicLocation.Area.ToLower() == area)
+            .Select(c => new
+            {
+                c.ReportedAt,
+                c.PeopleCount,
+                c.EventType,
+                c.ReportedByActorId,
+                CoReporters = c.Reporters
+                    .Select(r => r.ActorId).ToList(),
+                Needs = c.Needs
+                    .Select(n => new { n.Type, n.Quantity })
+                    .ToList(),
+            })
+            .ToListAsync(cancellationToken);
+        return rows.Select(r => new ZonePatternReportRow(
+            r.ReportedAt, r.PeopleCount, r.EventType,
+            r.ReportedByActorId, r.CoReporters,
+            r.Needs.Select(n =>
+                new ZonePatternNeedRow(n.Type, n.Quantity))
+                .ToList())).ToList();
+    }
+
     public async Task AddAsync(CareCase careCase, CancellationToken cancellationToken = default) =>
         await db.CareCases.AddAsync(careCase, cancellationToken);
 
@@ -474,4 +512,34 @@ public sealed class ExternalPredictionAlertRepository(EleosHopeDbContext db)
         ExternalPredictionAlert alert,
         CancellationToken cancellationToken = default) =>
         await db.ExternalPredictionAlerts.AddAsync(alert, cancellationToken);
+}
+
+/// <summary>
+/// Append-only pattern-dialogue records (Arlex, 2027-01-02,
+/// spec v4.12). No update/delete path; the DbContext guard
+/// refuses both, like the audit logs.
+/// </summary>
+public sealed class EfPatternDialogueLog(EleosHopeDbContext db)
+    : IPatternDialogueLog
+{
+    public async Task AppendAsync(
+        PatternDialogueRecord record, CancellationToken cancellationToken = default) =>
+        await db.PatternDialogueRecords.AddAsync(record, cancellationToken);
+
+    public async Task<IReadOnlyList<PatternDialogueRecord>>
+        ListPendingHumanReviewAsync(
+            int limit, CancellationToken cancellationToken = default) =>
+        await db.PatternDialogueRecords
+            .Where(r => r.Outcome != PatternDialogueOutcome.Explained)
+            .OrderByDescending(r => r.RecordedAt)
+            .Take(limit)
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<PatternDialogueRecord>>
+        ListByMonitorAsync(
+            Guid monitorActorId, CancellationToken cancellationToken = default) =>
+        await db.PatternDialogueRecords
+            .Where(r => r.MonitorActorId == monitorActorId)
+            .OrderBy(r => r.RecordedAt)
+            .ToListAsync(cancellationToken);
 }
