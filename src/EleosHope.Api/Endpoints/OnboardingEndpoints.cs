@@ -58,7 +58,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "4.18";
+    public const string ConsoleSpecVersion = "4.19";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -517,6 +517,23 @@ public static class OnboardingEndpoints
             y refresco silencioso cada 30 segundos.
             Ya no queda ninguna página humana en HTML
             escrito a mano.
+            La v4.19 (2027-01-02, correcciones Copilot
+            PR #96) corrige dos cosas sin cambiar
+            contratos: la recuperación de un cliente
+            desconocido corre antes de la autenticación,
+            porque OpenIddict rechaza un client_id
+            desconocido dentro de ella y el agente
+            recibía ID2052 en vez de la página de
+            recuperación o la señal invalid_client para
+            registrarse otra vez; esa página autentica
+            la cookie de sesión explícitamente para
+            pintar la sesión real. Y la sala situacional
+            descarta las respuestas viejas: cada carga
+            —botones de escala y refresco silencioso—
+            lleva una generación de petición y solo la
+            más nueva se muestra, nunca datos de barrio
+            bajo el botón de ciudad ni una foto antigua
+            sobre indicadores nuevos.
             **Si algo no está en la especificación, no se
             inventa, se pregunta.**
 
@@ -1273,6 +1290,21 @@ public static class OnboardingEndpoints
                   conserva su alcance territorial real y
                   el agente lo lee antes de afirmar
                   cobertura.
+            - [ ] C-44 Correcciones Copilot PR #96: la
+                  recuperación de cliente desconocido corre
+                  antes de UseAuthentication —OpenIddict
+                  rechaza un client_id desconocido dentro
+                  de la autenticación, antes del
+                  passthrough— y autentica la cookie de
+                  sesión explícitamente para pintar la
+                  sesión real en la página de recuperación;
+                  el agente desconocido recibe esa página
+                  o invalid_client, nunca ID2052. La sala
+                  situacional lleva generación de petición:
+                  botones de escala y refresco silencioso
+                  pueden solaparse y solo la respuesta más
+                  nueva se muestra; una respuesta vieja
+                  que llega después se descarta entera.
             - [ ] C-43 Login, consentimiento y sala
                   Blazor: login legado/Administrator,
                   consentimiento OAuth con sus avisos y

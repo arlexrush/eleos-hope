@@ -1,5 +1,7 @@
 using EleosHope.Api.Endpoints;
 using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Identity;
 using OpenIddict.Abstractions;
 
 namespace EleosHope.Api.Security;
@@ -12,9 +14,14 @@ namespace EleosHope.Api.Security;
 /// not treat as "register again": the person lands on a dead-end
 /// error page and reauthorizing never recovers.
 ///
-/// This middleware runs after authentication and before
-/// OpenIddict validation on the authorize/token endpoints, so
-/// the human page can paint the confirmed session facts.
+/// This middleware runs BEFORE UseAuthentication and before
+/// OpenIddict validation on the authorize/token endpoints
+/// (Copilot PR #96): OpenIddict rejects an unknown client_id
+/// inside UseAuthentication, before endpoint passthrough, so
+/// recovery placed after it never runs and the agent gets
+/// ID2052 instead of the re-registration signal. To paint the
+/// confirmed session facts on the human page it authenticates
+/// the Identity cookie explicitly, only on that path.
 /// An unknown client_id gets the standard OAuth signal instead: error=invalid_client, which is
 /// what tells a client its registration is gone and it must
 /// re-register (RFC 7591) before authorizing. A browser navigation
@@ -42,6 +49,15 @@ public sealed class UnknownClientRecovery(RequestDelegate next)
         if (IsBrowserNavigation(context.Request.Headers.Accept.ToString()))
         {
             context.Response.ContentType = "text/html; charset=utf-8";
+            // Before UseAuthentication context.User is still
+            // anonymous: authenticate the Identity cookie
+            // explicitly so the page paints the real session
+            // (name, email, logout forms), never a false
+            // «Sin sesión» for a signed-in person.
+            var authenticate = await context.AuthenticateAsync(
+                IdentityConstants.ApplicationScheme);
+            if (authenticate.Succeeded && authenticate.Principal is not null)
+                context.User = authenticate.Principal;
             var session = PageShell.SessionNav.FromUser(context.User);
             var token = session.SignedIn
                 ? context.RequestServices
