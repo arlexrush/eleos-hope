@@ -151,10 +151,14 @@ public sealed class GetZonePatternDataHandler(
                 Guidance: GuidanceText));
 
         var now = clock.UtcNow;
+        // The newest bucket has no upper bound: a report made
+        // right now belongs to it, so the buckets partition
+        // the total instead of dropping today's report.
         ZonePeriodBucket Bucket(string label, double fromDaysAgo, double toDaysAgo) =>
             new(label, zone.Count(c =>
                 c.ReportedAt >= now.AddDays(-fromDaysAgo)
-                && c.ReportedAt < now.AddDays(-toDaysAgo)));
+                && (toDaysAgo == 0
+                    || c.ReportedAt < now.AddDays(-toDaysAgo))));
         var periods = new List<ZonePeriodBucket>
         {
             Bucket("last7Days", 7, 0),
