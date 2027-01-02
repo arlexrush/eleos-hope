@@ -320,7 +320,13 @@ app.UseRateLimiter();
 // Unknown cached client_id (registered against another
 // instance/database): answer invalid_client / human recovery
 // page before OpenIddict's ID2052 dead end, so the agent
-// re-registers instead of looping on reauthorization.
+// re-registers instead of looping on reauthorization. This
+// must run BEFORE UseAuthentication (Copilot PR #96):
+// OpenIddict rejects an unknown client_id inside
+// UseAuthentication, before endpoint passthrough, so a
+// recovery middleware after it never sees the request. The
+// middleware authenticates the Identity cookie explicitly
+// when it paints the human recovery page.
 app.UseMiddleware<UnknownClientRecovery>();
 app.UseAuthentication();
 // Embed session (Arlex, 2026-12-31): inside the agent's cross-site

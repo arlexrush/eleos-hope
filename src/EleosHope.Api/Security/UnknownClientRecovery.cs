@@ -1,3 +1,7 @@
+using EleosHope.Api.Endpoints;
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Identity;
 using OpenIddict.Abstractions;
 
 namespace EleosHope.Api.Security;
@@ -10,9 +14,15 @@ namespace EleosHope.Api.Security;
 /// not treat as "register again": the person lands on a dead-end
 /// error page and reauthorizing never recovers.
 ///
-/// This middleware runs before OpenIddict validation on the
-/// authorize/token endpoints. An unknown client_id gets the
-/// standard OAuth signal instead: error=invalid_client, which is
+/// This middleware runs BEFORE UseAuthentication and before
+/// OpenIddict validation on the authorize/token endpoints
+/// (Copilot PR #96): OpenIddict rejects an unknown client_id
+/// inside UseAuthentication, before endpoint passthrough, so
+/// recovery placed after it never runs and the agent gets
+/// ID2052 instead of the re-registration signal. To paint the
+/// confirmed session facts on the human page it authenticates
+/// the Identity cookie explicitly, only on that path.
+/// An unknown client_id gets the standard OAuth signal instead: error=invalid_client, which is
 /// what tells a client its registration is gone and it must
 /// re-register (RFC 7591) before authorizing. A browser navigation
 /// gets the same truth in human Spanish with the recovery step,
@@ -39,22 +49,25 @@ public sealed class UnknownClientRecovery(RequestDelegate next)
         if (IsBrowserNavigation(context.Request.Headers.Accept.ToString()))
         {
             context.Response.ContentType = "text/html; charset=utf-8";
-            var body = """
-                <section class="card">
-                  <h2 class="center">Tu agente necesita registrarse otra vez</h2>
-                  <p class="center muted">Eleos no conoce el registro
-                  que tu agente trae guardado, así que no puede
-                  autorizarlo. No es tu cuenta: es el registro del
-                  agente.</p>
-                  <p class="center muted">Desconecta el conector de
-                  Eleos en tu agente y vuelve a conectarlo: al
-                  conectar se registra de nuevo y la autorización
-                  sigue desde ahí.</p>
-                  <p class="center"><a href="/unirse">Volver a unirse</a></p>
-                </section>
-                """;
+            // Before UseAuthentication context.User is still
+            // anonymous: authenticate the Identity cookie
+            // explicitly so the page paints the real session
+            // (name, email, logout forms), never a false
+            // «Sin sesión» for a signed-in person.
+            var authenticate = await context.AuthenticateAsync(
+                IdentityConstants.ApplicationScheme);
+            if (authenticate.Succeeded && authenticate.Principal is not null)
+                context.User = authenticate.Principal;
+            var session = PageShell.SessionNav.FromUser(context.User);
+            var token = session.SignedIn
+                ? context.RequestServices
+                    .GetRequiredService<IAntiforgery>()
+                    .GetAndStoreTokens(context).RequestToken ?? ""
+                : null;
             await context.Response.WriteAsync(
-                Endpoints.PageShell.Wrap("Registro del agente no válido", body),
+                BuildRecoveryPage(
+                    session.SignedIn, session.DisplayName,
+                    session.Email, token),
                 context.RequestAborted);
             return;
         }
@@ -65,6 +78,36 @@ public sealed class UnknownClientRecovery(RequestDelegate next)
             error_description =
                 "Unknown client_id. Register again via POST /connect/register, then retry authorization."
         }, context.RequestAborted);
+    }
+
+    /// <summary>
+    /// Human recovery page in Blazor (v4.18), same truth and
+    /// same recovery step as the hand-written page: the
+    /// registration is unknown, disconnect and reconnect the
+    /// connector so the agent re-registers. No client or
+    /// redirect URI is invented here, and the fallback carries
+    /// the same text and the real /unirse link.
+    /// </summary>
+    public static string BuildRecoveryPage(
+        bool signedIn, string? displayName, string? email,
+        string? antiforgeryToken)
+    {
+        var initial = $"""
+            {BlazorHost.SessionFallback(signedIn, displayName, email, antiforgeryToken)}
+            <h1>Tu agente necesita registrarse otra vez</h1>
+            <p>Eleos no conoce el registro que tu agente trae
+            guardado, así que no puede autorizarlo. No es tu
+            cuenta: es el registro del agente.</p>
+            <p>Desconecta el conector de Eleos en tu agente y
+            vuelve a conectarlo: al conectar se registra de nuevo
+            y la autorización sigue desde ahí.</p>
+            <p><a href="/unirse">Volver a unirse</a></p>
+            <p role="status">Cargando la página de Eleos…</p>
+            """;
+        return BlazorHost.Build(
+            "Registro del agente no válido", "agente-registro",
+            signedIn, displayName, BlazorHost.PublicEmail(email),
+            antiforgeryToken, initial);
     }
 
     public static bool IsOAuthEndpoint(PathString path) =>
