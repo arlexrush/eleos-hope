@@ -1,0 +1,73 @@
+@inject ConsoleState State
+@implements IDisposable
+
+@* Direct join confirmation in Blazor (v4.14), same contract
+   as always: name only, zone and organization optional, no
+   username or password, immediate activation with both
+   attributes (monitor and provider), account bound to the
+   agent identity — nobody registers as another person. The
+   form is a real form posting to /account/join with the
+   antiforgery token and sanitized return URL the server
+   painted; field values are this component's own state. *@
+<PaginaHeader Session="State.Session" />
+<main class="eleos-main">
+    <MudCard Class="pa-4">
+        <div class="eleos-icon" aria-hidden="true">＋</div>
+        <MudText Typo="Typo.h5" Class="eleos-center">
+            Unirme a Eleos Hope
+        </MudText>
+        <MudText Class="eleos-muted eleos-center">
+            Activo al instante, sin esperas. Esto es
+            voluntariado: entras como monitor/a y proveedor/a a
+            la vez; reporta, ofrece recursos, o ambas cosas,
+            cuando quieras. Sin usuario ni contraseña: solo
+            confirma que te unes; tu cuenta queda amarrada a la
+            identidad de tu agente.
+        </MudText>
+        <form method="post" action="/account/join">
+            <input type="hidden" name="__RequestVerificationToken"
+                   value="@State.Session?.AntiforgeryToken" />
+            <input type="hidden" name="returnUrl"
+                   value="@State.Session?.ReturnUrl" />
+            <label class="eleos-label" for="displayName">Nombre</label>
+            <input id="displayName" name="displayName" required
+                   autocomplete="name" class="eleos-input"
+                   @bind="_displayName" @bind:event="oninput" />
+            <label class="eleos-label" for="zone">Zona o barrio</label>
+            <input id="zone" name="zone" class="eleos-input"
+                   @bind="_zone" @bind:event="oninput" />
+            <label class="eleos-label" for="organization">
+                Iglesia u organización (opcional)
+            </label>
+            <input id="organization" name="organization"
+                   class="eleos-input"
+                   @bind="_organization" @bind:event="oninput" />
+            <div class="eleos-actions">
+                <MudButton ButtonType="ButtonType.Submit"
+                           Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           Disabled="@string.IsNullOrWhiteSpace(_displayName)">
+                    Confirmo: me uno y cuido
+                </MudButton>
+            </div>
+        </form>
+        <p class="eleos-small eleos-muted">
+            ¿Ya te uniste? Reautoriza tu agente: no hay
+            contraseña que recordar.
+        </p>
+    </MudCard>
+</main>
+<PaginaFooter />
+
+@code {
+    private string _displayName = "";
+    private string _zone = "";
+    private string _organization = "";
+
+    protected override void OnInitialized() =>
+        State.Changed += OnStateChanged;
+
+    private void OnStateChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => State.Changed -= OnStateChanged;
+}

@@ -838,3 +838,51 @@ de caso ni notas.
   fraude. La data de zona puede delatar en desgloses muy
   pequeños: por eso la supresión de celdas con
   complementaria, no un mínimo que cierre la respuesta.
+
+## Página Blazor (2027-01-02, spec v4.14, C-39)
+
+La página de Eleos pasa a Blazor por decisión de Arlex, con los
+mismos componentes y estilos MudBlazor de la consola y el mismo
+estado reactivo: cada componente reacciona a su propio estado y
+al estado general de la app.
+
+- Una sola app WebAssembly (`src/EleosHope.Console`) sirve
+  consola, página de llegada (`/`), `/unirse`, estado del
+  servicio (`/estado`) y confirmación directa de registro
+  (`/account/join`). El servidor pinta en el host compartido
+  (`BlazorHost`) qué página es (`eleos-page`) y los hechos
+  confirmados —sesión, nombre, correo, token antiforgery y,
+  en /unirse, prompt, enlaces de agente, recurso, issuer y URL
+  de unión— en meta que los componentes leen una vez; la
+  identidad nunca se sondea y ninguna credencial llega al
+  cliente.
+- Componentes de página: `EleosRoot` (elige página por el
+  host), `PaginaHeader` (identidad y acciones de sesión, con
+  los formularios reales de cierre), `LandingPage`,
+  `StatusPage`, `JoinPage`, `AgentChoice` (cuatro agentes
+  iguales; Muse y Gemini copian el mensaje y abren, ChatGPT y
+  Claude abren con el mensaje precargado), `FlowGuide` (cinco
+  fases con vídeo, avance automático en bucle, sin botones
+  Atrás ni Empezar/Siguiente, `prefers-reduced-motion` sin
+  autoplay), `ConnectorHelp` (pasos Claude/ChatGPT y QR de
+  invitación a /unirse) y `JoinFormPage`.
+- Contratos intactos: QR a `/unirse`, cuatro botones de agente
+  iguales, registro con nombre solo y zona/organización
+  opcionales, activación inmediata, ambos atributos por
+  defecto, identidad amarrada al mandato, sin login manual
+  como otro usuario, cada botón a su endpoint real y nada
+  simulado. El formulario de confirmación es un formulario
+  real que publica a `/account/join` con token antiforgery y
+  returnUrl saneado.
+- Fallback honesto del host: contenido pintado por el servidor
+  con enlaces reales —y el formulario real en la
+  confirmación— dentro de `#app`, sustituido por Blazor al
+  arrancar; si WebAssembly no arranca, la persona sigue
+  pudiendo unirse, confirmar o abrir su consola. Sin
+  JavaScript, el `noscript` dice lo mismo con enlaces.
+- Límites honestos: login de cuentas legadas/Administrator,
+  consentimiento OAuth y sala situacional siguen en HTML del
+  servidor (`PageShell`); no eran parte de esta slice. La
+  primera carga descarga el runtime WebAssembly, después
+  caché. No probado en vivo en teléfono hasta que Arlex
+  actualice su PC y lo abra por el túnel.

@@ -1,8 +1,11 @@
-// Minimal browser bridge for the Blazor console: read the session
-// meta tags the server painted into the host page, ask the
-// consented position for distance ordering, and report tab
-// visibility so the silent poll pauses while hidden. No UI logic
-// lives here; components and state are Blazor.
+// Minimal browser bridge for the Blazor console and page: read
+// the session/page meta tags the server painted into the host
+// page, ask the consented position for distance ordering, report
+// tab visibility so the silent poll pauses while hidden, and the
+// few page gestures Blazor cannot do alone (clipboard + open
+// agent, scroll to a section, flow-video play/pause, reduced
+// motion). No UI logic lives here; components and state are
+// Blazor.
 window.eleosConsola = {
   sessionMeta: function () {
     function meta(name) {
@@ -14,7 +17,16 @@ window.eleosConsola = {
       meta("eleos-display-name"),
       meta("eleos-email"),
       meta("eleos-antiforgery"),
-      meta("eleos-pass-rejected")
+      meta("eleos-pass-rejected"),
+      meta("eleos-page"),
+      meta("eleos-role"),
+      meta("eleos-resource"),
+      meta("eleos-issuer"),
+      meta("eleos-join-url"),
+      meta("eleos-prompt"),
+      meta("eleos-chatgpt-link"),
+      meta("eleos-claude-link"),
+      meta("eleos-return-url")
     ];
   },
   position: function () {
@@ -28,5 +40,45 @@ window.eleosConsola = {
         { timeout: 10000 });
     });
   },
-  hidden: function () { return document.hidden; }
+  hidden: function () { return document.hidden; },
+  copyText: async function (text) {
+    try { await navigator.clipboard.writeText(text); return true; }
+    catch (e) { return false; }
+  },
+  joinAgent: async function (url, text) {
+    var copied = false;
+    try { await navigator.clipboard.writeText(text); copied = true; }
+    catch (e) { copied = false; }
+    window.open(url, '_blank');
+    return copied;
+  },
+  scrollToId: function (id) {
+    var el = document.getElementById(id);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  },
+  selectPrompt: function () {
+    var el = document.getElementById('promptText');
+    if (el) { el.scrollIntoView({ block: 'center' }); el.select(); }
+  },
+  reducedMotion: function () {
+    return !!(window.matchMedia
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  },
+  videoPlay: function (id) {
+    var video = document.getElementById(id);
+    if (!video) return;
+    var play = video.play();
+    if (play) play.catch(function () { /* controls remain */ });
+  },
+  videoToggle: function (id) {
+    var video = document.getElementById(id);
+    if (!video) return false;
+    if (video.paused) {
+      var play = video.play();
+      if (play) play.catch(function () { /* controls remain */ });
+      return true;
+    }
+    video.pause();
+    return false;
+  }
 };

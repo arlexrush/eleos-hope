@@ -1,16 +1,29 @@
 namespace EleosHope.Console.State;
 
-/// <summary>Session facts the server paints into the host page meta
-/// tags (identity bound to the mandate owner, read once, never
-/// polled): signed in or not, display name, email, the antiforgery
-/// token for console posts and whether a one-time embed pass was
-/// rejected. No credential ever reaches the client.</summary>
+/// <summary>Session and page facts the server paints into the
+/// host page meta tags (identity bound to the mandate owner, read
+/// once, never polled): which page this host is (consola, inicio,
+/// unirse, estado, registro), signed in or not, display name,
+/// email, the antiforgery token for posts, whether a one-time
+/// embed pass was rejected, and the page facts the landing and
+/// join components render (role, MCP resource, issuer, join URL,
+/// join prompt, preloaded agent links, sanitized return URL).
+/// No credential ever reaches the client.</summary>
 public sealed record ConsoleSession(
     bool SignedIn,
     string? DisplayName,
     string? Email,
     string AntiforgeryToken,
-    bool PassRejected);
+    bool PassRejected,
+    string Page = "consola",
+    string? Role = null,
+    string? Resource = null,
+    string? Issuer = null,
+    string? JoinUrl = null,
+    string? Prompt = null,
+    string? ChatGptLink = null,
+    string? ClaudeLink = null,
+    string? ReturnUrl = null);
 
 /// <summary>JSON shapes of the real /consola endpoints, mirrored
 /// field by field. Enums travel as their server names; labels the

@@ -1,4 +1,3 @@
-using System.Net;
 using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -592,8 +591,9 @@ public static class ConsoleEndpoints
     };
 
     /// <summary>
-    /// The Blazor host document (Arlex, 2027-01-01: frontend in
-    /// Blazor, components, style library, reactive state). Pure
+    /// The console's Blazor host document (Arlex, 2027-01-01:
+    /// frontend in Blazor, components, style library, reactive
+    /// state; shared host since v4.14). Pure
     /// and testable: it paints only the session facts the server
     /// confirmed — signed in, display name, email, antiforgery
     /// token, rejected embed pass — into meta tags the components
@@ -613,8 +613,6 @@ public static class ConsoleEndpoints
         bool signedIn, string? displayName, string? email, string? antiforgeryToken,
         bool passRejected = false)
     {
-        static string Meta(string name, string? value) =>
-            $"<meta name=\"{name}\" content=\"{WebUtility.HtmlEncode(value ?? "")}\">";
         var initial = passRejected
             ? """
               <h1>Ese pase ya no vale</h1>
@@ -625,37 +623,13 @@ public static class ConsoleEndpoints
               <p><a href="/consola" target="_top">Abrir mi consola</a></p>
               """
             : """<p class="eleos-estado" role="status">Cargando tu consola…</p>""";
-        return $$"""
-            <!DOCTYPE html>
-            <html lang="es"><head><meta charset="utf-8">
-            <meta name="viewport" content="width=device-width, initial-scale=1">
-            <title>Mi consola · Eleos Hope</title>
-            <base href="/consola/">
-            {{Meta("eleos-signed-in", signedIn ? "1" : "0")}}
-            {{Meta("eleos-display-name", displayName)}}
-            {{Meta("eleos-email", email)}}
-            {{Meta("eleos-antiforgery", antiforgeryToken)}}
-            {{Meta("eleos-pass-rejected", passRejected ? "1" : "0")}}
-            <link href="/_content/MudBlazor/MudBlazor.min.css" rel="stylesheet">
-            <link href="/css/eleos-consola.css" rel="stylesheet">
-            </head><body>
-            <div id="app">
-              <main class="eleos-main">
-                {{initial}}
-              </main>
-            </div>
-            <noscript>
-              <main class="eleos-main">
-                <p>Tu consola de Eleos necesita JavaScript.
-                <a href="/unirse">Autoriza a tu agente</a> o
-                <a href="/consola" target="_top">abre tu consola</a>
-                en un navegador con JavaScript.</p>
-              </main>
-            </noscript>
-            <script src="/js/eleos-consola.js"></script>
-            <script src="/_content/MudBlazor/MudBlazor.min.js"></script>
-            <script src="/consola/_framework/blazor.webassembly.js"></script>
-            </body></html>
-            """;
+        return BlazorHost.Build(
+            "Mi consola", "consola", signedIn, displayName, email,
+            antiforgeryToken, initial,
+            new Dictionary<string, string?>
+            {
+                ["eleos-pass-rejected"] = passRejected ? "1" : "0"
+            },
+            baseHref: "/consola/");
     }
 }

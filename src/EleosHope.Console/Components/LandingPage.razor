@@ -1,0 +1,130 @@
+@inject ConsoleState State
+@implements IDisposable
+
+@* Landing / volunteer main page in Blazor (v4.14), same
+   contracts as the hand-written page: anonymous visitors see
+   join/login; signed-in people land here after
+   login/registration with real navigation, the situational
+   room card only for the Administrator, never a dead-end card.
+   Operating happens conversationally through their agent; this
+   page does not duplicate the agent console. It subscribes to
+   the app state and re-renders itself on change. *@
+<PaginaHeader Session="State.Session" />
+<main class="eleos-main">
+    <a class="eleos-skip" href="#contenido">Saltar al contenido</a>
+    <div id="contenido">
+    @if (State.Session is not { SignedIn: true })
+    {
+        <MudCard Class="pa-4 eleos-center">
+            <div class="eleos-icon coral" aria-hidden="true">&#10084;</div>
+            <MudText Typo="Typo.h5">Red de cuidado en Valencia</MudText>
+            <MudText Class="eleos-muted">
+                Detecta, avisa y acompaña. Sin exponer a nadie.
+            </MudText>
+            <div class="eleos-actions">
+                <MudButton Href="/unirse" Variant="Variant.Filled"
+                           Color="Color.Primary">
+                    Unirme a la red
+                </MudButton>
+            </div>
+            <p class="eleos-small">
+                <a href="/estado">Estado del servicio</a>
+            </p>
+        </MudCard>
+    }
+    else
+    {
+        <MudCard Class="pa-4 mb-4 eleos-center">
+            <div class="eleos-icon coral" aria-hidden="true">&#10084;</div>
+            <MudText Typo="Typo.h5">Ya estás dentro</MudText>
+            @if (!string.IsNullOrWhiteSpace(State.Session.DisplayName))
+            {
+                <MudText Class="eleos-muted">
+                    @State.Session.DisplayName
+                    @if (!string.IsNullOrWhiteSpace(RoleLabel))
+                    {
+                        <text> · @RoleLabel</text>
+                    }
+                </MudText>
+            }
+            <MudText Class="eleos-muted">
+                Tu sesión está activa. Reportar y ofrecer se hace
+                hablando con tu agente; desde aquí ves el cuidado
+                en tu ciudad y cómo conectar ese agente.
+            </MudText>
+        </MudCard>
+        <nav class="eleos-cards" aria-label="Consola principal">
+            @if (State.Session.Role == "Administrator")
+            {
+                <MudCard Class="pa-4">
+                    <MudText Typo="Typo.h6">Sala situacional</MudText>
+                    <MudText Class="eleos-muted">
+                        Todo el sistema en el mapa: cada incidencia
+                        y cada oferta. Solo administración.
+                    </MudText>
+                    <div class="eleos-actions">
+                        <MudButton Href="/sala" Variant="Variant.Filled"
+                                   Color="Color.Primary">
+                            Abrir la sala
+                        </MudButton>
+                    </div>
+                </MudCard>
+            }
+            <MudCard Class="pa-4">
+                <MudText Typo="Typo.h6">Tu consola</MudText>
+                <MudText Class="eleos-muted">
+                    La sirve Eleos, una sola para todos: tu ayuda
+                    en curso, el flujo y el mapa. Reportar y
+                    ofrecer se hace hablando con tu agente.
+                </MudText>
+                <div class="eleos-actions">
+                    <MudButton Href="/consola" Variant="Variant.Filled"
+                               Color="Color.Primary">
+                        Abrir mi consola
+                    </MudButton>
+                    <MudButton Href="/unirse" Variant="Variant.Filled"
+                               Color="Color.Secondary">
+                        Conectar mi agente
+                    </MudButton>
+                </div>
+            </MudCard>
+            <MudCard Class="pa-4">
+                <MudText Typo="Typo.h6">Estado del servicio</MudText>
+                <MudText Class="eleos-muted">
+                    Si Eleos responde y todo está en marcha.
+                </MudText>
+                <div class="eleos-actions">
+                    <MudButton Href="/estado" Variant="Variant.Filled"
+                               Color="Color.Secondary">
+                        Ver el estado
+                    </MudButton>
+                </div>
+            </MudCard>
+        </nav>
+    }
+    </div>
+</main>
+<PaginaFooter />
+
+@code {
+    protected override void OnInitialized() =>
+        State.Changed += OnStateChanged;
+
+    private void OnStateChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => State.Changed -= OnStateChanged;
+
+    // Same human labels the server used; unknown roles are shown
+    // as the server sent them, never guessed.
+    private string? RoleLabel => State.Session?.Role switch
+    {
+        null or "" => null,
+        "Volunteer" => "Voluntario/a · monitor y proveedor",
+        "Monitor" => "Monitor/a",
+        "Provider" => "Proveedor/a",
+        "Eleos_Coordinador" or "EleosCoordinador" or "Coordinator"
+            => "Eleos_Coordinador",
+        "Administrator" => "Administración",
+        var role => role
+    };
+}

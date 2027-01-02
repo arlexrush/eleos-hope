@@ -1,0 +1,88 @@
+@inject ConsoleState State
+@inject ConsoleApi Api
+
+@* Four agents, visually equal (Arlex, 2026-12-31): Muse and
+   Gemini copy the join prompt and open; ChatGPT and Claude open
+   with the prompt preloaded by the server-painted link. The
+   copied/failed notice is this component's own state; the
+   prompt and links come from the shared state the server
+   painted, never invented client-side. *@
+<section class="eleos-section" id="agentes" aria-label="Elige tu agente">
+    <MudCard Class="pa-4">
+        <MudText Typo="Typo.h5">Elige tu agente</MudText>
+        <MudText Class="eleos-muted">
+            El que ya usas. Él te presentará tu consola de Eleos
+            y te guiará para confirmar tu registro.
+        </MudText>
+        <div class="eleos-agents">
+            <button type="button" class="eleos-agent"
+                    @onclick="() => JoinCopyAgentAsync(MuseUrl)">
+                <span class="eleos-glyph" aria-hidden="true">&#10084;</span>
+                <span><strong>Unirme con Muse</strong>
+                <small>Copia el mensaje y abre Muse: pégalo y envíalo.</small></span>
+                <span class="eleos-chev" aria-hidden="true">&#8250;</span>
+            </button>
+            <button type="button" class="eleos-agent"
+                    @onclick="() => JoinCopyAgentAsync(GeminiUrl)">
+                <span class="eleos-glyph" aria-hidden="true">&#10022;</span>
+                <span><strong>Unirme con Gemini</strong>
+                <small>Copia el mensaje y abre Gemini: pégalo y envíalo.</small></span>
+                <span class="eleos-chev" aria-hidden="true">&#8250;</span>
+            </button>
+            <a class="eleos-agent" href="@State.Session?.ChatGptLink">
+                <span class="eleos-glyph" aria-hidden="true">&#9673;</span>
+                <span><strong>Unirme con ChatGPT</strong>
+                <small>Abre ChatGPT con el mensaje ya escrito.</small></span>
+                <span class="eleos-chev" aria-hidden="true">&#8250;</span>
+            </a>
+            <a class="eleos-agent" href="@State.Session?.ClaudeLink">
+                <span class="eleos-glyph" aria-hidden="true">&#10035;</span>
+                <span><strong>Unirme con Claude</strong>
+                <small>Abre Claude con el mensaje ya escrito.</small></span>
+                <span class="eleos-chev" aria-hidden="true">&#8250;</span>
+            </a>
+        </div>
+        @if (_copied)
+        {
+            <p class="eleos-notice eleos-center" role="status">
+                <strong>Mensaje copiado.</strong>
+                Pega el mensaje copiado en tu agente y envíalo.
+            </p>
+        }
+        else if (_copyFailed)
+        {
+            <p class="eleos-notice eleos-center" role="status">
+                <strong>No se pudo copiar.</strong>
+                Copia el mensaje de «Detalles técnicos», al final
+                de esta página, y pégalo en tu agente.
+            </p>
+        }
+        <p class="eleos-small eleos-muted eleos-center">
+            Te unes con tu propio agente y tu propia identidad:
+            nadie puede unirse como otra persona.
+        </p>
+        <p class="eleos-small eleos-muted eleos-center">
+            Tu agente te pedirá por chat conectar tu correo para
+            avisarte de Eleos sin que tengas que preguntarle; si
+            no conectas tu correo, te guiará para vincular
+            Telegram.
+        </p>
+    </MudCard>
+</section>
+
+@code {
+    private const string MuseUrl = "https://muse.ai";
+    private const string GeminiUrl = "https://gemini.google.com";
+
+    private bool _copied;
+    private bool _copyFailed;
+
+    private async Task JoinCopyAgentAsync(string url)
+    {
+        var prompt = State.Session?.Prompt ?? "";
+        _copied = await Api.JoinAgentAsync(url, prompt);
+        _copyFailed = !_copied;
+        if (_copyFailed)
+            await Api.SelectPromptAsync();
+    }
+}
