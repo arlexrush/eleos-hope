@@ -58,7 +58,7 @@ public static class OnboardingEndpoints
     }
 
     /// <summary>Version of the canonical console specification.</summary>
-    public const string ConsoleSpecVersion = "4.15";
+    public const string ConsoleSpecVersion = "4.17";
 
     /// <summary>
     /// Prompt handed to the person's personal agent. It points the agent
@@ -471,6 +471,28 @@ public static class OnboardingEndpoints
             de reserva de la confirmación se captura antes
             de que Blazor lo sustituya y el componente
             arranca con esos valores, sin perderlos.
+            La v4.16 (2027-01-02, correcciones Copilot
+            PR #93) separa la base de la página de los
+            recursos de arranque, porque la base
+            «/consola/» de la v4.15 dejaba fuera las URL
+            públicas y Blazor se negaba a arrancar en
+            ellas: las páginas públicas (/, /unirse,
+            /estado y /account/join) usan base «/», que
+            contiene sus URL, y la consola «/consola/»;
+            los recursos WebAssembly se sirven y se
+            configuran desde «/consola/» con
+            loadBootResource en el arranque explícito,
+            sin pedir nunca «/_framework/» en la raíz.
+            El foco del formulario de reserva se devuelve
+            al campo en cuanto existe un identificador
+            pendiente, una sola vez y sin depender del
+            primer render, y el puente JS captura también
+            el elemento activo al inicializar, por si la
+            persona ya escribía antes de que cargara.
+            La v4.17 (2027-01-02, corrección Copilot
+            PR #94) aclara el checklist: la regla de
+            bases de C-41 sustituye la regla de bases de
+            C-40; el resto de C-40 sigue vigente.
             **Si algo no está en la especificación, no se
             inventa, se pregunta.**
 
@@ -1227,15 +1249,34 @@ public static class OnboardingEndpoints
                   conserva su alcance territorial real y
                   el agente lo lee antes de afirmar
                   cobertura.
+            - [ ] C-42 Corrección Copilot PR #94: la
+                  regla de bases de C-41 sustituye la
+                  regla de bases de C-40; el resto de
+                  C-40 sigue vigente.
+            - [ ] C-41 Correcciones Copilot PR #93: base
+                  «/» en las páginas públicas (/, /unirse,
+                  /estado, /account/join) y «/consola/» en
+                  la consola, con los recursos WebAssembly
+                  servidos y configurados desde
+                  «/consola/» mediante loadBootResource
+                  para que Blazor arranque en todas; esta
+                  regla de bases sustituye la de C-40; el
+                  foco se restaura en cuanto existe un
+                  identificador pendiente, una sola vez y
+                  sin depender del primer render; el
+                  puente JS captura el elemento activo al
+                  inicializar el borrador.
             - [ ] C-40 Correcciones Copilot PR #92: base
                   «/consola/» en todas las páginas para que
-                  Blazor arranque y fragmentos absolutos por
-                  página; fallback autenticado con identidad
-                  y formularios reales de cambiar de cuenta
-                  y cerrar sesión; fallback de /unirse con
-                  dirección MCP y pasos de conector Claude
-                  y ChatGPT; lo escrito en el formulario de
-                  reserva no se pierde al arrancar Blazor.
+                  Blazor arranque (regla de bases sustituida
+                  por C-41; el resto de C-40 sigue vigente)
+                  y fragmentos absolutos por página; fallback
+                  autenticado con identidad y formularios
+                  reales de cambiar de cuenta y cerrar
+                  sesión; fallback de /unirse con dirección
+                  MCP y pasos de conector Claude y ChatGPT;
+                  lo escrito en el formulario de reserva no
+                  se pierde al arrancar Blazor.
             - [ ] C-39 Página Blazor: llegada, /unirse,
                   estado y confirmación directa en Blazor
                   con los mismos componentes MudBlazor y

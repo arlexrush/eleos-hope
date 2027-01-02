@@ -83,9 +83,19 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         // The fallback field they were typing in was replaced;
-        // give the focus back to its Blazor twin.
-        if (firstRender && _restoreFocusId.Length > 0)
-            await Api.FocusIdAsync(_restoreFocusId);
+        // give the focus back to its Blazor twin as soon as a
+        // pending id exists, exactly once (v4.16, Copilot
+        // PR #93): the draft arrives asynchronously, so the
+        // first render can complete while _restoreFocusId is
+        // still empty — depending on firstRender would then
+        // never restore the focus. Consume the id before
+        // awaiting so a re-render during the JS call cannot
+        // restore it twice.
+        if (_restoreFocusId.Length == 0)
+            return;
+        var focusId = _restoreFocusId;
+        _restoreFocusId = "";
+        await Api.FocusIdAsync(focusId);
     }
 
     private void OnStateChanged() => InvokeAsync(StateHasChanged);
